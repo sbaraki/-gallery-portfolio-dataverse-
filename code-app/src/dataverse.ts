@@ -111,21 +111,6 @@ export const TABLES: Record<Collection, TableSpec> = {
     lookups: { galleryId: ["muse_GalleryId", "galleries", "drop"] },
     // Additive columns: an environment whose schema predates them still loads.
     optional: ["libraryUrl", "code", "budgetAllocations"] },
-  componentGroups: { entity: "muse_componentgroup", set: "muse_componentgroups", order: ["muse_sequence asc", "muse_name asc"], unnamed: "(unnamed group)",
-    fields: { code: ["muse_code", "text"], sequence: ["muse_sequence", "int"] } },
-  budgetCategories: { entity: "muse_budgetcategory", set: "muse_budgetcategories", order: ["muse_sequence asc", "muse_name asc"], unnamed: "(unnamed category)",
-    fields: { code: ["muse_code", "text"], sequence: ["muse_sequence", "int"], budgetLine: ["muse_budgetline", "int"] } },
-  components: { entity: "muse_component", set: "muse_components", order: ["muse_componentcode asc", "muse_name asc"], unnamed: "(unnamed component)",
-    fields: {
-      code: ["muse_componentcode", "text"], owner: ["muse_owner", "text"], buildRoute: ["muse_buildroute", "int"],
-      estimate: ["muse_estimate", "num"], confidence: ["muse_confidence", "int"], targetFy: ["muse_targetfy", "int"],
-      folderUrl: ["muse_folderurl", "text"], proceedingWithOpenRisk: ["muse_openrisk", "bool"], decisionNote: ["muse_decisionnote", "text"]
-    },
-    lookups: {
-      projectId: ["muse_ProjectId", "projects", "drop"],
-      groupId: ["muse_ComponentGroupId", "componentGroups", "clear"],
-      budgetCategoryId: ["muse_BudgetCategoryId", "budgetCategories", "clear"]
-    } },
   phases: { entity: "muse_phase", set: "muse_phases", order: ["muse_sequence asc", "muse_start asc"], unnamed: "(unnamed phase)",
     fields: { type: ["muse_phasetype", "int"], sequence: ["muse_sequence", "int"], start: ["muse_start", "date"], end: ["muse_end", "date"], baselineStart: ["muse_baselinestart", "date"], baselineEnd: ["muse_baselineend", "date"], status: ["muse_status", "int"] },
     lookups: { projectId: ["muse_ProjectId", "projects", "drop"] } },
@@ -141,10 +126,11 @@ export const TABLES: Record<Collection, TableSpec> = {
     fields: { sequence: ["muse_sequence", "int"], status: ["muse_criterionstatus", "int"], evidence: ["muse_evidence", "text"], assignee: ["muse_assignee", "text"],
       description: ["muse_description", "text"], documentUrl: ["muse_documenturl", "text"], submittedOn: ["muse_submittedon", "date"], submittedBy: ["muse_submittedby", "text"],
       reviewedOn: ["muse_reviewedon", "date"], reviewedBy: ["muse_reviewedby", "text"],
-      due: ["muse_duedate", "date"], category: ["muse_category", "text"], waitingOnExternal: ["muse_waitingonexternal", "bool"] },
-    lookups: { gateId: ["muse_GateId", "gates", "drop"], componentId: ["muse_ComponentId", "components", "clear"] },
+      due: ["muse_duedate", "date"], category: ["muse_category", "text"], waitingOnExternal: ["muse_waitingonexternal", "bool"],
+      code: ["muse_itemcode", "text"], buildRoute: ["muse_buildroute", "int"], estimate: ["muse_estimate", "num"], targetFy: ["muse_targetfy", "int"] },
+    lookups: { gateId: ["muse_GateId", "gates", "drop"] },
     // Additive columns: an environment whose schema predates them still loads.
-    optional: ["description", "documentUrl", "submittedOn", "submittedBy", "reviewedOn", "reviewedBy", "due", "category", "waitingOnExternal", "componentId"] },
+    optional: ["description", "documentUrl", "submittedOn", "submittedBy", "reviewedOn", "reviewedBy", "due", "category", "waitingOnExternal", "code", "buildRoute", "estimate", "targetFy"] },
   /** What a requirement must include: the reviewer checks each one (domain/requirements.ts). */
   acceptanceCriteria: { entity: "muse_requirementcriterion", set: "muse_requirementcriterions", order: ["muse_sequence asc", "muse_name asc"], unnamed: "(unnamed checklist item)",
     fields: { sequence: ["muse_sequence", "int"], status: ["muse_checkstatus", "int"], note: ["muse_note", "text"], documentUrl: ["muse_documenturl", "text"] },
@@ -157,8 +143,8 @@ export const TABLES: Record<Collection, TableSpec> = {
   raidItems: { entity: "muse_raiditem", set: "muse_raiditems", order: ["muse_duedate asc", "muse_name asc"], unnamed: "(untitled item)",
     fields: { type: ["muse_raidtype", "int"], priority: ["muse_priority", "int"], status: ["muse_raidstatus", "int"], due: ["muse_duedate", "date"], details: ["muse_details", "text"], assignee: ["muse_assignee", "text"],
       waitingOnExternal: ["muse_waitingonexternal", "bool"] },
-    lookups: { projectId: ["muse_ProjectId", "projects", "drop"], criterionId: ["muse_CriterionId", "gateCriteria", "clear"], componentId: ["muse_ComponentId", "components", "clear"] },
-    optional: ["waitingOnExternal", "criterionId", "componentId"] },
+    lookups: { projectId: ["muse_ProjectId", "projects", "drop"], criterionId: ["muse_CriterionId", "gateCriteria", "clear"] },
+    optional: ["waitingOnExternal", "criterionId"] },
   expenses: { entity: "muse_expense", set: "muse_expenses", order: ["muse_expensedate asc", "muse_name asc"], unnamed: "(untitled expense)",
     fields: { vendor: ["muse_vendor", "text"], budgetLine: ["muse_budgetline", "int"], amount: ["muse_amount", "num"], date: ["muse_expensedate", "date"], status: ["muse_expensestatus", "int"], step: ["muse_approvalstep", "int"],
       justification: ["muse_justification", "text"], assignee: ["muse_assignee", "text"], decisionDate: ["muse_decisiondate", "date"], decisionBy: ["muse_decisionby", "text"],
@@ -168,18 +154,18 @@ export const TABLES: Record<Collection, TableSpec> = {
       sentToEoAt: ["muse_senttoeoat", "text"], recordedBy: ["muse_recordedby", "text"],
       approvalFileName: ["muse_eoapprovalname", "text"],
       reference: ["muse_requestreference", "text"] },
-    lookups: { projectId: ["muse_ProjectId", "projects", "drop"], ownerId: ["muse_SpendOwner", null, "keep"], requestedById: ["muse_RequestedBy", null, "keep"], approvedById: ["muse_ApprovedBy", null, "keep"], componentId: ["muse_ComponentId", "components", "clear"] },
+    lookups: { projectId: ["muse_ProjectId", "projects", "drop"], ownerId: ["muse_SpendOwner", null, "keep"], requestedById: ["muse_RequestedBy", null, "keep"], approvedById: ["muse_ApprovedBy", null, "keep"], criterionId: ["muse_CriterionId", "gateCriteria", "clear"] },
     /** When the row was created: the day the request was first submitted, for the approval record. */
     created: "submittedOn",
     // The approval template's columns : an environment whose schema predates them still loads.
     optional: ["paymentMethod", "sourceOfFunds", "approvedOn", "budgetReference", "decisionNote", "approvalCc", "ownerId", "requestedById", "approvedById", "fiscalYear",
-      "sentToEoAt", "recordedBy", "approvalFileName", "reference", "componentId"] },
+      "sentToEoAt", "recordedBy", "approvalFileName", "reference", "criterionId"] },
   expenseLines: { entity: "muse_expenseline", set: "muse_expenselines", order: ["muse_expensedate asc", "muse_name asc"], unnamed: "(untitled line)",
     fields: { amount: ["muse_lineamount", "num"], date: ["muse_expensedate", "date"], vendor: ["muse_vendor", "text"], reference: ["muse_reference", "text"], notes: ["muse_notes", "text"], assignee: ["muse_assignee", "text"],
       fiscalYear: ["muse_fiscalyear", "int"] },
-    lookups: { expenseId: ["muse_ExpenseId", "expenses", "drop"], componentId: ["muse_ComponentId", "components", "clear"] },
+    lookups: { expenseId: ["muse_ExpenseId", "expenses", "drop"] },
     // The fiscal year (2026-11-21): an environment whose schema predates it still loads.
-    optional: ["fiscalYear", "componentId"] },
+    optional: ["fiscalYear"] },
   keyDates: { entity: "muse_keydate", set: "muse_keydates", order: ["muse_start asc", "muse_name asc"], unnamed: "(unnamed date)",
     fields: { type: ["muse_keydatetype", "int"], start: ["muse_start", "date"], end: ["muse_end", "date"] } },
   templates: { entity: "muse_plantemplate", set: "muse_plantemplates", order: ["muse_name asc"], unnamed: "(unnamed template)",
@@ -207,7 +193,7 @@ export const TABLES: Record<Collection, TableSpec> = {
 };
 
 /** Tables added after the first deployment: an environment whose schema predates them still loads, without them. */
-export const OPTIONAL_TABLES = new Set(["keyDates", "milestones", "templates", "projectMembers", "settings", "acceptanceCriteria", "comments", "personalTasks", "componentGroups", "budgetCategories", "components"]);
+export const OPTIONAL_TABLES = new Set(["keyDates", "milestones", "templates", "projectMembers", "settings", "acceptanceCriteria", "comments", "personalTasks"]);
 /** Retired tables parked in schema/model.json for safe PROD upgrades: never fetched or written by the code app. */
 export const PARKED_TABLES = new Set<Collection>(["milestones", "acceptanceCriteria"]);
 

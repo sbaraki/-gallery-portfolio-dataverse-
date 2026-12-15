@@ -47,10 +47,7 @@ const COLLECTION_LABEL: Partial<Record<Collection, string>> = {
   keyDates: "Key dates",
   templates: "Plan templates",
   projectMembers: "Project teams",
-  settings: "Settings",
-  componentGroups: "Component groups",
-  budgetCategories: "Budget categories",
-  components: "Components"
+  settings: "Settings"
 };
 
 export const collectionLabel = (c: Collection): string => COLLECTION_LABEL[c] ?? c;

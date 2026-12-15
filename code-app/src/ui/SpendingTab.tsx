@@ -10,7 +10,7 @@ import {
 } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { BUDGET_LINE_LABEL, CommentTarget, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
-import { fourLayerSummary, projectComponents, spendingFiscalYears } from "../domain/components.ts";
+import { fourLayerSummary, spendingFiscalYears } from "../domain/components.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { projectFiscalXlsx, XLSX_MIME } from "../domain/exportXlsx.ts";
 import {
@@ -105,15 +105,14 @@ export function SpendingTab({
     () => fiscalPlanOf(view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today, extraYears),
     [view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today, extraYears]
   );
-  const projComponents = useMemo(() => projectComponents(ctx.data, view.project.id), [ctx.data, view.project.id]);
-  const compById = useMemo(() => new Map(projComponents.map((c) => [c.id, c])), [projComponents]);
+  const critById = useMemo(() => new Map(ctx.data.gateCriteria.map((c) => [c.id, c])), [ctx.data.gateCriteria]);
   const fyToggleYears = useMemo(
-    () => spendingFiscalYears(basePlan, projComponents, view.project.id),
-    [basePlan, projComponents, view.project.id]
+    () => spendingFiscalYears(basePlan, ctx.data.gates, ctx.data.gateCriteria, view.project.id),
+    [basePlan, ctx.data.gates, ctx.data.gateCriteria, view.project.id]
   );
   const layers = useMemo(
-    () => fourLayerSummary(view.project, projComponents, view.expenses, ctx.data.expenseLines, basePlan, ctx.today, year),
-    [view.project, projComponents, view.expenses, ctx.data.expenseLines, basePlan, ctx.today, year]
+    () => fourLayerSummary(view.project, ctx.data.gates, ctx.data.gateCriteria, view.expenses, ctx.data.expenseLines, basePlan, ctx.today, year),
+    [view.project, ctx.data.gates, ctx.data.gateCriteria, view.expenses, ctx.data.expenseLines, basePlan, ctx.today, year]
   );
 
   // Build editable draft map per FY: { [fy]: { lines: { [cat]: string }, contingency: string } }.
@@ -906,9 +905,9 @@ export function SpendingTab({
                               <span className="gp-sb-title">{e.name}</span>
                             </button>
                             <div className="gp-td-sub">
-                              {e.componentId && compById.get(e.componentId) && (
-                                <span className="gp-comp-pill" title={compById.get(e.componentId)!.name}>
-                                  {compById.get(e.componentId)!.code ?? compById.get(e.componentId)!.name}
+                              {e.criterionId && critById.get(e.criterionId) && (
+                                <span className="gp-comp-pill" title={critById.get(e.criterionId)!.name}>
+                                  {critById.get(e.criterionId)!.code ?? critById.get(e.criterionId)!.name}
                                 </span>
                               )}
                               {st !== "approved" && <span className={"gp-req-cat gp-only-sm " + stageTone}>{STAGE_LABEL[st]}</span>}
@@ -1047,9 +1046,9 @@ export function SpendingTab({
                           >
                             <span className="gp-sb-title">{l.name}</span>
                           </button>
-                          {(l.componentId ?? parent.componentId) && compById.get((l.componentId ?? parent.componentId)!) && (
-                            <span className="gp-comp-pill" style={{ marginLeft: 6 }} title={compById.get((l.componentId ?? parent.componentId)!)!.name}>
-                              {compById.get((l.componentId ?? parent.componentId)!)!.code ?? compById.get((l.componentId ?? parent.componentId)!)!.name}
+                          {parent.criterionId && critById.get(parent.criterionId) && (
+                            <span className="gp-comp-pill" style={{ marginLeft: 6 }} title={critById.get(parent.criterionId)!.name}>
+                              {critById.get(parent.criterionId)!.code ?? critById.get(parent.criterionId)!.name}
                             </span>
                           )}
                           <div className="gp-td-sub gp-only-sm">

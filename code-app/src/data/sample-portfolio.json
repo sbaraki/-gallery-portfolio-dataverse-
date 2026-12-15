@@ -172,164 +172,6 @@
       "opening": "2027-06-12"
     }
   ],
-  "componentGroups": [
-    {
-      "id": "cg-cr",
-      "name": "Casework & Fabrication",
-      "code": "CR",
-      "sequence": 1
-    },
-    {
-      "id": "cg-av",
-      "name": "AV & Interactive",
-      "code": "AV",
-      "sequence": 2
-    },
-    {
-      "id": "cg-gr",
-      "name": "Graphics & Signage",
-      "code": "GR",
-      "sequence": 3
-    },
-    {
-      "id": "cg-fa",
-      "name": "Facilities & Lighting",
-      "code": "FA",
-      "sequence": 4
-    },
-    {
-      "id": "cg-cu",
-      "name": "Curatorial & Objects",
-      "code": "CU",
-      "sequence": 5
-    }
-  ],
-  "budgetCategories": [
-    {
-      "id": "bc-base",
-      "name": "Base building",
-      "code": "BASE",
-      "sequence": 1,
-      "budgetLine": 100000007
-    },
-    {
-      "id": "bc-avit",
-      "name": "AVIT",
-      "code": "AVIT",
-      "sequence": 2,
-      "budgetLine": 100000001
-    },
-    {
-      "id": "bc-media",
-      "name": "Media production",
-      "code": "MEDIA",
-      "sequence": 3,
-      "budgetLine": 100000008
-    },
-    {
-      "id": "bc-fab",
-      "name": "Fabrication",
-      "code": "FAB",
-      "sequence": 4,
-      "budgetLine": 100000000
-    },
-    {
-      "id": "bc-gfx",
-      "name": "Graphics",
-      "code": "GFX",
-      "sequence": 5,
-      "budgetLine": 100000003
-    },
-    {
-      "id": "bc-lic",
-      "name": "Licensing, Editing, and Translation",
-      "code": "LIC",
-      "sequence": 6,
-      "budgetLine": 100000010
-    },
-    {
-      "id": "bc-eng",
-      "name": "Engagement",
-      "code": "ENG",
-      "sequence": 7,
-      "budgetLine": 100000011
-    },
-    {
-      "id": "bc-sup",
-      "name": "General supplies",
-      "code": "SUP",
-      "sequence": 8,
-      "budgetLine": 100000009
-    },
-    {
-      "id": "bc-oth",
-      "name": "Other",
-      "code": "OTH",
-      "sequence": 9,
-      "budgetLine": 100000006
-    }
-  ],
-  "components": [
-    {
-      "id": "cmp-408-cr01",
-      "name": "Central feature vitrines & plinths",
-      "projectId": "prj-408",
-      "code": "CR-01",
-      "groupId": "cg-cr",
-      "budgetCategoryId": "bc-fab",
-      "owner": "Marcus Vance",
-      "buildRoute": 100000001,
-      "estimate": 78000,
-      "confidence": 100000000,
-      "targetFy": 2026,
-      "folderUrl": "https://sharepoint.example.org/sites/exhibitions/408/Components/CR-01",
-      "proceedingWithOpenRisk": false
-    },
-    {
-      "id": "cmp-408-av01",
-      "name": "Intro projection wall & directional audio",
-      "projectId": "prj-408",
-      "code": "AV-01",
-      "groupId": "cg-av",
-      "budgetCategoryId": "bc-avit",
-      "owner": "Devon Brooks",
-      "buildRoute": 100000002,
-      "estimate": 52000,
-      "confidence": 100000001,
-      "targetFy": 2026,
-      "folderUrl": "https://sharepoint.example.org/sites/exhibitions/408/Components/AV-01",
-      "proceedingWithOpenRisk": false
-    },
-    {
-      "id": "cmp-408-gr01",
-      "name": "Exhibition title wall & bilingual graphics",
-      "projectId": "prj-408",
-      "code": "GR-01",
-      "groupId": "cg-gr",
-      "budgetCategoryId": "bc-gfx",
-      "owner": "Avery Chen",
-      "buildRoute": 100000000,
-      "estimate": 29000,
-      "confidence": 100000001,
-      "targetFy": 2026,
-      "proceedingWithOpenRisk": true,
-      "decisionNote": "Proceeding to DD sign-off while final French translation pass completes next week."
-    },
-    {
-      "id": "cmp-408-fa01",
-      "name": "Track lighting re-lamping & blackout baffles",
-      "projectId": "prj-408",
-      "code": "FA-01",
-      "groupId": "cg-fa",
-      "budgetCategoryId": "bc-base",
-      "owner": "Priya Patel",
-      "buildRoute": 100000003,
-      "estimate": 44000,
-      "confidence": 100000002,
-      "targetFy": 2027,
-      "proceedingWithOpenRisk": false
-    }
-  ],
   "phases": [
     {
       "id": "ph-205-1",
@@ -737,7 +579,7 @@
       "decisionDate": "2026-09-24",
       "decisionBy": "2026-09-24 · Exhibitions committee",
       "forum": "Exhibitions committee",
-      "criteriaNote": "Casework fabricated (pass) · AV hardware ordered (pending, On order; delivery to site during installation.) · Design frozen for fabrication (pass) · CR-01 DD handoff — Central feature vitrines & plinths (pass) · AV-01 DD handoff — Intro projection wall & directional audio (pending) · GR-01 DD handoff — Exhibition title wall & bilingual graphics (pending)"
+      "criteriaNote": "Casework fabricated (pass) · AV hardware ordered (pending, On order; delivery to site during installation.) · Design frozen for fabrication (pass) · Central feature vitrines & plinths (pass) · Intro projection wall & directional audio (pending) · Exhibition title wall & bilingual graphics (pending) · Track lighting re-lamping & blackout baffles (pending)"
     },
     {
       "id": "gate-408-g4",
@@ -1585,37 +1427,59 @@
     },
     {
       "id": "gc-408-cr01",
-      "name": "CR-01 DD handoff — Central feature vitrines & plinths",
+      "name": "Central feature vitrines & plinths",
       "gateId": "gate-408-g3",
       "sequence": 11,
       "status": 100000001,
-      "category": "DD handoff",
+      "category": "Casework",
       "assignee": "Marcus Vance",
       "description": "[x] Design intent & build scope clear (what is built & why)\n[x] Dimensioned drawings linked in SharePoint\n[x] Cross-discipline consultation complete (Fabrication / AV / Graphics / Facilities)\n[x] Build route confirmed (In-House vs. Vendor) & estimate updated",
       "documentUrl": "https://sharepoint.example.org/sites/exhibitions/408/Components/CR-01/drawings-v3.pdf",
-      "componentId": "cmp-408-cr01"
+      "code": "CR-01",
+      "buildRoute": 100000001,
+      "estimate": 78000,
+      "targetFy": 2026
     },
     {
       "id": "gc-408-av01",
-      "name": "AV-01 DD handoff — Intro projection wall & directional audio",
+      "name": "Intro projection wall & directional audio",
       "gateId": "gate-408-g3",
       "sequence": 12,
       "status": 100000000,
-      "category": "DD handoff",
+      "category": "AV & Interactive",
       "assignee": "Devon Brooks",
       "description": "[x] Design intent & build scope clear (what is built & why)\n[x] Dimensioned drawings linked in SharePoint\nCross-discipline consultation complete (Fabrication / AV / Graphics / Facilities)\nBuild route confirmed (In-House vs. Vendor) & estimate updated",
-      "componentId": "cmp-408-av01"
+      "code": "AV-01",
+      "buildRoute": 100000002,
+      "estimate": 52000,
+      "targetFy": 2026
     },
     {
       "id": "gc-408-gr01",
-      "name": "GR-01 DD handoff — Exhibition title wall & bilingual graphics",
+      "name": "Exhibition title wall & bilingual graphics",
       "gateId": "gate-408-g3",
       "sequence": 13,
       "status": 100000000,
-      "category": "DD handoff",
+      "category": "Graphics",
       "assignee": "Avery Chen",
       "description": "[x] Design intent & build scope clear (what is built & why)\n[x] Dimensioned drawings linked in SharePoint\n[x] Cross-discipline consultation complete (Fabrication / AV / Graphics / Facilities)\nBuild route confirmed (In-House vs. Vendor) & estimate updated",
-      "componentId": "cmp-408-gr01"
+      "code": "GR-01",
+      "buildRoute": 100000000,
+      "estimate": 29000,
+      "targetFy": 2026
+    },
+    {
+      "id": "gc-408-fa01",
+      "name": "Track lighting re-lamping & blackout baffles",
+      "gateId": "gate-408-g3",
+      "sequence": 14,
+      "status": 100000000,
+      "category": "Facilities",
+      "assignee": "Priya Patel",
+      "code": "FA-01",
+      "buildRoute": 100000003,
+      "estimate": 44000,
+      "targetFy": 2027
     }
   ],
   "acceptanceCriteria": [],

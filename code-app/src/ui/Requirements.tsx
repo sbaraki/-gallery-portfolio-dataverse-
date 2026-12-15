@@ -9,10 +9,10 @@ import {
   SubtractCircle16Filled, SubtractCircle16Regular, TaskListLtrRegular
 } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { CommentTarget, CRITERION_LABEL, CriterionStatus, RAID_TYPE_LABEL, RaidType } from "../domain/choices.ts";
-import { appendDdHandoffCriteria, applyDdHandoffCriteria, DD_HANDOFF_CRITERIA, isChecklistItemOpenForHandoff, projectComponents } from "../domain/components.ts";
-import { fmtDay } from "../domain/dates.ts";
-import { isOpenRaid, isRaidAlert, itemUpdates } from "../domain/project.ts";
+import { BUILD_ROUTE_LABEL, BUILD_ROUTE_ORDER, CommentTarget, CRITERION_LABEL, CriterionStatus, RAID_TYPE_LABEL, RaidType } from "../domain/choices.ts";
+import { appendDdHandoffCriteria, applyDdHandoffCriteria, DD_HANDOFF_CRITERIA, isWorkplanItemOpen } from "../domain/components.ts";
+import { fiscalLabel, fmtDay } from "../domain/dates.ts";
+import { fiscalYearChoices, isOpenRaid, isRaidAlert, itemUpdates } from "../domain/project.ts";
 import {
   formatLabel, formatSuccessCriteriaItems, isSettled, LABEL_TONES, markRequirement, markRequirementIncomplete,
   parseLabel, parseSuccessCriteriaItems, reopenRequirement, requirementActions, setRequirementExternal,
@@ -21,8 +21,8 @@ import {
 import { addCriterion, assignableNames, assignCriterion, moveCriterion, removeCriterion, updateCriterionDetails } from "../domain/setup.ts";
 import { gateName, type Outcome } from "../domain/stageGate.ts";
 import { tempId } from "../data/store.ts";
-import type { Component, Gate, GateRequirement, ISODay } from "../domain/types.ts";
-import { ItemLink } from "./bits.tsx";
+import type { Gate, GateRequirement, ISODay } from "../domain/types.ts";
+import { ItemLink, money } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
 import { InlineText } from "./InlineEdit.tsx";
 import { AssignMenu, type Run } from "./PlanTab.tsx";
@@ -35,81 +35,41 @@ export const myName = (ctx: Ctx): string | undefined => ctx.user ?? ctx.me.name 
 /** Assigned to me and not yet settled. */
 export const isMineToDeliver = (r: GateRequirement, me: string | undefined) => !isSettled(r) && same(r.assignee, me);
 
-export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder = true, footerEnd, onLogItem, highlightId, componentFilter: propCompFilter, onComponentFilter }: {
+export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder = true, footerEnd, highlightId }: {
   ctx: Ctx; gate: Gate; criteria: GateRequirement[]; admin: boolean; decided: boolean; run: Run;
-  /** Offer Move up / Move down (the Schedule tab); the gate panel leaves ordering to it. */
+  /** Offer Move up / Move down; the gate panel leaves ordering to it. */
   reorder?: boolean;
   /** Optional quiet action aligned opposite "+ Checklist item" in the checklist footer. */
   footerEnd?: ReactNode;
-  /** Optional shortcut to log a RAID item linked to a checklist row. */
-  onLogItem?(criterionId: string): void;
   /** Optional checklist item id to highlight and scroll into view (deep link). */
   highlightId?: string;
-  /** Optional controlled component filter (used when jumping from Components -> Plan). */
-  componentFilter?: string;
-  onComponentFilter?(componentId: string | undefined): void;
 }) {
   const [adding, setAdding] = useState(false);
-  const [localCompFilter, setLocalCompFilter] = useState<string>();
   const [openOnly, setOpenOnly] = useState(false);
-  const compFilter = onComponentFilter ? propCompFilter : localCompFilter;
-  const setCompFilter = onComponentFilter ?? setLocalCompFilter;
   const editable = admin && !decided;
   const team = assignableNames(ctx.data, gate.projectId);
-  const components = useMemo(() => projectComponents(ctx.data, gate.projectId), [ctx.data, gate.projectId]);
-  const compById = useMemo(() => new Map(components.map((c) => [c.id, c])), [components]);
 
   const visibleCriteria = useMemo(() => {
-    return criteria.filter((c) => {
-      if (compFilter && c.componentId !== compFilter) return false;
-      if (openOnly && !isChecklistItemOpenForHandoff(c)) return false;
-      return true;
-    });
-  }, [criteria, compFilter, openOnly]);
+    return openOnly ? criteria.filter(isWorkplanItemOpen) : criteria;
+  }, [criteria, openOnly]);
 
   const add = (draft: ItemDraft) => {
     const out = addCriterion(gate, criteria, draft.name, tempId, {
       due: (draft.due || undefined) as ISODay | undefined,
       category: draft.category || undefined,
       description: draft.description || undefined,
-      componentId: draft.componentId || undefined
+      code: draft.code || undefined,
+      buildRoute: draft.buildRoute,
+      estimate: draft.estimate,
+      targetFy: draft.targetFy
     });
-    run(`Checklist item added to ${gateName(gate)}`, out);
+    run(`Item added to ${gateName(gate)}`, out);
     return out.ok;
   };
-  const showFilterStrip = components.length > 0 || criteria.length > 1;
   return (
     <div className="gp-reqs">
-      {showFilterStrip && (
-        <div className="gp-req-filter-strip" role="group" aria-label="Filter phase checklist">
-          {components.length > 0 && (
-            <div className="gp-comp-pills">
-              <button
-                type="button"
-                className={"gp-comp-filter-pill" + (!compFilter ? " is-active" : "")}
-                aria-pressed={!compFilter}
-                onClick={() => setCompFilter(undefined)}
-              >
-                All
-              </button>
-              {components.map((cp) => {
-                const count = criteria.filter((x) => x.componentId === cp.id).length;
-                return (
-                  <button
-                    key={cp.id}
-                    type="button"
-                    className={"gp-comp-filter-pill" + (compFilter === cp.id ? " is-active" : "")}
-                    aria-pressed={compFilter === cp.id}
-                    title={cp.name}
-                    onClick={() => setCompFilter(compFilter === cp.id ? undefined : cp.id)}
-                  >
-                    <span>{cp.code ?? cp.name}</span>
-                    {count > 0 && <span className="gp-count">{count}</span>}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+      {criteria.length > 1 && (
+        <div className="gp-req-filter-strip" role="group" aria-label="Filter checklist">
           <button
             type="button"
             className={"gp-comp-filter-pill gp-open-only-btn" + (openOnly ? " is-active" : "")}
@@ -122,21 +82,19 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder
       )}
       {!criteria.length && <p className="gp-reqs-empty">No checklist items yet.</p>}
       {criteria.length > 0 && !visibleCriteria.length && (
-        <p className="gp-reqs-empty">No checklist items match this filter.</p>
+        <p className="gp-reqs-empty">No open items.</p>
       )}
       {visibleCriteria.length > 0 && (
         <ul className="gp-req-list">
           {visibleCriteria.map((c, i) => (
             <ChecklistRow key={c.id} ctx={ctx} gate={gate} r={c} first={i === 0} last={i === visibleCriteria.length - 1} all={criteria}
-              admin={admin} editable={editable} reorder={reorder && !compFilter && !openOnly} team={team} components={components} compById={compById}
-              run={run} onLogItem={onLogItem} highlighted={!!highlightId && c.id === highlightId} />
+              admin={admin} editable={editable} reorder={reorder && !openOnly} team={team}
+              run={run} highlighted={!!highlightId && c.id === highlightId} />
           ))}
         </ul>
       )}
       {editable && adding ? (
         <QuickAddChecklistItem
-          components={components}
-          defaultComponentId={compFilter}
           onSave={add}
           onCancel={() => setAdding(false)}
         />
@@ -152,11 +110,13 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder
   );
 }
 
-type ItemDraft = { name: string; category: string; due: string; description: string; componentId?: string };
+export type ItemDraft = {
+  name: string; category: string; due: string; description: string;
+  code?: string; buildRoute?: number; estimate?: number; targetFy?: number;
+};
 
-/** Lightweight 1-line quick-add for adding checklist items inline without inflating the phase card. */
-function QuickAddChecklistItem({ defaultComponentId, onSave, onCancel }: {
-  components?: readonly Component[]; defaultComponentId?: string;
+/** Lightweight 1-line quick-add for adding checklist items inline. */
+export function QuickAddChecklistItem({ onSave, onCancel }: {
   onSave(d: ItemDraft): boolean; onCancel(): void;
 }) {
   const [name, setName] = useState("");
@@ -164,7 +124,7 @@ function QuickAddChecklistItem({ defaultComponentId, onSave, onCancel }: {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const submit = () => {
     if (!name.trim()) return;
-    if (onSave({ name, category: "", due, description: "", componentId: defaultComponentId || undefined })) {
+    if (onSave({ name, category: "", due, description: "" })) {
       setName("");
       setDue("");
       inputRef.current?.focus();
@@ -183,8 +143,8 @@ function QuickAddChecklistItem({ defaultComponentId, onSave, onCancel }: {
   );
 }
 
-function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, components, onSave, onCancel }: {
-  initial?: ItemDraft; title: string; saveLabel: string; clearOnSave?: boolean; components: readonly Component[];
+function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, today, onSave, onCancel }: {
+  initial?: ItemDraft; title: string; saveLabel: string; clearOnSave?: boolean; today: ISODay;
   onSave(d: ItemDraft): boolean; onCancel(): void;
 }) {
   const initLabel = parseLabel(initial?.category);
@@ -193,13 +153,18 @@ function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, components,
     category: initLabel.text,
     due: initial?.due ?? "",
     description: initial?.description ?? "",
-    componentId: initial?.componentId ?? ""
+    code: initial?.code ?? "",
+    buildRoute: initial?.buildRoute,
+    estimate: initial?.estimate,
+    targetFy: initial?.targetFy
   }));
+  const [estimateRaw, setEstimateRaw] = useState(initial?.estimate !== undefined ? String(initial.estimate) : "");
   const [labelTone, setLabelTone] = useState<LabelTone | undefined>(initLabel.tone);
   const [swatchOpen, setSwatchOpen] = useState(false);
   const [criteria, setCriteria] = useState<SuccessCriterionItem[]>(() => parseSuccessCriteriaItems(initial?.description));
   const [pendingCriterion, setPendingCriterion] = useState("");
   const criterionInputRef = useRef<HTMLInputElement | null>(null);
+  const fyChoices = fiscalYearChoices(today, draft.targetFy ?? 2026);
 
   const appendCriteria = (raw: string) => {
     const parsed = parseSuccessCriteriaItems(raw);
@@ -222,9 +187,11 @@ function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, components,
     const extra = pendingCriterion.trim() ? parseSuccessCriteriaItems(pendingCriterion) : [];
     const description = formatSuccessCriteriaItems([...criteria, ...extra]) ?? "";
     const category = formatLabel(draft.category, labelTone) ?? "";
-    if (onSave({ ...draft, category, description })) {
+    const parsedEst = estimateRaw.trim() ? Number(estimateRaw.replace(/[$,\s]/g, "")) : undefined;
+    if (onSave({ ...draft, category, description, estimate: parsedEst })) {
       if (clearOnSave) {
-        setDraft({ name: "", category: "", due: "", description: "" });
+        setDraft({ name: "", category: "", due: "", description: "", code: "" });
+        setEstimateRaw("");
         setLabelTone(undefined);
         setCriteria([]);
         setPendingCriterion("");
@@ -278,27 +245,34 @@ function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, components,
         </div>
         <Input size="small" type="date" className="gp-check-form-due" aria-label="Due date"
           value={draft.due} onChange={(_, d) => setDraft({ ...draft, due: d.value })} />
-        {components.length > 0 && (
-          <Dropdown
-            size="small"
-            className="gp-check-form-comp"
-            aria-label="Component"
-            placeholder="Component (optional)"
-            value={(() => {
-              const cp = components.find((x) => x.id === draft.componentId);
-              return cp ? (cp.code ? `${cp.code} · ${cp.name}` : cp.name) : "";
-            })()}
-            selectedOptions={[draft.componentId ?? ""]}
-            onOptionSelect={(_, d) => setDraft({ ...draft, componentId: d.optionValue ?? "" })}
-          >
-            <Option value="">No component</Option>
-            {components.map((c) => (
-              <Option key={c.id} value={c.id} text={c.code ? `${c.code} · ${c.name}` : c.name}>
-                {c.code ? `${c.code} · ${c.name}` : c.name}
-              </Option>
-            ))}
-          </Dropdown>
-        )}
+      </div>
+      <div className="gp-check-form-grid">
+        <Input size="small" placeholder="ID (e.g. CR-01)" aria-label="ID"
+          value={draft.code ?? ""} onChange={(_, d) => setDraft({ ...draft, code: d.value })} />
+        <Dropdown
+          size="small"
+          aria-label="Build route"
+          placeholder="Build route"
+          value={draft.buildRoute !== undefined ? (BUILD_ROUTE_LABEL[draft.buildRoute] ?? "") : ""}
+          selectedOptions={draft.buildRoute !== undefined ? [String(draft.buildRoute)] : [""]}
+          onOptionSelect={(_, d) => setDraft({ ...draft, buildRoute: d.optionValue ? Number(d.optionValue) : undefined })}
+        >
+          <Option value="">No build route</Option>
+          {BUILD_ROUTE_ORDER.map((v) => <Option key={v} value={String(v)} text={BUILD_ROUTE_LABEL[v]}>{BUILD_ROUTE_LABEL[v]}</Option>)}
+        </Dropdown>
+        <Dropdown
+          size="small"
+          aria-label="Target FY"
+          placeholder="Target FY"
+          value={draft.targetFy !== undefined ? fiscalLabel(draft.targetFy) : ""}
+          selectedOptions={draft.targetFy !== undefined ? [String(draft.targetFy)] : [""]}
+          onOptionSelect={(_, d) => setDraft({ ...draft, targetFy: d.optionValue ? Number(d.optionValue) : undefined })}
+        >
+          <Option value="">No target FY</Option>
+          {fyChoices.map((y) => <Option key={y} value={String(y)} text={fiscalLabel(y)}>{fiscalLabel(y)}</Option>)}
+        </Dropdown>
+        <Input size="small" inputMode="decimal" contentBefore="$" placeholder="Estimate" aria-label="Estimate"
+          value={estimateRaw} onChange={(_, d) => setEstimateRaw(d.value)} />
       </div>
       <div className="gp-sc-builder">
         <div className="gp-sc-form-head">
@@ -310,7 +284,7 @@ function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, components,
             className="gp-sc-dd-btn"
             onClick={() => setCriteria((prev) => appendDdHandoffCriteria(prev))}
           >
-            Apply DD handoff criteria
+            + Success criteria
           </Button>
         </div>
         {criteria.length > 0 && (
@@ -385,12 +359,10 @@ function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, components,
   );
 }
 
-function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder, team, components, compById, run, onLogItem, highlighted }: {
+export function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder, team, run, highlighted, phaseBadge }: {
   ctx: Ctx; gate: Gate; r: GateRequirement; first: boolean; last: boolean; all: GateRequirement[];
   admin: boolean; editable: boolean; reorder: boolean; team: string[];
-  components: readonly Component[]; compById: ReadonlyMap<string, Component>;
-  run: Run; onLogItem?(criterionId: string): void;
-  highlighted?: boolean;
+  run: Run; highlighted?: boolean; phaseBadge?: string;
 }) {
   const rowRef = useRef<HTMLLIElement | null>(null);
   useEffect(() => {
@@ -430,7 +402,6 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
     : undefined;
   const late = !settled && !!r.due && r.due < ctx.today;
 
-  const linkedComp = r.componentId ? compById.get(r.componentId) : undefined;
   const hasAllDdCriteria = DD_HANDOFF_CRITERIA.every((t) =>
     successCriteria.some((s) => s.text.trim().toLowerCase() === t.toLowerCase())
   );
@@ -441,17 +412,23 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
         <ChecklistItemForm
           title={`Edit ${r.name}`}
           saveLabel="Save"
-          components={components}
-          initial={{ name: r.name, category: r.category ?? "", due: r.due ?? "", description: r.description ?? "", componentId: r.componentId ?? "" }}
+          today={ctx.today}
+          initial={{
+            name: r.name, category: r.category ?? "", due: r.due ?? "", description: r.description ?? "",
+            code: r.code ?? "", buildRoute: r.buildRoute, estimate: r.estimate, targetFy: r.targetFy
+          }}
           onSave={(d) => {
             const out = updateCriterionDetails(gate, r, all, {
               name: d.name,
               due: (d.due || undefined) as ISODay | undefined,
               category: d.category || undefined,
               description: d.description || undefined,
-              componentId: d.componentId || undefined
+              code: d.code || undefined,
+              buildRoute: d.buildRoute,
+              estimate: d.estimate,
+              targetFy: d.targetFy
             });
-            done("Checklist item saved", out);
+            done("Item saved", out);
             return out.ok;
           }}
           onCancel={() => setEditing(false)}
@@ -482,17 +459,17 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
         <div className="gp-req-main">
           <div className={"gp-req-head" + (hasAside ? " has-aside" : "")}>
             <div className="gp-req-title">
+              {r.code && <span className="gp-comp-pill">{r.code}</span>}
               <span className="gp-req-name">
                 {status === CriterionStatus.NotMet && <span className="gp-ov-req-flag">Incomplete · </span>}
                 {status === CriterionStatus.Waived && <span className="gp-muted">Waived · </span>}
                 {r.name}
               </span>
-              {linkedComp && (
-                <span className="gp-comp-pill" title={linkedComp.name}>
-                  {linkedComp.code ?? linkedComp.name}
-                </span>
-              )}
+              {phaseBadge && <span className="gp-req-cat">{phaseBadge}</span>}
               {label.text && <span className={"gp-req-cat" + (label.tone ? ` is-tone-${label.tone}` : "")}>{label.text}</span>}
+              {r.buildRoute !== undefined && <span className="gp-route-tag">{BUILD_ROUTE_LABEL[r.buildRoute]}</span>}
+              {r.targetFy !== undefined && <span className="gp-req-cat">{fiscalLabel(r.targetFy, true)}</span>}
+              {r.estimate !== undefined && <span className="gp-req-cat gp-num">{money(r.estimate)}</span>}
               {r.waitingOnExternal && (
                 <span className="gp-req-cat is-ext" aria-label="Waiting on external">
                   <Clock12Regular aria-hidden="true" /> External
@@ -510,7 +487,7 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
                 onAssign={(who) => run(who ? `${r.name} assigned to ${who}` : `${r.name} unassigned`, assignCriterion(gate, r, team, who))} />
               <div className="gp-req-tools">
                 <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "gate", id: gate.id, item: r.id }} label={r.name} />
-                {!editable && (act.mark || act.waive || act.reopen || (member && onLogItem)) && (
+                {!editable && (act.mark || act.waive || act.reopen) && (
                   <MoreMenu what={r.name}>
                     {act.mark && status !== CriterionStatus.NotMet && (
                       <MenuItem icon={<DismissCircle16Filled />} onClick={() => setMarkingIncomplete(true)}>Flag incomplete</MenuItem>
@@ -522,9 +499,6 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
                     )}
                     {act.waive && <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setWaiving(true)}>Waive</MenuItem>}
                     {act.reopen && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r, who))}>Reopen</MenuItem>}
-                    {member && onLogItem && (
-                      <MenuItem icon={<Add16Regular />} onClick={() => onLogItem(r.id)}>Log item…</MenuItem>
-                    )}
                   </MoreMenu>
                 )}
                 {editable && (
@@ -533,9 +507,9 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
                     {!hasAllDdCriteria && (
                       <MenuItem icon={<TaskListLtrRegular />} onClick={() => {
                         const out = applyDdHandoffCriteria(gate, r);
-                        run(`DD handoff criteria applied to ${r.name}`, out);
+                        run(`Success criteria added to ${r.name}`, out);
                         if (out.ok) setShowCriteria(true);
-                      }}>Apply DD handoff criteria</MenuItem>
+                      }}>Success criteria</MenuItem>
                     )}
                     {reorder && !first && <MenuItem icon={<ArrowUp16Regular />} onClick={() => run(`${r.name} moved up`, moveCriterion(gate, all, r.id, -1))}>Move up</MenuItem>}
                     {reorder && !last && <MenuItem icon={<ArrowDown16Regular />} onClick={() => run(`${r.name} moved down`, moveCriterion(gate, all, r.id, 1))}>Move down</MenuItem>}
@@ -549,9 +523,6 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
                     )}
                     {act.waive && <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setWaiving(true)}>Waive</MenuItem>}
                     {act.reopen && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r, who))}>Reopen</MenuItem>}
-                    {member && onLogItem && (
-                      <MenuItem icon={<Add16Regular />} onClick={() => onLogItem(r.id)}>Log item…</MenuItem>
-                    )}
                     <MenuDivider />
                     <MenuItem icon={<Delete16Regular />} onClick={() => setConfirmingRemove(true)}>Remove</MenuItem>
                   </MoreMenu>
@@ -649,9 +620,9 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
                   <button
                     type="button"
                     className="gp-link-btn gp-sc-dd-inline"
-                    onClick={() => run(`DD handoff criteria applied to ${r.name}`, applyDdHandoffCriteria(gate, r))}
+                    onClick={() => run(`Success criteria added to ${r.name}`, applyDdHandoffCriteria(gate, r))}
                   >
-                    + Apply DD handoff criteria
+                    + Success criteria
                   </button>
                 )}
               </div>

@@ -28,7 +28,6 @@
         "*": ["Read"],
         "muse_plantemplate": [],
         "muse_project": ["Read", "AppendTo"],
-        "muse_component": ["Read", "AppendTo"],
         "muse_raiditem": ["Read", "Create", "Write", "Append"],
         "muse_expense": ["Read", "Create", "Write", "Append", "AppendTo"],
         "muse_expenseline": ["Read", "Create", "Write", "Append"],

@@ -4550,28 +4550,52 @@ button.gp-req-raidlink.is-closed {
   overflow: hidden;
 }
 .gp-project-page .gp-pm-left-scroll > .gp-project-tab {
-  max-width: 1240px;
   width: 100%;
-  margin: 0 auto;
 }
 @media (max-width: 680px) {
   .gp-project-page { --gp-modal-x: 16px; }
 }
 
-.gp-comp-section {
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid var(--gp-line);
+.gp-workplan-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
 }
-.gp-comp-pill.is-btn {
-  cursor: pointer;
-  font-family: inherit;
+.gp-workplan-quickadd {
+  margin-bottom: 10px;
 }
-.gp-comp-pill.is-btn.is-active {
-  background: var(--gp-brand);
-  color: #fff;
-  border-color: var(--gp-brand);
+.gp-workplan-phase-pick {
+  min-width: 150px;
+  max-width: 210px;
 }
+.gp-workplan-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 8px 4px 0;
+  border-top: 1px solid var(--gp-line-soft);
+  font-size: 12.5px;
+}
+
+.gp-check-form {
+  max-width: 760px;
+}
+.gp-check-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.gp-check-form-grid .fui-Dropdown,
+.gp-check-form-grid .fui-Input {
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 560px) {
+  .gp-check-form-grid { grid-template-columns: 1fr; }
+}
+
 .gp-spend-fy-bar {
   margin: 0 0 10px;
 }

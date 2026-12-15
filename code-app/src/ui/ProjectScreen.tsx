@@ -89,7 +89,7 @@ export interface ProjectTabCounts {
 }
 
 const TAB_ITEMS: { value: ProjectTab; label: string }[] = [
-  { value: "plan", label: "Plan" },
+  { value: "plan", label: "Workplan" },
   { value: "spending", label: "Spending" },
   { value: "raid", label: "Log" }
 ];
@@ -158,7 +158,6 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
   const [spendSearch, setSpendSearch] = useState("");
   const [spendYear, setSpendYear] = useState<number>();
   const [spendExpanded, setSpendExpanded] = useState<Set<string>>(() => new Set());
-  const [planCompFilter, setPlanCompFilter] = useState<string>();
   const team = useMemo(() => teamOf(data, project.id), [data, project.id]);
   const activeTab: ProjectTab = tab === "spending" || tab === "raid" ? tab : "plan";
 
@@ -169,7 +168,6 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
     setSpendSearch("");
     setSpendYear(undefined);
     setSpendExpanded(new Set());
-    setPlanCompFilter(undefined);
   }, [project.id]);
 
   return (
@@ -203,8 +201,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
             {activeTab === "plan" && (
               <ScheduleAndGatesTab
                 ctx={ctx} project={project} programme={programme} view={view}
-                onOpenSpending={() => onTabChange("spending")} onAddPhase={onAddPhase} onEditGate={onEditGate} onLogItem={onNewRaid}
-                componentFilter={planCompFilter} onComponentFilter={setPlanCompFilter}
+                onOpenSpending={() => onTabChange("spending")} onAddPhase={onAddPhase} onEditGate={onEditGate}
               />
             )}
             {activeTab === "spending" && (
@@ -235,10 +232,9 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
 
 /* ----------------------------------------------------- schedule & gates */
 
-function ScheduleAndGatesTab({ ctx, project, programme, view, onOpenSpending: _onOpenSpending, onAddPhase, onEditGate, onLogItem, componentFilter, onComponentFilter }: {
+function ScheduleAndGatesTab({ ctx, project, programme, view, onOpenSpending: _onOpenSpending, onAddPhase, onEditGate }: {
   ctx: Ctx; project: Project; programme: Programme; view: ProjectView;
-  onOpenSpending?(): void; onAddPhase?(): void; onEditGate?(gate: Gate): void; onLogItem?(criterionId: string): void;
-  componentFilter?: string; onComponentFilter?(componentId: string | undefined): void;
+  onOpenSpending?(): void; onAddPhase?(): void; onEditGate?(gate: Gate): void;
 }) {
   const openConditions = openGateConditions(programme);
   const sv = scheduleVariance(programme);
@@ -266,7 +262,7 @@ function ScheduleAndGatesTab({ ctx, project, programme, view, onOpenSpending: _o
     </div>
   ) : undefined;
 
-  return <PlanTab ctx={ctx} project={project} programme={programme} alerts={alerts} onAddPhase={onAddPhase} onEditGate={onEditGate} onLogItem={onLogItem} componentFilter={componentFilter} onComponentFilter={onComponentFilter} />;
+  return <PlanTab ctx={ctx} project={project} programme={programme} alerts={alerts} onAddPhase={onAddPhase} onEditGate={onEditGate} />;
 }
 
 /* -------------------------------------------------------------------- RAID */

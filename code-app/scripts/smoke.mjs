@@ -88,11 +88,11 @@ async function main() {
     const projModal = page.getByRole("region", { name: /408 special exhibition/i });
     await projModal.waitFor({ state: "visible", timeout: 15000 });
     check(await page.getByRole("button", { name: "Exhibitions Roadmap" }).isVisible(), "Exhibitions Roadmap header link stays visible on full-screen Project Page");
-    check((await projModal.getByRole("tab").count()) === 3, "Project Page shows 3 workspace tabs (Plan, Spending, Log)");
-    const addPhaseBtn = projModal.getByRole("button", { name: "Add phase" });
-    await addPhaseBtn.waitFor({ state: "visible", timeout: 5000 });
-    check(await addPhaseBtn.isVisible(), "Project Page lands on Plan tab by default");
-    check(await projModal.getByRole("table", { name: "Project components" }).isVisible(), "Plan tab includes consolidated Components table");
+    check((await projModal.getByRole("tab").count()) === 3, "Project Page shows 3 workspace tabs (Workplan, Spending, Log)");
+    const addItemBtn = projModal.getByRole("button", { name: "Add item" });
+    await addItemBtn.waitFor({ state: "visible", timeout: 5000 });
+    check(await addItemBtn.isVisible(), "Project Page lands on Workplan tab by default");
+    check(await projModal.getByText("Central feature vitrines & plinths").isVisible(), "Workplan shows unified deliverable items");
     check((await projModal.getByRole("complementary", { name: "Project summary" }).count()) === 0,
       "Project Page omits the right-hand summary rail");
     await projModal.getByRole("tab", { name: /^Spending/ }).click();
@@ -108,7 +108,7 @@ async function main() {
     check(await teamSheet.getByRole("heading", { name: /^Team/ }).isVisible(), "Team button opens Team in the Slide-Over Details Sheet");
     await teamSheet.getByRole("button", { name: "Close details" }).click();
     await teamSheet.waitFor({ state: "hidden", timeout: 5000 });
-    await projModal.getByRole("tab", { name: /^Plan/ }).click();
+    await projModal.getByRole("tab", { name: /^Workplan/ }).click();
     await shot(page, "admin-project-modal-1440");
 
     // A RAID item on the Log tab opens inside the Slide-Over Details Sheet

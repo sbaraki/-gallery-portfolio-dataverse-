@@ -3060,222 +3060,19 @@
     }
   },
   {
-    "table": "muse_componentgroups",
-    "tag": "cg-cr",
-    "data": {
-      "muse_name": "Casework & Fabrication",
-      "muse_code": "CR",
-      "muse_sequence": 1
-    }
-  },
-  {
-    "table": "muse_componentgroups",
-    "tag": "cg-av",
-    "data": {
-      "muse_name": "AV & Interactive",
-      "muse_code": "AV",
-      "muse_sequence": 2
-    }
-  },
-  {
-    "table": "muse_componentgroups",
-    "tag": "cg-gr",
-    "data": {
-      "muse_name": "Graphics & Signage",
-      "muse_code": "GR",
-      "muse_sequence": 3
-    }
-  },
-  {
-    "table": "muse_componentgroups",
-    "tag": "cg-fa",
-    "data": {
-      "muse_name": "Facilities & Lighting",
-      "muse_code": "FA",
-      "muse_sequence": 4
-    }
-  },
-  {
-    "table": "muse_componentgroups",
-    "tag": "cg-cu",
-    "data": {
-      "muse_name": "Curatorial & Objects",
-      "muse_code": "CU",
-      "muse_sequence": 5
-    }
-  },
-  {
-    "table": "muse_budgetcategories",
-    "tag": "bc-base",
-    "data": {
-      "muse_name": "Base building",
-      "muse_code": "BASE",
-      "muse_sequence": 1,
-      "muse_budgetline": 100000007
-    }
-  },
-  {
-    "table": "muse_budgetcategories",
-    "tag": "bc-avit",
-    "data": {
-      "muse_name": "AVIT",
-      "muse_code": "AVIT",
-      "muse_sequence": 2,
-      "muse_budgetline": 100000001
-    }
-  },
-  {
-    "table": "muse_budgetcategories",
-    "tag": "bc-media",
-    "data": {
-      "muse_name": "Media production",
-      "muse_code": "MEDIA",
-      "muse_sequence": 3,
-      "muse_budgetline": 100000008
-    }
-  },
-  {
-    "table": "muse_budgetcategories",
-    "tag": "bc-fab",
-    "data": {
-      "muse_name": "Fabrication",
-      "muse_code": "FAB",
-      "muse_sequence": 4,
-      "muse_budgetline": 100000000
-    }
-  },
-  {
-    "table": "muse_budgetcategories",
-    "tag": "bc-gfx",
-    "data": {
-      "muse_name": "Graphics",
-      "muse_code": "GFX",
-      "muse_sequence": 5,
-      "muse_budgetline": 100000003
-    }
-  },
-  {
-    "table": "muse_budgetcategories",
-    "tag": "bc-lic",
-    "data": {
-      "muse_name": "Licensing, Editing, and Translation",
-      "muse_code": "LIC",
-      "muse_sequence": 6,
-      "muse_budgetline": 100000010
-    }
-  },
-  {
-    "table": "muse_budgetcategories",
-    "tag": "bc-eng",
-    "data": {
-      "muse_name": "Engagement",
-      "muse_code": "ENG",
-      "muse_sequence": 7,
-      "muse_budgetline": 100000011
-    }
-  },
-  {
-    "table": "muse_budgetcategories",
-    "tag": "bc-sup",
-    "data": {
-      "muse_name": "General supplies",
-      "muse_code": "SUP",
-      "muse_sequence": 8,
-      "muse_budgetline": 100000009
-    }
-  },
-  {
-    "table": "muse_budgetcategories",
-    "tag": "bc-oth",
-    "data": {
-      "muse_name": "Other",
-      "muse_code": "OTH",
-      "muse_sequence": 9,
-      "muse_budgetline": 100000006
-    }
-  },
-  {
-    "table": "muse_components",
-    "tag": "cmp-408-cr01",
-    "data": {
-      "muse_name": "Central feature vitrines & plinths",
-      "muse_componentcode": "CR-01",
-      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
-      "muse_ComponentGroupId@odata.bind": "/muse_componentgroups(@cg-cr@)",
-      "muse_BudgetCategoryId@odata.bind": "/muse_budgetcategories(@bc-fab@)",
-      "muse_owner": "Marcus Vance",
-      "muse_buildroute": 100000001,
-      "muse_estimate": 78000,
-      "muse_confidence": 100000000,
-      "muse_targetfy": 2026,
-      "muse_folderurl": "https://sharepoint.example.org/sites/exhibitions/408/Components/CR-01",
-      "muse_openrisk": false
-    }
-  },
-  {
-    "table": "muse_components",
-    "tag": "cmp-408-av01",
-    "data": {
-      "muse_name": "Intro projection wall & directional audio",
-      "muse_componentcode": "AV-01",
-      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
-      "muse_ComponentGroupId@odata.bind": "/muse_componentgroups(@cg-av@)",
-      "muse_BudgetCategoryId@odata.bind": "/muse_budgetcategories(@bc-avit@)",
-      "muse_owner": "Devon Brooks",
-      "muse_buildroute": 100000002,
-      "muse_estimate": 52000,
-      "muse_confidence": 100000001,
-      "muse_targetfy": 2026,
-      "muse_folderurl": "https://sharepoint.example.org/sites/exhibitions/408/Components/AV-01",
-      "muse_openrisk": false
-    }
-  },
-  {
-    "table": "muse_components",
-    "tag": "cmp-408-gr01",
-    "data": {
-      "muse_name": "Exhibition title wall & bilingual graphics",
-      "muse_componentcode": "GR-01",
-      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
-      "muse_ComponentGroupId@odata.bind": "/muse_componentgroups(@cg-gr@)",
-      "muse_BudgetCategoryId@odata.bind": "/muse_budgetcategories(@bc-gfx@)",
-      "muse_owner": "Avery Chen",
-      "muse_buildroute": 100000000,
-      "muse_estimate": 29000,
-      "muse_confidence": 100000001,
-      "muse_targetfy": 2026,
-      "muse_openrisk": true,
-      "muse_decisionnote": "Proceeding to DD sign-off while final French translation pass completes next week."
-    }
-  },
-  {
-    "table": "muse_components",
-    "tag": "cmp-408-fa01",
-    "data": {
-      "muse_name": "Track lighting re-lamping & blackout baffles",
-      "muse_componentcode": "FA-01",
-      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
-      "muse_ComponentGroupId@odata.bind": "/muse_componentgroups(@cg-fa@)",
-      "muse_BudgetCategoryId@odata.bind": "/muse_budgetcategories(@bc-base@)",
-      "muse_owner": "Priya Patel",
-      "muse_buildroute": 100000003,
-      "muse_estimate": 44000,
-      "muse_confidence": 100000002,
-      "muse_targetfy": 2027,
-      "muse_openrisk": false
-    }
-  },
-  {
     "table": "muse_gatecriterions",
     "tag": "gc-408-cr01",
     "data": {
-      "muse_name": "CR-01 DD handoff — Central feature vitrines & plinths",
+      "muse_name": "Central feature vitrines & plinths",
+      "muse_itemcode": "CR-01",
       "muse_GateId@odata.bind": "/muse_gates(@gate-408-g3@)",
-      "muse_ComponentId@odata.bind": "/muse_components(@cmp-408-cr01@)",
       "muse_sequence": 11,
       "muse_criterionstatus": 100000001,
-      "muse_category": "DD handoff",
+      "muse_category": "Casework",
       "muse_assignee": "Marcus Vance",
+      "muse_buildroute": 100000001,
+      "muse_estimate": 78000,
+      "muse_targetfy": 2026,
       "muse_description": "[x] Design intent & build scope clear (what is built & why)\n[x] Dimensioned drawings linked in SharePoint\n[x] Cross-discipline consultation complete (Fabrication / AV / Graphics / Facilities)\n[x] Build route confirmed (In-House vs. Vendor) & estimate updated",
       "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/408/Components/CR-01/drawings-v3.pdf"
     }
@@ -3284,13 +3081,16 @@
     "table": "muse_gatecriterions",
     "tag": "gc-408-av01",
     "data": {
-      "muse_name": "AV-01 DD handoff — Intro projection wall & directional audio",
+      "muse_name": "Intro projection wall & directional audio",
+      "muse_itemcode": "AV-01",
       "muse_GateId@odata.bind": "/muse_gates(@gate-408-g3@)",
-      "muse_ComponentId@odata.bind": "/muse_components(@cmp-408-av01@)",
       "muse_sequence": 12,
       "muse_criterionstatus": 100000000,
-      "muse_category": "DD handoff",
+      "muse_category": "AV & Interactive",
       "muse_assignee": "Devon Brooks",
+      "muse_buildroute": 100000002,
+      "muse_estimate": 52000,
+      "muse_targetfy": 2026,
       "muse_description": "[x] Design intent & build scope clear (what is built & why)\n[x] Dimensioned drawings linked in SharePoint\nCross-discipline consultation complete (Fabrication / AV / Graphics / Facilities)\nBuild route confirmed (In-House vs. Vendor) & estimate updated"
     }
   },
@@ -3298,14 +3098,33 @@
     "table": "muse_gatecriterions",
     "tag": "gc-408-gr01",
     "data": {
-      "muse_name": "GR-01 DD handoff — Exhibition title wall & bilingual graphics",
+      "muse_name": "Exhibition title wall & bilingual graphics",
+      "muse_itemcode": "GR-01",
       "muse_GateId@odata.bind": "/muse_gates(@gate-408-g3@)",
-      "muse_ComponentId@odata.bind": "/muse_components(@cmp-408-gr01@)",
       "muse_sequence": 13,
       "muse_criterionstatus": 100000000,
-      "muse_category": "DD handoff",
+      "muse_category": "Graphics",
       "muse_assignee": "Avery Chen",
+      "muse_buildroute": 100000000,
+      "muse_estimate": 29000,
+      "muse_targetfy": 2026,
       "muse_description": "[x] Design intent & build scope clear (what is built & why)\n[x] Dimensioned drawings linked in SharePoint\n[x] Cross-discipline consultation complete (Fabrication / AV / Graphics / Facilities)\nBuild route confirmed (In-House vs. Vendor) & estimate updated"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "gc-408-fa01",
+    "data": {
+      "muse_name": "Track lighting re-lamping & blackout baffles",
+      "muse_itemcode": "FA-01",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g3@)",
+      "muse_sequence": 14,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Facilities",
+      "muse_assignee": "Priya Patel",
+      "muse_buildroute": 100000003,
+      "muse_estimate": 44000,
+      "muse_targetfy": 2027
     }
   }
 ]

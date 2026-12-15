@@ -120,21 +120,6 @@
           "logicalName": "muse_comment",
           "isHidden": false
         },
-        "muse_componentgroups": {
-          "entitySetName": "muse_componentgroups",
-          "logicalName": "muse_componentgroup",
-          "isHidden": false
-        },
-        "muse_budgetcategories": {
-          "entitySetName": "muse_budgetcategories",
-          "logicalName": "muse_budgetcategory",
-          "isHidden": false
-        },
-        "muse_components": {
-          "entitySetName": "muse_components",
-          "logicalName": "muse_component",
-          "isHidden": false
-        },
         "muse_personaltasks": {
           "entitySetName": "muse_personaltasks",
           "logicalName": "muse_personaltask",

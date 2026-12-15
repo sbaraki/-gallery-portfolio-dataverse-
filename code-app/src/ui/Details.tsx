@@ -10,7 +10,6 @@ import {
   CommentTarget, PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
 import { daysBetween, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
-import { projectComponents } from "../domain/components.ts";
 import {
   closeRaid, isOpenRaid, isOverdueRaid, isRaidAlert, projectChecklistOptions,
   removeRaid, saveRaid
@@ -218,7 +217,6 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
         projectId={r.projectId}
         projectMembers={data.projectMembers}
         checklist={projectChecklistOptions(data, r.projectId)}
-        components={projectComponents(data, r.projectId)}
         today={today}
         users={ctx.users}
         me={ctx.user}
