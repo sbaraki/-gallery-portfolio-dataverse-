@@ -472,7 +472,6 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
             />
           ) : null}
           <span className="gp-stage-strip-state">{CRITERION_LABEL[status]}</span>
-          {label.text && <span className={"gp-req-cat" + (label.tone ? ` is-tone-${label.tone}` : "")}>{label.text}</span>}
           {r.waitingOnExternal && (
             <span className="gp-req-cat is-ext"><Clock12Regular aria-hidden="true" /> External</span>
           )}

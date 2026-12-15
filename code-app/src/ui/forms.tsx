@@ -11,8 +11,8 @@ import { nextWorkplanCode } from "../domain/components.ts";
 import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, setSourceOfFunds, stageOf } from "../domain/project.ts";
 import { formatLabel, formatSuccessCriteriaItems, LABEL_TONES, parseLabel, parseSuccessCriteriaItems, type LabelTone, type SuccessCriterionItem } from "../domain/requirements.ts";
 import { addCriterion, updateCriterionDetails } from "../domain/setup.ts";
-import { fiscalYearOf, isFiscalYear } from "../domain/dates.ts";
-import type { Changes, PhasePlan } from "../domain/stageGate.ts";
+import { fiscalYearOf, fmtDay, isFiscalYear } from "../domain/dates.ts";
+import { gateName, type Changes, type PhasePlan } from "../domain/stageGate.ts";
 import type { Expense, ExpenseLine, Gate, GateCriterion, ISODay, Project, ProjectMember, RaidItem, User } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
 import { money, useReturnFocus } from "./bits.tsx";
@@ -732,6 +732,7 @@ export function WorkplanItemForm({
   const trimmedEst = estimateRaw.trim();
   const parsedEst = trimmedEst ? Number(trimmedEst.replace(/[$,\s]/g, "")) : undefined;
   const badEstimate = trimmedEst !== "" && (!Number.isFinite(parsedEst) || (parsedEst as number) < 0);
+  const afterGateDue = !!due && !!targetGate?.due && due > targetGate.due;
 
   const extra = pendingCriterion.trim() ? parseSuccessCriteriaItems(pendingCriterion) : [];
   const description = formatSuccessCriteriaItems([...criteria, ...extra]);
@@ -798,7 +799,11 @@ export function WorkplanItemForm({
       )}
       <div className="gp-two">
         <AssigneeField users={ownerOptions} me={me} value={assignee} onChange={setAssignee} label="Owner" required={false} />
-        <Field label="Due">
+        <Field
+          label="Due"
+          validationState={afterGateDue ? "warning" : undefined}
+          validationMessage={afterGateDue && targetGate?.due ? `After ${gateName(targetGate)} due (${fmtDay(targetGate.due, true)})` : undefined}
+        >
           <Input type="date" value={due} onChange={(_, d) => setDue(d.value)} />
         </Field>
       </div>

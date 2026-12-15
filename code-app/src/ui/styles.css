@@ -224,8 +224,11 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 .gp-modal-sub .gp-link-btn { font-size: 12px; }
 
 .gp-crumb-sep { color: var(--gp-muted); margin-inline: 5px; opacity: 0.75; }
+.gp-modal-title,
 .gp-modal-title.fui-DialogTitle { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
-.gp-modal-title.fui-DialogTitle:focus { outline: none; }
+.gp-modal-title:focus,
+.gp-modal-title.fui-DialogTitle:focus,
+.gp-ds-title:focus { outline: none; }
 .gp-modal-tools { flex: none; display: flex; align-items: center; gap: 4px; margin-top: 2px; }
 .gp-modal-body { flex: 1; min-height: 0; overflow: auto; padding: 16px var(--gp-modal-x) 24px; }
 /* A record whose actions are pinned (gate, phase, gallery): they sit flush on the body's bottom edge. */
@@ -244,6 +247,7 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 @media (max-width: 640px) {
   .gp-modal.fui-DialogSurface { --gp-modal-x: 16px; width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; }
   .gp-modal-head { padding: 10px 8px 10px var(--gp-modal-x); }
+  .gp-modal-title,
   .gp-modal-title.fui-DialogTitle { font-size: 18px; line-height: 24px; }
   
 }
@@ -4621,14 +4625,14 @@ button.gp-req-raidlink.is-closed {
 }
 .gp-workplan-table .gp-wp-col-link {
   width: 1%;
-  max-width: 152px;
+  max-width: 230px;
   white-space: nowrap;
 }
 .gp-wp-doc-link {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  max-width: 144px;
+  max-width: 220px;
   color: var(--colorBrandForegroundLink);
   text-decoration: none;
   font-size: 12px;
@@ -4651,6 +4655,74 @@ button.gp-req-raidlink.is-closed {
 .gp-wp-doc-link > span {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gp-wp-groupbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.gp-wp-group-btn {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 4px;
+  padding: 1px 4px;
+  margin: -1px -4px;
+}
+.gp-wp-group-btn:hover .gp-sc-strong {
+  color: var(--gp-brand);
+}
+.gp-wp-group-btn:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 1px;
+}
+.gp-wp-gate-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 17px;
+  background: var(--gp-surface);
+  color: var(--gp-muted);
+  border: 1px solid var(--gp-line-soft);
+}
+.gp-wp-gate-pill.is-ok {
+  background: var(--gp-ok-bg);
+  color: var(--gp-ok);
+  border-color: color-mix(in srgb, var(--gp-ok) 22%, transparent);
+}
+.gp-wp-gate-pill.is-warn {
+  background: var(--gp-warn-bg);
+  color: var(--gp-warn-strong);
+  border-color: color-mix(in srgb, var(--gp-warn-strong) 24%, transparent);
+}
+.gp-wp-gate-pill.is-bad {
+  background: var(--gp-bad-bg);
+  color: var(--gp-bad);
+  border-color: color-mix(in srgb, var(--gp-bad) 24%, transparent);
+}
+.gp-wp-gate-pill.is-info {
+  background: var(--gp-brand-soft);
+  color: var(--gp-brand);
+  border-color: color-mix(in srgb, var(--gp-brand) 22%, transparent);
+}
+.gp-wp-group-meta {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.gp-wp-baseline-tag {
+  font-size: 11.5px;
+  color: var(--gp-muted);
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--gp-canvas);
+  border: 1px solid var(--gp-line-soft);
   white-space: nowrap;
 }
 .gp-workplan-table .gp-wp-col-route,
