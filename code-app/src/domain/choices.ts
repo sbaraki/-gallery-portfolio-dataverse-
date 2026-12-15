@@ -86,14 +86,16 @@ export const PHASE_TYPE_LABEL: Record<number, string> = {
 };
 /** Cost categories (muse_budgetline), named as on the approval template. */
 export const BUDGET_LINE_LABEL: Record<number, string> = {
-  100000000: "Fabrication", 100000001: "AVIT", 100000002: "Art handling & logistics",
-  100000003: "Graphics", 100000004: "Insurance", 100000005: "Conservation", 100000006: "Other",
+  100000000: "Fabrication", 100000001: "AVIT", 100000002: "Loans & shipping",
+  100000003: "Graphics", 100000004: "Insurance", 100000005: "Objects & conservation", 100000006: "Other",
   100000007: "Base building", 100000008: "Media production", 100000009: "General supplies",
   100000010: "Licensing, Editing, and Translation", 100000011: "Engagement"
 };
-/** The categories a new request can pick, in the template's order. Art handling, Insurance and Conservation are
- *  retired: old rows keep them (and still show their label), new requests can't choose them. */
-export const BUDGET_LINE_ORDER: number[] = [100000007, 100000001, 100000008, 100000000, 100000003, 100000010, 100000011, 100000009, 100000006];
+/** The categories a new deliverable or spending request can pick, in display order.
+ *  Insurance (100000004) stays retired: old rows keep it and still show its label, new records can't choose it. */
+export const BUDGET_LINE_ORDER: number[] = [
+  100000007, 100000001, 100000008, 100000000, 100000003, 100000005, 100000002, 100000010, 100000011, 100000009, 100000006
+];
 /** How a request will be paid. */
 export const PaymentMethod = { PO: 100000000, PCard: 100000001 } as const;
 export const PAYMENT_METHOD_LABEL: Record<number, string> = { [PaymentMethod.PO]: "PO", [PaymentMethod.PCard]: "P-Card" };
