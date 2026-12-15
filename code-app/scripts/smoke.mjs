@@ -88,12 +88,18 @@ async function main() {
     const projModal = page.getByRole("dialog", { name: /408 special exhibition/i });
     await projModal.waitFor({ state: "visible", timeout: 15000 });
     check(await page.getByRole("grid", { name: "Roadmap", includeHidden: true }).isVisible(), "Roadmap stays live behind the Project Modal");
-    check((await projModal.getByRole("tab").count()) === 3, "Project Modal shows 3 workspace tabs (Plan, Spending, Log)");
+    check((await projModal.getByRole("tab").count()) === 4, "Project Modal shows 4 workspace tabs (Plan, Components, Spending, Log)");
     const addPhaseBtn = projModal.getByRole("button", { name: "Add phase" });
     await addPhaseBtn.waitFor({ state: "visible", timeout: 5000 });
     check(await addPhaseBtn.isVisible(), "Project Modal lands on Plan tab by default");
     check((await projModal.getByRole("complementary", { name: "Project summary" }).count()) === 0,
       "Project Modal omits the right-hand summary rail");
+    await projModal.getByRole("tab", { name: /^Components/ }).click();
+    await projModal.getByRole("table", { name: "Project components" }).waitFor({ state: "visible", timeout: 5000 });
+    check(await projModal.getByRole("table", { name: "Project components" }).isVisible(), "Components tab renders component list");
+    await projModal.getByRole("button", { name: "Gate view" }).click();
+    await projModal.getByRole("progressbar", { name: "Ready for Production percentage" }).waitFor({ state: "visible", timeout: 5000 });
+    check(await projModal.getByRole("progressbar", { name: "Ready for Production percentage" }).isVisible(), "Components Gate view renders readiness bar");
     await projModal.getByRole("tab", { name: /^Spending/ }).click();
     const newExpBtn = projModal.getByRole("button", { name: "New expense" });
     await newExpBtn.waitFor({ state: "visible", timeout: 5000 });
