@@ -1565,6 +1565,7 @@
       "gateId": "gate-408-g3",
       "sequence": 11,
       "status": 100000001,
+      "deliverableStatus": 100000003,
       "category": "Casework",
       "assignee": "Marcus Vance",
       "description": "[x] Design intent & build scope clear (what is built & why)\n[x] Dimensioned drawings linked in SharePoint\n[x] Cross-discipline consultation complete (Fabrication / AV / Graphics / Facilities)\n[x] Build route confirmed (In-House vs. Vendor) & estimate updated",
@@ -1581,7 +1582,8 @@
       "gateId": "gate-408-g3",
       "sequence": 12,
       "status": 100000000,
-      "due": "2026-12-10",
+      "deliverableStatus": 100000002,
+      "due": "2027-01-15",
       "category": "AV & Interactive",
       "assignee": "Devon Brooks",
       "description": "[x] Design intent & build scope clear (what is built & why)\n[x] Dimensioned drawings linked in SharePoint\nCross-discipline consultation complete (Fabrication / AV / Graphics / Facilities)\nBuild route confirmed (In-House vs. Vendor) & estimate updated",
@@ -1598,7 +1600,8 @@
       "gateId": "gate-408-g3",
       "sequence": 13,
       "status": 100000000,
-      "due": "2026-12-18",
+      "deliverableStatus": 100000001,
+      "due": "2027-01-20",
       "category": "Graphics",
       "assignee": "Avery Chen",
       "description": "[x] Design intent & build scope clear (what is built & why)\n[x] Dimensioned drawings linked in SharePoint\n[x] Cross-discipline consultation complete (Fabrication / AV / Graphics / Facilities)\nBuild route confirmed (In-House vs. Vendor) & estimate updated",
@@ -1615,7 +1618,8 @@
       "gateId": "gate-408-g3",
       "sequence": 14,
       "status": 100000000,
-      "due": "2027-01-08",
+      "deliverableStatus": 100000000,
+      "due": "2027-01-22",
       "category": "Facilities",
       "assignee": "Priya Patel",
       "documentUrl": "https://sharepoint.example.org/sites/exhibitions/408/Lighting-Baffle-Layout.pdf",
@@ -1626,7 +1630,78 @@
       "budgetLine": 100000007
     }
   ],
-  "acceptanceCriteria": [],
+  "acceptanceCriteria": [
+    {
+      "id": "sub-408-cr01-1",
+      "name": "Approve shop drawings & glass specs",
+      "requirementId": "gc-408-cr01",
+      "sequence": 1,
+      "status": 100000001,
+      "assignee": "Marcus Vance",
+      "due": "2026-09-18",
+      "phaseId": "ph-408-3"
+    },
+    {
+      "id": "sub-408-cr01-2",
+      "name": "Receive vitrines & inspect on gallery floor",
+      "requirementId": "gc-408-cr01",
+      "sequence": 2,
+      "status": 100000001,
+      "assignee": "Marcus Vance",
+      "due": "2026-12-08",
+      "phaseId": "ph-408-4"
+    },
+    {
+      "id": "sub-408-av01-1",
+      "name": "Finalize projector throw & acoustic baffle spec",
+      "requirementId": "gc-408-av01",
+      "sequence": 1,
+      "status": 100000001,
+      "assignee": "Devon Brooks",
+      "due": "2026-09-20",
+      "phaseId": "ph-408-3"
+    },
+    {
+      "id": "sub-408-av01-2",
+      "name": "Install ceiling mounts & run audio soak test",
+      "requirementId": "gc-408-av01",
+      "sequence": 2,
+      "status": 100000000,
+      "assignee": "Devon Brooks",
+      "due": "2026-12-10",
+      "phaseId": "ph-408-4"
+    },
+    {
+      "id": "sub-408-gr01-1",
+      "name": "Sign off French translation & final print proofs",
+      "requirementId": "gc-408-gr01",
+      "sequence": 1,
+      "status": 100000000,
+      "assignee": "Avery Chen",
+      "due": "2026-12-18",
+      "phaseId": "ph-408-4"
+    },
+    {
+      "id": "sub-408-gr01-2",
+      "name": "Mount title wall vinyl & wall labels",
+      "requirementId": "gc-408-gr01",
+      "sequence": 2,
+      "status": 100000000,
+      "assignee": "Priya Patel",
+      "due": "2027-01-12",
+      "phaseId": "ph-408-4"
+    },
+    {
+      "id": "sub-408-fa01-1",
+      "name": "Walk gallery with facilities & confirm circuit load",
+      "requirementId": "gc-408-fa01",
+      "sequence": 1,
+      "status": 100000000,
+      "assignee": "Priya Patel",
+      "due": "2027-01-08",
+      "phaseId": "ph-408-4"
+    }
+  ],
   "gateDecisions": [
     {
       "id": "log-205-g1",

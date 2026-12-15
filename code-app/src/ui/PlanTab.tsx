@@ -1,52 +1,50 @@
-/** A project's Workplan: one unified ledger table matching Spending and Log.
- *  - Toolbar: .gp-seg filter (All | Open | Complete), Phase menu, FindBox (at SEARCH_FROM), actions + New item (opens DetailsSheet).
- *  - Table: full-width .gp-ledger-table with ShowAll/pageOf pagination, read-only Owner column, and DetailsSheet on click. */
+/** A project's Scope (Deliverables): one unified ledger table matching Spending and Log.
+ *  - Grouped by Build Plan (Vendor / Hybrid / In-House / TBD) by default, never by Phase.
+ *  - Parent rows carry a lightweight Deliverable Status pill (Scoping / In Design / In Production / Complete),
+ *    Deliverable Lead (Owner), and an automatic DUE roll-up of the next open subtask's due date (fallback: target delivery date).
+ *  - Optional Phase filter shows deliverables with open subtasks tagged to that phase. */
 import {
-  Button, Checkbox, Menu, MenuDivider, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger,
-  MessageBar, MessageBarBody
+  Button, Menu, MenuDivider, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger,
+  MessageBar, MessageBarBody, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, CheckmarkCircle16Filled, ChevronDown16Regular, ChevronRight16Regular, Circle16Regular,
-  Comment16Regular, Dismiss12Regular, DismissCircle16Filled, Document16Regular, Open12Regular,
-  Person16Regular, SubtractCircle16Filled, TaskListLtrRegular
+  Add16Regular, ChevronDown16Regular, ChevronRight16Regular,
+  Comment16Regular, Dismiss12Regular, Document16Regular, Open12Regular,
+  Person16Regular, TaskListLtrRegular
 } from "@fluentui/react-icons";
 import { useMemo, useState, type ReactNode } from "react";
 import {
-  BUDGET_LINE_LABEL, BUILD_ROUTE_LABEL, CommentTarget, CRITERION_LABEL, CriterionStatus
+  BUDGET_LINE_LABEL, BUILD_ROUTE_LABEL, BUILD_ROUTE_ORDER, CommentTarget,
+  DELIVERABLE_STATUS_LABEL, DELIVERABLE_STATUS_ORDER, DeliverableStatus,
+  deliverableStatusOf
 } from "../domain/choices.ts";
-import { isWorkplanItemOpen } from "../domain/components.ts";
+import {
+  effectiveDueOf, isSubtaskDone, isWorkplanItemOpen, setDeliverableStatus, subtasksOf
+} from "../domain/components.ts";
 import { fiscalLabel, fmtDay } from "../domain/dates.ts";
 import { matchesSearch, pageOf, SEARCH_FROM, TABLE_PAGE } from "../domain/list.ts";
 import { itemUpdates } from "../domain/project.ts";
-import {
-  isSettled, markRequirement, parseLabel, parseSuccessCriteriaItems,
-  requirementActions, statusOf, type Actor
-} from "../domain/requirements.ts";
-import { gateName, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
-import type { Gate, GateRequirement, Project, User } from "../domain/types.ts";
+import { parseLabel, parseSuccessCriteriaItems, type Actor } from "../domain/requirements.ts";
+import { sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import type { AcceptanceCriterion, Gate, GateRequirement, Project, User } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { FindBox, ItemLink, money, Person, ShowAll, useShowAll } from "./bits.tsx";
 import { inspectorOfRoute } from "./route.ts";
-import { AddPhaseForm } from "./setupForms.tsx";
 import { linkName, myName, safeHref } from "./Requirements.tsx";
 
 export type WorkplanStatusFilter = "open" | "done" | "all";
-export type WorkplanSort = "phase" | "due" | "estimate" | "name";
+export type WorkplanSort = "build" | "due" | "status" | "estimate" | "name";
 export type Run = (label: string, o: Outcome, need?: "customizer" | "admin" | "member") => void;
 
-function phaseGroupStatus(pl: PhasePlan): { label: string; tone: "ok" | "warn" | "bad" | "info" | "muted" } {
-  const s = pl.assessment?.state;
-  if (s === "passed") return { label: "Passed", tone: "ok" };
-  if (s === "conditional") return { label: "Passed with conditions", tone: "warn" };
-  if (s === "failed") return { label: "Failed", tone: "bad" };
-  if (s === "hold") return { label: "On hold", tone: "bad" };
-  if (s === "overdue") return { label: "Overdue", tone: "bad" };
-  if (s === "in-review") return { label: "In review", tone: "info" };
-  if (pl.locked) return { label: "Locked", tone: "muted" };
-  return { label: "Active", tone: "info" };
+/** Tone class for a Deliverable Status pill. */
+export function deliverableStatusTone(status: number): "muted" | "info" | "warn" | "ok" {
+  if (status === DeliverableStatus.Complete) return "ok";
+  if (status === DeliverableStatus.InProduction) return "warn";
+  if (status === DeliverableStatus.InDesign) return "info";
+  return "muted";
 }
 
-/** Apply a rules outcome through the shell, or explain the refusal. Shared by Workplan and the record modals. */
+/** Apply a rules outcome through the shell, or explain the refusal. Shared by Scope and the record modals. */
 export const runner = (ctx: Ctx): Run => (label, out, need = "admin") => {
   if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
   if (out.patches.length || out.creates.length || out.removes?.length) ctx.apply(label, out, need);
@@ -85,16 +83,67 @@ export function AssignMenu({ value, team, users, canAssign, what, onAssign }: {
   );
 }
 
-interface WorkplanRowData {
+/** Interactive (for admins) or read-only Deliverable Status pill. */
+export function DeliverableStatusPill({
+  status, name, canEdit, onChange
+}: {
+  status: number;
+  name: string;
+  canEdit: boolean;
+  onChange(next: number): void;
+}) {
+  const label = DELIVERABLE_STATUS_LABEL[status] ?? "Scoping";
+  const tone = deliverableStatusTone(status);
+  if (!canEdit) {
+    return <span className={`gp-del-pill is-${tone}`}>{label}</span>;
+  }
+  return (
+    <Menu
+      checkedValues={{ status: [String(status)] }}
+      onCheckedValueChange={(_, d) => {
+        const next = Number(d.checkedItems[0]);
+        if (Number.isFinite(next) && next !== status) onChange(next);
+      }}
+    >
+      <MenuTrigger disableButtonEnhancement>
+        <button
+          type="button"
+          className={`gp-del-pill is-${tone} is-interactive`}
+          aria-label={`${name} status: ${label}. Change status`}
+        >
+          <span>{label}</span>
+          <ChevronDown16Regular className="gp-del-pill-caret" aria-hidden="true" />
+        </button>
+      </MenuTrigger>
+      <MenuPopover>
+        <MenuList>
+          {DELIVERABLE_STATUS_ORDER.map((v) => (
+            <MenuItemRadio key={v} name="status" value={String(v)}>
+              <span className={`gp-del-dot is-${deliverableStatusTone(v)}`} aria-hidden="true" />
+              {DELIVERABLE_STATUS_LABEL[v]}
+            </MenuItemRadio>
+          ))}
+        </MenuList>
+      </MenuPopover>
+    </Menu>
+  );
+}
+
+interface ScopeRowData {
   item: GateRequirement;
   gate: Gate;
-  phase: PhasePlan;
+  subtasks: AcceptanceCriterion[];
+  effectiveDue: ReturnType<typeof effectiveDueOf>;
+  status: number;
+  open: boolean;
 }
+
+const UNASSIGNED_ROUTE_KEY = -1;
 
 export function PlanTab({
   ctx, project, programme, alerts,
   filter: propFilter, onFilter, phaseFilter: propPhase, onPhaseFilter, search: propSearch, onSearch,
-  onAddPhase, onNewItem
+  onNewItem
 }: {
   ctx: Ctx; project: Project; programme: Programme; alerts?: ReactNode;
   filter?: WorkplanStatusFilter; onFilter?(f: WorkplanStatusFilter): void;
@@ -104,7 +153,6 @@ export function PlanTab({
 }) {
   const { data } = ctx;
   const admin = ctx.can("admin");
-  const canSchedule = ctx.can("customizer");
   const [localFilter, setLocalFilter] = useState<WorkplanStatusFilter>("all");
   const statusFilter = onFilter ? (propFilter ?? "all") : localFilter;
   const setStatusFilter = onFilter ?? setLocalFilter;
@@ -114,46 +162,45 @@ export function PlanTab({
   const [localSearch, setLocalSearch] = useState("");
   const search = onSearch ? (propSearch ?? "") : localSearch;
   const setSearch = onSearch ?? setLocalSearch;
-  const [sort, setSort] = useState<WorkplanSort>("phase");
+  const [sort, setSort] = useState<WorkplanSort>("build");
+  const [foldedGroups, setFoldedGroups] = useState<Record<string, boolean>>({});
 
-  const [addingPhase, setAddingPhase] = useState(false);
-  const [toggledPhases, setToggledPhases] = useState<Record<string, boolean>>({});
   const phases = programme.phases;
   const run = runner(ctx);
 
   const activeInsp = inspectorOfRoute(ctx.route);
   const openWorkplanId = activeInsp?.type === "workplan" ? activeInsp.id : undefined;
 
-  const gatedPhases = useMemo(
-    () => phases.filter((pl): pl is PhasePlan & { gate: Gate } => !!pl.gate),
-    [phases]
+  const projectGates = useMemo(
+    () => data.gates.filter((g) => g.projectId === project.id),
+    [data.gates, project.id]
   );
 
-  const openGatedPhases = useMemo(
-    () => gatedPhases.filter((pl) => !(pl.assessment?.open || pl.assessment?.state === "failed")),
-    [gatedPhases]
-  );
+  const allRows = useMemo<ScopeRowData[]>(() => {
+    const gateById = new Map(projectGates.map((g) => [g.id, g]));
+    const projectItems = sortCriteria(data.gateCriteria.filter((c) => gateById.has(c.gateId)));
+    return projectItems.map((item) => {
+      const gate = gateById.get(item.gateId)!;
+      const subtasks = subtasksOf(item.id, data.acceptanceCriteria);
+      const effectiveDue = effectiveDueOf(item, subtasks);
+      const status = deliverableStatusOf(item);
+      const open = isWorkplanItemOpen(item, subtasks);
+      return { item, gate, subtasks, effectiveDue, status, open };
+    });
+  }, [projectGates, data.gateCriteria, data.acceptanceCriteria]);
 
-  const allRows = useMemo<WorkplanRowData[]>(() => {
-    const out: WorkplanRowData[] = [];
-    for (const pl of gatedPhases) {
-      const g = pl.gate;
-      const list = sortCriteria(data.gateCriteria.filter((c) => c.gateId === g.id));
-      for (const item of list) out.push({ item, gate: g, phase: pl });
-    }
-    return out;
-  }, [gatedPhases, data.gateCriteria]);
-
-  const phaseScopedRows = useMemo(
-    () => (phaseFilter ? allRows.filter((r) => r.phase.phase.id === phaseFilter) : allRows),
-    [allRows, phaseFilter]
-  );
+  const phaseScopedRows = useMemo(() => {
+    if (!phaseFilter) return allRows;
+    return allRows.filter((r) =>
+      r.subtasks.some((s) => s.phaseId === phaseFilter && !isSubtaskDone(s))
+    );
+  }, [allRows, phaseFilter]);
 
   const counts = useMemo(() => {
     let open = 0;
     let done = 0;
     for (const r of phaseScopedRows) {
-      if (isWorkplanItemOpen(r.item)) open++;
+      if (r.open) open++;
       else done++;
     }
     return { all: phaseScopedRows.length, open, done };
@@ -161,20 +208,39 @@ export function PlanTab({
 
   const visibleRows = useMemo(() => {
     const filtered = phaseScopedRows.filter((row) => {
-      if (statusFilter === "open" && !isWorkplanItemOpen(row.item)) return false;
-      if (statusFilter === "done" && isWorkplanItemOpen(row.item)) return false;
+      if (statusFilter === "open" && !row.open) return false;
+      if (statusFilter === "done" && row.open) return false;
       if (search && !matchesSearch(search, [
-        row.item.code, row.item.name, row.item.assignee, row.phase.phase.name,
+        row.item.code, row.item.name, row.item.assignee,
         parseLabel(row.item.category).text,
+        DELIVERABLE_STATUS_LABEL[row.status],
         row.item.budgetLine !== undefined ? BUDGET_LINE_LABEL[row.item.budgetLine] : undefined,
-        row.item.buildRoute !== undefined ? BUILD_ROUTE_LABEL[row.item.buildRoute] : undefined
+        row.item.buildRoute !== undefined ? BUILD_ROUTE_LABEL[row.item.buildRoute] : undefined,
+        ...row.subtasks.map((s) => s.name),
+        ...row.subtasks.map((s) => s.assignee)
       ])) return false;
       return true;
     });
-    if (sort === "phase") return filtered;
     const copy = [...filtered];
-    if (sort === "due") {
-      copy.sort((a, b) => (a.item.due ?? "9999-99-99").localeCompare(b.item.due ?? "9999-99-99") || a.item.name.localeCompare(b.item.name));
+    if (sort === "build") {
+      const rank = (route?: number) => {
+        if (route === undefined) return BUILD_ROUTE_ORDER.length;
+        const i = BUILD_ROUTE_ORDER.indexOf(route);
+        return i >= 0 ? i : BUILD_ROUTE_ORDER.length;
+      };
+      copy.sort((a, b) =>
+        rank(a.item.buildRoute) - rank(b.item.buildRoute)
+        || (a.effectiveDue.date ?? "9999-99-99").localeCompare(b.effectiveDue.date ?? "9999-99-99")
+        || a.item.name.localeCompare(b.item.name)
+      );
+    } else if (sort === "due") {
+      copy.sort((a, b) =>
+        (a.effectiveDue.date ?? "9999-99-99").localeCompare(b.effectiveDue.date ?? "9999-99-99")
+        || a.item.name.localeCompare(b.item.name)
+      );
+    } else if (sort === "status") {
+      const rank = (st: number) => DELIVERABLE_STATUS_ORDER.indexOf(st);
+      copy.sort((a, b) => rank(a.status) - rank(b.status) || a.item.name.localeCompare(b.item.name));
     } else if (sort === "estimate") {
       copy.sort((a, b) => (b.item.estimate ?? -1) - (a.item.estimate ?? -1) || a.item.name.localeCompare(b.item.name));
     } else if (sort === "name") {
@@ -186,40 +252,45 @@ export function PlanTab({
   const [showAll, onShowAll] = useShowAll(statusFilter, phaseFilter, search, sort);
   const { shown, more } = pageOf(visibleRows, showAll, TABLE_PAGE);
 
-  const groupedByPhase = sort === "phase" && !phaseFilter;
-  const phaseGroups = useMemo(() => {
-    if (!groupedByPhase) return [];
-    const groups: { phase: PhasePlan; gate: Gate; rows: WorkplanRowData[] }[] = [];
-    const byId = new Map<string, { phase: PhasePlan; gate: Gate; rows: WorkplanRowData[] }>();
+  const groupedByBuildPlan = sort === "build";
+  const buildGroups = useMemo(() => {
+    if (!groupedByBuildPlan) return [];
+    const groups: { key: number; label: string; rows: ScopeRowData[]; estimate: number }[] = [];
+    const byKey = new Map<number, { key: number; label: string; rows: ScopeRowData[]; estimate: number }>();
     for (const row of shown) {
-      let g = byId.get(row.phase.phase.id);
+      const key = row.item.buildRoute ?? UNASSIGNED_ROUTE_KEY;
+      let g = byKey.get(key);
       if (!g) {
-        g = { phase: row.phase, gate: row.gate, rows: [] };
-        byId.set(row.phase.phase.id, g);
+        const label = key === UNASSIGNED_ROUTE_KEY ? "Unassigned build plan" : (BUILD_ROUTE_LABEL[key] ?? "Other");
+        g = { key, label, rows: [], estimate: 0 };
+        byKey.set(key, g);
         groups.push(g);
       }
       g.rows.push(row);
+      g.estimate += row.item.estimate ?? 0;
     }
     return groups;
-  }, [groupedByPhase, shown]);
+  }, [groupedByBuildPlan, shown]);
 
-  const visibleOpenCount = useMemo(() => visibleRows.filter((r) => isWorkplanItemOpen(r.item)).length, [visibleRows]);
+  const visibleOpenCount = useMemo(() => visibleRows.filter((r) => r.open).length, [visibleRows]);
   const visibleEstimateTotal = useMemo(
     () => visibleRows.reduce((s, r) => s + (r.item.estimate ?? 0), 0),
     [visibleRows]
   );
-  const activePhaseName = gatedPhases.find((p) => p.phase.id === phaseFilter)?.phase.name;
+  const activePhaseName = phases.find((p) => p.phase.id === phaseFilter)?.phase.name;
 
-  const canAddItem = admin && openGatedPhases.length > 0 && !!onNewItem;
-  const defaultAddPhaseId = (phaseFilter && openGatedPhases.some((p) => p.phase.id === phaseFilter))
-    ? phaseFilter
-    : openGatedPhases[0]?.phase.id;
+  const openGatedPhases = useMemo(
+    () => phases.filter((pl): pl is PhasePlan & { gate: Gate } => !!pl.gate && !(pl.assessment?.open || pl.assessment?.state === "failed")),
+    [phases]
+  );
+  const canAddItem = admin && projectGates.length > 0 && !!onNewItem;
+  const defaultAddPhaseId = openGatedPhases[0]?.phase.id ?? phases[0]?.phase.id;
 
   return (
     <div className="gp-plan">
-      <section className="gp-sb-section" aria-label="Workplan">
+      <section className="gp-sb-section" aria-label="Scope">
         <div className="gp-tab-filters">
-          <div className="gp-seg" role="group" aria-label="Filter workplan items">
+          <div className="gp-seg" role="group" aria-label="Filter scope deliverables">
             <button type="button" className="gp-seg-btn" aria-pressed={statusFilter === "all"} onClick={() => setStatusFilter("all")}>
               All <span className="gp-count">{counts.all}</span>
             </button>
@@ -231,19 +302,19 @@ export function PlanTab({
             </button>
           </div>
 
-          {gatedPhases.length > 1 && (
+          {phases.length > 1 && (
             <Menu positioning="below-start">
               <MenuTrigger disableButtonEnhancement>
                 <Button size="small" appearance="subtle" icon={<ChevronDown16Regular />} iconPosition="after" className="gp-spend-sort-btn">
-                  Phase: {activePhaseName ?? "All"}
+                  Phase tasks: {activePhaseName ?? "All"}
                 </Button>
               </MenuTrigger>
               <MenuPopover>
                 <MenuList checkedValues={{ phase: [phaseFilter] }} onCheckedValueChange={(_, d) => setPhaseFilter(d.checkedItems[0] ?? "")}>
-                  <MenuItemRadio name="phase" value="">All phases</MenuItemRadio>
+                  <MenuItemRadio name="phase" value="">All deliverables</MenuItemRadio>
                   <MenuDivider />
-                  {gatedPhases.map((pl) => (
-                    <MenuItemRadio key={pl.phase.id} name="phase" value={pl.phase.id}>{pl.phase.name}</MenuItemRadio>
+                  {phases.map((pl) => (
+                    <MenuItemRadio key={pl.phase.id} name="phase" value={pl.phase.id}>Open in {pl.phase.name}</MenuItemRadio>
                   ))}
                 </MenuList>
               </MenuPopover>
@@ -252,7 +323,7 @@ export function PlanTab({
 
           {activePhaseName && (
             <button type="button" className="gp-filter-chip" onClick={() => setPhaseFilter("")}>
-              {activePhaseName} <Dismiss12Regular aria-hidden="true" />
+              Open in {activePhaseName} <Dismiss12Regular aria-hidden="true" />
             </button>
           )}
 
@@ -264,13 +335,19 @@ export function PlanTab({
             <Menu positioning="below-end">
               <MenuTrigger disableButtonEnhancement>
                 <Button size="small" appearance="subtle" icon={<ChevronDown16Regular />} iconPosition="after" className="gp-spend-sort-btn">
-                  Sort: {sort === "phase" ? "Phase" : sort === "due" ? "Due" : sort === "estimate" ? "Estimate" : "Name (A–Z)"}
+                  {sort === "build" ? "Group: Build plan"
+                    : sort === "due" ? "Sort: Due"
+                      : sort === "status" ? "Sort: Status"
+                        : sort === "estimate" ? "Sort: Estimate"
+                          : "Sort: Name (A–Z)"}
                 </Button>
               </MenuTrigger>
               <MenuPopover>
                 <MenuList checkedValues={{ sort: [sort] }} onCheckedValueChange={(_, d) => setSort(d.checkedItems[0] as WorkplanSort)}>
-                  <MenuItemRadio name="sort" value="phase">Phase order</MenuItemRadio>
+                  <MenuItemRadio name="sort" value="build">Group by Build plan</MenuItemRadio>
+                  <MenuDivider />
                   <MenuItemRadio name="sort" value="due">Due date</MenuItemRadio>
+                  <MenuItemRadio name="sort" value="status">Status</MenuItemRadio>
                   <MenuItemRadio name="sort" value="estimate">Largest estimate</MenuItemRadio>
                   <MenuItemRadio name="sort" value="name">Name (A–Z)</MenuItemRadio>
                 </MenuList>
@@ -279,14 +356,10 @@ export function PlanTab({
           )}
 
           <div className="gp-tab-head-acts gp-tab-filters-end">
-            {canSchedule && (
-              <Button size="small" appearance={phases.length === 0 ? "primary" : "subtle"} icon={<Add16Regular />}
-                onClick={() => onAddPhase ? onAddPhase() : setAddingPhase(true)}>
-                Add phase
-              </Button>
-            )}
             {canAddItem && (
-              <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => onNewItem(defaultAddPhaseId)}>New item</Button>
+              <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => onNewItem(defaultAddPhaseId)}>
+                New deliverable
+              </Button>
             )}
           </div>
         </div>
@@ -298,19 +371,17 @@ export function PlanTab({
           </MessageBar>
         )}
 
-        {!phases.length ? (
-          <p className="gp-empty">No phases yet.</p>
-        ) : shown.length > 0 ? (
+        {shown.length > 0 ? (
           <>
             <div className="gp-workplan-table-wrap">
-              <table className="gp-ledger-table gp-workplan-table" aria-label="Workplan">
+              <table className="gp-ledger-table gp-workplan-table" aria-label="Scope">
                 <thead>
                   <tr>
-                    <th className="gp-wp-col-chk" aria-label="Complete" />
-                    <th>Item</th>
-                    <th className="gp-col-lg gp-wp-col-owner">Owner</th>
+                    <th className="gp-wp-col-status">Status</th>
+                    <th>Deliverable</th>
+                    <th className="gp-col-lg gp-wp-col-owner">Lead</th>
                     <th className="gp-col-md gp-wp-col-link">Link</th>
-                    <th className="gp-col-md gp-wp-col-route">Build plan</th>
+                    {!groupedByBuildPlan && <th className="gp-col-md gp-wp-col-route">Build plan</th>}
                     <th className="gp-col-md gp-wp-col-fy">FY</th>
                     <th className="gp-col-num gp-wp-col-est">Estimate</th>
                     <th className="gp-col-date">Due</th>
@@ -318,62 +389,53 @@ export function PlanTab({
                   </tr>
                 </thead>
                 <tbody>
-                  {groupedByPhase ? phaseGroups.flatMap((grp) => {
-                    const st = phaseGroupStatus(grp.phase);
-                    const openN = grp.rows.filter((r) => isWorkplanItemOpen(r.item)).length;
-                    const foldKey = `${project.id}:${grp.phase.phase.id}`;
-                    const defaultFolded = grp.phase.assessment?.state === "passed";
+                  {groupedByBuildPlan ? buildGroups.flatMap((grp) => {
+                    const openN = grp.rows.filter((r) => r.open).length;
+                    const foldKey = `${project.id}:bp:${grp.key}`;
                     const hasOpenSelection = grp.rows.some((r) => r.item.id === openWorkplanId);
-                    const isFolded = !search.trim() && statusFilter !== "done" && !hasOpenSelection
-                      && (toggledPhases[foldKey] ?? defaultFolded);
+                    const isFolded = !search.trim() && !hasOpenSelection && !!foldedGroups[foldKey];
                     return [
-                      <tr key={`grp:${grp.phase.phase.id}`} className="gp-sheet-grouphead gp-wp-grouphead">
-                        <td colSpan={9}>
+                      <tr key={`bp:${grp.key}`} className="gp-sheet-grouphead gp-wp-grouphead">
+                        <td colSpan={8}>
                           <div className="gp-wp-groupbar">
                             <div className="gp-wp-group-lead">
                               <button
                                 type="button"
                                 className="gp-wp-fold-btn"
                                 aria-expanded={!isFolded}
-                                aria-label={`${isFolded ? "Expand" : "Collapse"} ${grp.phase.phase.name}`}
-                                onClick={() => setToggledPhases((prev) => ({ ...prev, [foldKey]: !isFolded }))}
+                                aria-label={`${isFolded ? "Expand" : "Collapse"} ${grp.label}`}
+                                onClick={() => setFoldedGroups((prev) => ({ ...prev, [foldKey]: !isFolded }))}
                               >
                                 {isFolded ? <ChevronRight16Regular aria-hidden="true" /> : <ChevronDown16Regular aria-hidden="true" />}
                               </button>
-                              <button
-                                type="button"
-                                className="gp-wp-group-btn"
-                                onClick={() => ctx.open({ type: "gate", id: grp.gate.id })}
-                              >
-                                <span className="gp-sc-strong">{grp.phase.phase.name}</span>
-                                <span className={"gp-wp-gate-pill is-" + st.tone}>{st.label}</span>
-                              </button>
+                              <span className="gp-sc-strong">{grp.label}</span>
                             </div>
                             <span className="gp-muted gp-wp-group-meta">
-                              {grp.rows.length} {grp.rows.length === 1 ? "item" : "items"}
+                              {grp.rows.length} {grp.rows.length === 1 ? "deliverable" : "deliverables"}
                               {openN > 0 ? ` · ${openN} open` : ""}
+                              {grp.estimate > 0 ? ` · ${money(grp.estimate)}` : ""}
                             </span>
                           </div>
                         </td>
                       </tr>,
                       ...(isFolded ? [] : grp.rows.map((row) => (
-                        <WorkplanTableRow
+                        <ScopeTableRow
                           key={row.item.id}
                           ctx={ctx}
                           row={row}
                           run={run}
-                          showPhaseSub={false}
+                          showBuildRoute={false}
                           selected={openWorkplanId === row.item.id}
                         />
                       )))
                     ];
                   }) : shown.map((row) => (
-                    <WorkplanTableRow
+                    <ScopeTableRow
                       key={row.item.id}
                       ctx={ctx}
                       row={row}
                       run={run}
-                      showPhaseSub={!phaseFilter}
+                      showBuildRoute
                       selected={openWorkplanId === row.item.id}
                     />
                   ))}
@@ -382,12 +444,12 @@ export function PlanTab({
                   <tr>
                     <td />
                     <td>
-                      {visibleRows.length} {visibleRows.length === 1 ? "item" : "items"}
+                      {visibleRows.length} {visibleRows.length === 1 ? "deliverable" : "deliverables"}
                       {visibleOpenCount > 0 && <span className="gp-muted"> · {visibleOpenCount} open</span>}
                     </td>
                     <td className="gp-col-lg" />
                     <td className="gp-col-md" />
-                    <td className="gp-col-md" />
+                    {!groupedByBuildPlan && <td className="gp-col-md" />}
                     <td className="gp-col-md" />
                     <td className="gp-col-num gp-num">{visibleEstimateTotal > 0 ? money(visibleEstimateTotal) : ""}</td>
                     <td className="gp-col-date" />
@@ -399,92 +461,71 @@ export function PlanTab({
             <ShowAll more={more} total={visibleRows.length} onShow={onShowAll} />
           </>
         ) : (
-          <p className="gp-empty">{search ? "Nothing matches." : allRows.length === 0 ? "Nothing here." : "Nothing matches."}</p>
+          <p className="gp-empty">{search || phaseFilter ? "Nothing matches." : allRows.length === 0 ? "No deliverables yet." : "Nothing matches."}</p>
         )}
       </section>
-
-      {addingPhase && <AddPhaseForm ctx={ctx} project={project} onCancel={() => setAddingPhase(false)} />}
     </div>
   );
 }
 
-/* ----------------------------------------------------- Workplan table row */
+/* ----------------------------------------------------- Scope table row */
 
-const reqClass = (status: number) =>
-  status === CriterionStatus.Met ? "met" : status === CriterionStatus.NotMet ? "bad"
-    : status === CriterionStatus.Waived ? "waived" : "open";
-
-function WorkplanTableRow({ ctx, row, run, showPhaseSub, selected }: {
+function ScopeTableRow({ ctx, row, run, showBuildRoute, selected }: {
   ctx: Ctx;
-  row: WorkplanRowData;
+  row: ScopeRowData;
   run: Run;
-  showPhaseSub: boolean;
+  showBuildRoute: boolean;
   selected: boolean;
 }) {
-  const { item: r, gate, phase } = row;
+  const { item: r, subtasks, effectiveDue, status } = row;
   const admin = ctx.can("admin");
-  const member = ctx.can("member", gate.projectId);
-  const status = statusOf(r);
-  const settled = isSettled(r);
-  const act = requirementActions(gate, r, { admin, member });
+  const complete = status === DeliverableStatus.Complete;
   const who: Actor = { by: myName(ctx) ?? "", today: ctx.today };
 
   const label = parseLabel(r.category);
-  const successCriteria = parseSuccessCriteriaItems(r.description);
-  const criteriaDone = successCriteria.filter((c) => c.done).length;
+  const legacyCriteria = subtasks.length === 0 ? parseSuccessCriteriaItems(r.description) : [];
+  const taskTotal = subtasks.length > 0 ? subtasks.length : legacyCriteria.length;
+  const taskDone = subtasks.length > 0
+    ? subtasks.filter(isSubtaskDone).length
+    : legacyCriteria.filter((c) => c.done).length;
   const updatesCount = itemUpdates(ctx.data.comments, CommentTarget.Requirement, r.id).length;
-  const late = !settled && !!r.due && r.due < ctx.today;
+  const late = !complete && !!effectiveDue.date && effectiveDue.date < ctx.today;
   const docHref = r.documentUrl ? safeHref(r.documentUrl) : undefined;
   const docLabel = r.documentUrl ? linkName(r.documentUrl) : undefined;
   const openDetail = () => ctx.open({ type: "workplan", id: r.id });
+
+  const dueTip = effectiveDue.source === "subtask" && effectiveDue.subtaskName
+    ? `Next open subtask: ${effectiveDue.subtaskName}${r.due ? ` · Target delivery ${fmtDay(r.due, true)}` : ""}`
+    : r.due ? `Target delivery date: ${fmtDay(r.due)}` : undefined;
+
   const rowAriaLabel = [
     r.code ? `${r.code} ${r.name}` : r.name,
-    phase.phase.name,
-    CRITERION_LABEL[status],
-    r.due ? `due ${fmtDay(r.due, true)}` : undefined
+    DELIVERABLE_STATUS_LABEL[status],
+    effectiveDue.date ? `due ${fmtDay(effectiveDue.date, true)}` : undefined
   ].filter(Boolean).join(", ");
 
   return (
-    <tr className={"gp-ledger-row gp-wp-row is-" + reqClass(status) + (settled ? " is-closed" : "") + (selected ? " is-selected" : "")}>
-      <td className="gp-wp-col-chk">
-        {act.mark ? (
-          <Checkbox
-            className="gp-req-check"
-            checked={status === CriterionStatus.Met}
-            aria-label={status === CriterionStatus.Met ? `Mark ${r.name} incomplete` : `Mark ${r.name} complete`}
-            onChange={(_, d) => run(d.checked ? `${r.name} complete` : `${r.name} reopened`, markRequirement(gate, r, !!d.checked, who))}
-          />
-        ) : (
-          <span
-            className={"gp-req-glyph is-" + reqClass(status)}
-            role="img"
-            aria-label={`${CRITERION_LABEL[status]} — ${gateName(gate)} decided (read only)`}
-            title={`${CRITERION_LABEL[status]} — ${gateName(gate)} decided (read only)`}
-          >
-            {status === CriterionStatus.Met ? <CheckmarkCircle16Filled />
-              : status === CriterionStatus.NotMet ? <DismissCircle16Filled />
-                : status === CriterionStatus.Waived ? <SubtractCircle16Filled />
-                  : <Circle16Regular />}
-          </span>
-        )}
+    <tr className={"gp-ledger-row gp-wp-row" + (complete ? " is-closed" : "") + (selected ? " is-selected" : "")}>
+      <td className="gp-wp-col-status">
+        <DeliverableStatusPill
+          status={status}
+          name={r.name}
+          canEdit={admin}
+          onChange={(next) => run(`${r.name} → ${DELIVERABLE_STATUS_LABEL[next]}`, setDeliverableStatus(r, next, who))}
+        />
       </td>
 
       <td className="gp-td-main">
         <div className="gp-wp-title-line">
           <button type="button" className="gp-sb-rowbtn gp-ledger-title-btn" onClick={openDetail} aria-label={rowAriaLabel}>
-            <span className="gp-sb-title">
-              {status === CriterionStatus.NotMet && <span className="gp-ov-req-flag">Incomplete · </span>}
-              {status === CriterionStatus.Waived && <span className="gp-muted">Waived · </span>}
-              {r.name}
-            </span>
+            <span className="gp-sb-title">{r.name}</span>
           </button>
           {label.text && <span className={"gp-req-cat" + (label.tone ? ` is-tone-${label.tone}` : "")}>{label.text}</span>}
         </div>
-        {(showPhaseSub || successCriteria.length > 0 || updatesCount > 0) && (
+        {(taskTotal > 0 || updatesCount > 0) && (
           <div className="gp-td-sub gp-wp-indicators">
-            {showPhaseSub && <span className="gp-wp-ind">{phase.phase.name}</span>}
-            {successCriteria.length > 0 && (
-              <span className="gp-wp-ind"><TaskListLtrRegular fontSize={14} aria-hidden="true" /> {criteriaDone}/{successCriteria.length}</span>
+            {taskTotal > 0 && (
+              <span className="gp-wp-ind"><TaskListLtrRegular fontSize={14} aria-hidden="true" /> {taskDone}/{taskTotal}</span>
             )}
             {updatesCount > 0 && (
               <span className="gp-wp-ind"><Comment16Regular fontSize={14} aria-hidden="true" /> {updatesCount}</span>
@@ -492,7 +533,7 @@ function WorkplanTableRow({ ctx, row, run, showPhaseSub, selected }: {
           </div>
         )}
         <div className="gp-td-sub gp-only-sm">
-          {[showPhaseSub ? phase.phase.name : undefined, r.assignee, r.buildRoute !== undefined ? BUILD_ROUTE_LABEL[r.buildRoute] : undefined, r.targetFy !== undefined ? fiscalLabel(r.targetFy, true) : undefined].filter(Boolean).join(" · ")}
+          {[r.assignee, r.buildRoute !== undefined ? BUILD_ROUTE_LABEL[r.buildRoute] : undefined, r.targetFy !== undefined ? fiscalLabel(r.targetFy, true) : undefined].filter(Boolean).join(" · ")}
         </div>
       </td>
 
@@ -518,15 +559,17 @@ function WorkplanTableRow({ ctx, row, run, showPhaseSub, selected }: {
         )}
       </td>
 
-      <td className="gp-col-md gp-wp-col-route">
-        {r.buildRoute !== undefined ? (
-          <span className={"gp-route-tag" + (r.buildRoute === 100000003 ? " is-tbd" : "")}>
-            {BUILD_ROUTE_LABEL[r.buildRoute]}
-          </span>
-        ) : (
-          <span className="gp-muted">—</span>
-        )}
-      </td>
+      {showBuildRoute && (
+        <td className="gp-col-md gp-wp-col-route">
+          {r.buildRoute !== undefined ? (
+            <span className={"gp-route-tag" + (r.buildRoute === 100000003 ? " is-tbd" : "")}>
+              {BUILD_ROUTE_LABEL[r.buildRoute]}
+            </span>
+          ) : (
+            <span className="gp-muted">—</span>
+          )}
+        </td>
+      )}
 
       <td className="gp-col-md gp-num gp-muted gp-wp-col-fy">
         {r.targetFy !== undefined ? fiscalLabel(r.targetFy, true) : "—"}
@@ -537,7 +580,17 @@ function WorkplanTableRow({ ctx, row, run, showPhaseSub, selected }: {
       </td>
 
       <td className={"gp-col-date" + (late ? " gp-cell-bad" : " gp-muted")}>
-        {r.due ? `${fmtDay(r.due, true)}${late ? " · late" : ""}` : "—"}
+        {effectiveDue.date ? (
+          dueTip ? (
+            <Tooltip content={dueTip} relationship="description">
+              <span className="gp-wp-due-val">
+                {fmtDay(effectiveDue.date, true)}{late ? " · late" : ""}
+              </span>
+            </Tooltip>
+          ) : (
+            <span>{fmtDay(effectiveDue.date, true)}{late ? " · late" : ""}</span>
+          )
+        ) : "—"}
       </td>
 
       <td className="gp-col-act">

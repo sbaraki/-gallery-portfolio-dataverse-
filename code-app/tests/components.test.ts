@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BuildRoute, CriterionStatus, ExpenseStatus, GateStatus, PhaseType } from "../src/domain/choices.ts";
+import { BuildRoute, CheckStatus, CriterionStatus, DeliverableStatus, ExpenseStatus, GateDecisionValue, GateStatus, PhaseType } from "../src/domain/choices.ts";
 import {
-  DD_HANDOFF_CRITERIA, appendDdHandoffCriteria, applyDdHandoffCriteria,
-  estimatesByCategory, estimatesByYear, fourLayerSummary, isWorkplanItemOpen, nextWorkplanCode, spendingFiscalYears
+  DD_HANDOFF_CRITERIA, addDeliverable, addSubtask, appendDdHandoffCriteria, applyDdHandoffCriteria,
+  effectiveDueOf, estimatesByCategory, estimatesByYear, fourLayerSummary, isSubtaskFrozen, isWorkplanItemOpen,
+  nextWorkplanCode, removeDeliverable, setDeliverableStatus, spendingFiscalYears, toggleSubtask, updateSubtask
 } from "../src/domain/components.ts";
+import { indexPortfolio, planProject } from "../src/domain/stageGate.ts";
 import { fiscalPlanOf } from "../src/domain/project.ts";
 import { parseSuccessCriteriaItems } from "../src/domain/requirements.ts";
 import { addCriterion, updateCriterionDetails } from "../src/domain/setup.ts";
@@ -150,4 +152,77 @@ test("estimatesByCategory and estimatesByYear roll up Workplan estimates cleanly
   assert.equal(byYr.byYear[2027], 30000);
   assert.equal(byYr.unscheduled, 5000);
   assert.equal(byYr.total, 105000);
+});
+
+test("effectiveDueOf picks earliest open subtask due date, falling back to target delivery date", () => {
+  const del: GateCriterion = { id: "d1", name: "Metal railing system", gateId: "gt3", due: "2027-02-01" };
+  assert.deepEqual(effectiveDueOf(del, []), { date: "2027-02-01", source: "target" });
+  const subs = [
+    { id: "s1", name: "Done early", requirementId: "d1", status: CheckStatus.Met, due: "2026-11-01" },
+    { id: "s2", name: "Send RFQ", requirementId: "d1", status: CheckStatus.Open, due: "2026-12-20" },
+    { id: "s3", name: "Finalize specs", requirementId: "d1", status: CheckStatus.Open, due: "2026-12-10" }
+  ];
+  assert.deepEqual(effectiveDueOf(del, subs), {
+    date: "2026-12-10",
+    source: "subtask",
+    subtaskName: "Finalize specs"
+  });
+  const allDone = subs.map((s) => ({ ...s, status: CheckStatus.Met }));
+  assert.deepEqual(effectiveDueOf(del, allDone), { date: "2027-02-01", source: "target" });
+});
+
+test("deliverables stay editable across passed gates and sync deliverableStatus + legacy status", () => {
+  const passedGate: Gate = { id: "gt1", name: "Refinement gate", projectId: "p1", status: GateStatus.Passed };
+  const added = addDeliverable(passedGate, [], { name: "Glass custom bonnet", deliverableStatus: DeliverableStatus.InDesign }, (p) => `${p}-1`);
+  assert.equal(added.ok, true);
+  if (!added.ok) return;
+  const created = added.creates[0].record as unknown as GateCriterion;
+  assert.equal(created.deliverableStatus, DeliverableStatus.InDesign);
+  assert.equal(created.status, CriterionStatus.Pending);
+
+  const done = setDeliverableStatus(created, DeliverableStatus.Complete, { by: "Avery", today: "2026-12-15" });
+  assert.equal(done.ok, true);
+  if (!done.ok) return;
+  assert.equal(done.patches[0].set.deliverableStatus, DeliverableStatus.Complete);
+  assert.equal(done.patches[0].set.status, CriterionStatus.Met);
+
+  const rem = removeDeliverable(created, [
+    { id: "s1", name: "Spec", requirementId: created.id, status: CheckStatus.Open }
+  ]);
+  assert.equal(rem.ok, true);
+  if (!rem.ok) return;
+  assert.equal(rem.removes?.length, 2);
+});
+
+test("subtasks respect phase gate freeze and feed phase gate readiness", () => {
+  const del: GateCriterion = { id: "d1", name: "Glass custom bonnet", gateId: "gt1", deliverableStatus: DeliverableStatus.InDesign };
+  const passedGate: Gate = { id: "gt1", name: "Refinement gate", projectId: "p1", phaseId: "ph1", status: GateStatus.Passed, decision: GateDecisionValue.Approved };
+  const openGate: Gate = { id: "gt2", name: "Final gate", projectId: "p1", phaseId: "ph2", status: GateStatus.Upcoming };
+  const gateByPhase = new Map<string, Gate>([["ph1", passedGate], ["ph2", openGate]]);
+
+  const lockedSub = { id: "s1", name: "Refinement spec", requirementId: "d1", phaseId: "ph1", status: CheckStatus.Met };
+  const openSub = { id: "s2", name: "Final drawings", requirementId: "d1", phaseId: "ph2", status: CheckStatus.Open };
+  assert.equal(isSubtaskFrozen(lockedSub, gateByPhase), true);
+  assert.equal(isSubtaskFrozen(openSub, gateByPhase), false);
+  assert.equal(toggleSubtask(lockedSub, gateByPhase).ok, false);
+  assert.equal(toggleSubtask(openSub, gateByPhase).ok, true);
+  assert.equal(addSubtask(del, [], { name: "Late task", phaseId: "ph1" }, (p) => p, gateByPhase).ok, false);
+  assert.equal(addSubtask(del, [], { name: "Open task", phaseId: "ph2" }, (p) => p, gateByPhase).ok, true);
+  assert.equal(updateSubtask(openSub, { assignee: "Marcus Vance", due: "2027-01-10" }, gateByPhase).ok, true);
+
+  const ix = indexPortfolio({
+    phases: [
+      { id: "ph1", name: "Refinement", projectId: "p1", sequence: 1 },
+      { id: "ph2", name: "Final", projectId: "p1", sequence: 2 }
+    ],
+    gates: [passedGate, openGate],
+    gateCriteria: [del],
+    gateDecisions: [],
+    acceptanceCriteria: [lockedSub, openSub]
+  });
+  const prog = planProject(project, ix, "2026-12-15");
+  assert.equal(prog.phases[0].assessment?.total, 1);
+  assert.equal(prog.phases[0].assessment?.met, 1);
+  assert.equal(prog.phases[1].assessment?.total, 1);
+  assert.equal(prog.phases[1].assessment?.pending, 1);
 });

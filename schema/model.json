@@ -473,6 +473,28 @@
           "TBD"
         ]
       ]
+    },
+    {
+      "name": "muse_deliverablestatus",
+      "display": "Deliverable status",
+      "options": [
+        [
+          100000000,
+          "Scoping"
+        ],
+        [
+          100000001,
+          "In Design"
+        ],
+        [
+          100000002,
+          "In Production"
+        ],
+        [
+          100000003,
+          "Complete"
+        ]
+      ]
     }
   ],
   "tables": [
@@ -1224,6 +1246,13 @@
           "displayName": "Category",
           "type": "choice",
           "optionSet": "muse_budgetline"
+        },
+        {
+          "schemaName": "muse_deliverablestatus",
+          "displayName": "Deliverable status",
+          "type": "choice",
+          "optionSet": "muse_deliverablestatus",
+          "audit": true
         }
       ]
     },
@@ -1263,6 +1292,19 @@
           "type": "string",
           "maxLength": 1000,
           "description": "Reference link to an output of the work this item confirms (normally in the project's SharePoint library)."
+        },
+        {
+          "schemaName": "muse_assignee",
+          "displayName": "Assignee",
+          "type": "string",
+          "maxLength": 100,
+          "description": "The project team member responsible for this subtask (name from the environment's M365 directory)."
+        },
+        {
+          "schemaName": "muse_duedate",
+          "displayName": "Due date",
+          "type": "date",
+          "description": "Optional due date for this subtask."
         }
       ]
     },
@@ -1776,6 +1818,16 @@
       "lookupSchemaName": "muse_CriterionId",
       "lookupLogical": "muse_criterionid",
       "lookupDisplay": "Workplan item",
+      "required": false,
+      "cascade": false
+    },
+    {
+      "schemaName": "muse_phase_requirementcriteria",
+      "referenced": "muse_phase",
+      "referencing": "muse_requirementcriterion",
+      "lookupSchemaName": "muse_PhaseId",
+      "lookupLogical": "muse_phaseid",
+      "lookupDisplay": "Phase",
       "required": false,
       "cascade": false
     }

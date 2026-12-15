@@ -89,7 +89,7 @@ export interface ProjectTabCounts {
 }
 
 const TAB_ITEMS: { value: ProjectTab; label: string }[] = [
-  { value: "plan", label: "Workplan" },
+  { value: "plan", label: "Scope" },
   { value: "spending", label: "Spending" },
   { value: "raid", label: "Log" }
 ];

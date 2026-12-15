@@ -88,15 +88,15 @@ async function main() {
     const projModal = page.getByRole("region", { name: /408 special exhibition/i });
     await projModal.waitFor({ state: "visible", timeout: 15000 });
     check(await page.getByRole("button", { name: "Exhibitions Roadmap" }).isVisible(), "Exhibitions Roadmap header link stays visible on full-screen Project Page");
-    check((await projModal.getByRole("tab").count()) === 3, "Project Page shows 3 workspace tabs (Workplan, Spending, Log)");
-    const addItemBtn = projModal.getByRole("button", { name: "New item" });
+    check((await projModal.getByRole("tab").count()) === 3, "Project Page shows 3 workspace tabs (Scope, Spending, Log)");
+    const addItemBtn = projModal.getByRole("button", { name: "New deliverable" });
     await addItemBtn.waitFor({ state: "visible", timeout: 5000 });
-    check(await addItemBtn.isVisible(), "Project Page lands on Workplan tab by default");
-    check(await projModal.getByText("Central feature vitrines & plinths").isVisible(), "Workplan shows unified deliverable items");
-    await projModal.getByRole("button", { name: /Central feature vitrines/i }).click();
+    check(await addItemBtn.isVisible(), "Project Page lands on Scope tab by default");
+    check(await projModal.getByText("Central feature vitrines & plinths").isVisible(), "Scope shows deliverable items");
+    await projModal.locator(".gp-ledger-title-btn", { hasText: /Central feature vitrines/i }).click();
     const wpSheet = projModal.locator(".gp-details-sheet");
     await wpSheet.waitFor({ state: "visible", timeout: 5000 });
-    check(await wpSheet.getByRole("heading", { name: /Success criteria/i }).isVisible(), "Workplan item opens in the shared Slide-Over Details Sheet");
+    check(await wpSheet.getByRole("heading", { name: /Subtasks/i }).isVisible(), "Scope deliverable opens in the shared Slide-Over Details Sheet with Subtasks");
     await wpSheet.getByRole("button", { name: "Close details" }).click();
     await wpSheet.waitFor({ state: "hidden", timeout: 5000 });
     check((await projModal.getByRole("complementary", { name: "Project summary" }).count()) === 0,
@@ -114,7 +114,7 @@ async function main() {
     check(await teamSheet.getByRole("heading", { name: /^Team/ }).isVisible(), "Team button opens Team in the Slide-Over Details Sheet");
     await teamSheet.getByRole("button", { name: "Close details" }).click();
     await teamSheet.waitFor({ state: "hidden", timeout: 5000 });
-    await projModal.getByRole("tab", { name: /^Workplan/ }).click();
+    await projModal.getByRole("tab", { name: /^Scope/ }).click();
     await shot(page, "admin-project-modal-1440");
 
     // A RAID item on the Log tab opens inside the Slide-Over Details Sheet
@@ -166,7 +166,7 @@ async function main() {
     await newProjDlg.waitFor({ state: "hidden", timeout: 10000 });
     const newProjModal = page.getByRole("region", { name: "Smoke test exhibition" });
     await newProjModal.waitFor({ state: "visible", timeout: 10000 });
-    check(await newProjModal.getByText("No phases yet.").isVisible(), "new project opens on Plan tab showing empty state");
+    check(await newProjModal.getByText("No deliverables yet.").isVisible(), "new project opens on Scope tab showing empty state");
     check((await newProjModal.getByRole("button", { name: "Add phase" }).count()) === 1, "empty Plan shows only the top Add phase button");
     await newProjModal.getByRole("button", { name: "Add phase" }).click();
     const addPhaseDlg = newProjModal.getByRole("region", { name: "Add phase" });
@@ -192,7 +192,7 @@ async function main() {
     await gateModal.waitFor({ state: "visible", timeout: 10000 });
     const gateSheet = gateModal.locator(".gp-details-sheet");
     await gateSheet.waitFor({ state: "visible", timeout: 10000 });
-    check(/Workplan/.test(await gateSheet.innerText()), "clicking Next gates item opens Gate inside the Details Sheet");
+    check(/Phase subtasks|Gate checklist/.test(await gateSheet.innerText()), "clicking Next gates item opens Gate inside the Details Sheet");
     await page.keyboard.press("Escape");
     await gateSheet.waitFor({ state: "hidden", timeout: 5000 });
     check(await gateModal.isVisible(), "1st Escape closes Details Sheet while keeping Project Modal open");
@@ -284,7 +284,7 @@ async function main() {
     const gateDeep = gateDeepModal.locator(".gp-details-sheet");
     await gateDeep.waitFor({ state: "visible", timeout: 20000 });
     const gateText = await gateDeep.innerText();
-    check(/Workplan/.test(gateText), "gate deep link shows its workplan");
+    check(/Phase subtasks|Gate checklist/.test(gateText), "gate deep link shows its phase subtasks / gate checklist");
     check(/Decisions/.test(gateText), "gate deep link shows the decision trail");
 
     await page.goto(`${BASE}/?request=ex-408m-case`, { waitUntil: "networkidle" });

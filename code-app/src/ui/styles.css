@@ -4807,3 +4807,178 @@ button.gp-req-raidlink.is-closed {
 .gp-spend-fy-bar {
   margin: 0 0 10px;
 }
+
+/* Scope tab: Deliverable status pill, PhaseTrack add button, and structured Subtasks */
+.gp-pm-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gp-pm-track .gp-pm-track-list {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.gp-pm-track-add {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.gp-workplan-table .gp-wp-col-status {
+  width: 1%;
+  white-space: nowrap;
+  padding-right: 12px;
+}
+.gp-wp-due-val {
+  cursor: default;
+}
+
+.gp-del-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  border: 1px solid transparent;
+  background: var(--gp-surface-2, #f3f2f1);
+  color: var(--gp-ink-2, #484644);
+  white-space: nowrap;
+}
+.gp-del-pill.is-interactive {
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.gp-del-pill.is-interactive:hover {
+  filter: brightness(0.96);
+}
+.gp-del-pill.is-muted {
+  background: #f3f2f1;
+  color: #484644;
+  border-color: #e1dfdd;
+}
+.gp-del-pill.is-info {
+  background: #ebf3fc;
+  color: #0f548c;
+  border-color: #cfe4fa;
+}
+.gp-del-pill.is-warn {
+  background: #fff4ce;
+  color: #8a5100;
+  border-color: #f4d27a;
+}
+.gp-del-pill.is-ok {
+  background: #dff6dd;
+  color: #107c10;
+  border-color: #b5e3b0;
+}
+.gp-del-pill-caret {
+  width: 12px;
+  height: 12px;
+  opacity: 0.72;
+}
+.gp-del-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.gp-del-dot.is-muted { background: #8a8886; }
+.gp-del-dot.is-info { background: #0f6cbd; }
+.gp-del-dot.is-warn { background: #d39300; }
+.gp-del-dot.is-ok { background: #107c10; }
+
+.gp-subtask-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gp-subtask-item {
+  border: 1px solid var(--gp-line, #e6e4e1);
+  border-radius: 6px;
+  padding: 6px 8px;
+  background: var(--gp-surface, #fff);
+}
+.gp-subtask-item.is-done {
+  background: var(--gp-surface-2, #faf9f8);
+}
+.gp-subtask-item.is-done .gp-subtask-name {
+  text-decoration: line-through;
+  color: var(--gp-muted, #605e5c);
+}
+.gp-subtask-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.gp-subtask-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 2px;
+}
+.gp-subtask-name {
+  font-size: 13px;
+  line-height: 1.35;
+  word-break: break-word;
+}
+.gp-subtask-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.gp-subtask-phase {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #f0f4f8;
+  color: #32506d;
+  font-size: 11px;
+  line-height: 18px;
+}
+.gp-subtask-acts {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0.65;
+}
+.gp-subtask-item:hover .gp-subtask-acts,
+.gp-subtask-item:focus-within .gp-subtask-acts {
+  opacity: 1;
+}
+.gp-subtask-add {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gp-subtask-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gp-subtask-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.gp-subtask-form-row .fui-Dropdown,
+.gp-subtask-form-row .fui-Input {
+  flex: 1 1 110px;
+  min-width: 0;
+}
+.gp-subtask-form-acts {
+  display: flex;
+  gap: 6px;
+}

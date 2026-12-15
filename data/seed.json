@@ -3204,6 +3204,7 @@
       "muse_GateId@odata.bind": "/muse_gates(@gate-408-g3@)",
       "muse_sequence": 11,
       "muse_criterionstatus": 100000001,
+      "muse_deliverablestatus": 100000003,
       "muse_category": "Casework",
       "muse_assignee": "Marcus Vance",
       "muse_buildroute": 100000001,
@@ -3223,13 +3224,14 @@
       "muse_GateId@odata.bind": "/muse_gates(@gate-408-g3@)",
       "muse_sequence": 12,
       "muse_criterionstatus": 100000000,
+      "muse_deliverablestatus": 100000002,
       "muse_category": "AV & Interactive",
       "muse_assignee": "Devon Brooks",
       "muse_buildroute": 100000002,
       "muse_estimate": 52000,
       "muse_targetfy": 2026,
       "muse_description": "[x] Design intent & build scope clear (what is built & why)\n[x] Dimensioned drawings linked in SharePoint\nCross-discipline consultation complete (Fabrication / AV / Graphics / Facilities)\nBuild route confirmed (In-House vs. Vendor) & estimate updated",
-      "muse_duedate": "2026-12-10",
+      "muse_duedate": "2027-01-15",
       "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/408/AV-Projection-Audio-Spec.pdf",
       "muse_budgetline": 100000001
     }
@@ -3243,13 +3245,14 @@
       "muse_GateId@odata.bind": "/muse_gates(@gate-408-g3@)",
       "muse_sequence": 13,
       "muse_criterionstatus": 100000000,
+      "muse_deliverablestatus": 100000001,
       "muse_category": "Graphics",
       "muse_assignee": "Avery Chen",
       "muse_buildroute": 100000000,
       "muse_estimate": 29000,
       "muse_targetfy": 2026,
       "muse_description": "[x] Design intent & build scope clear (what is built & why)\n[x] Dimensioned drawings linked in SharePoint\n[x] Cross-discipline consultation complete (Fabrication / AV / Graphics / Facilities)\nBuild route confirmed (In-House vs. Vendor) & estimate updated",
-      "muse_duedate": "2026-12-18",
+      "muse_duedate": "2027-01-20",
       "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/408/Bilingual-Graphics-Package.pdf",
       "muse_budgetline": 100000003
     }
@@ -3263,14 +3266,106 @@
       "muse_GateId@odata.bind": "/muse_gates(@gate-408-g3@)",
       "muse_sequence": 14,
       "muse_criterionstatus": 100000000,
+      "muse_deliverablestatus": 100000000,
       "muse_category": "Facilities",
       "muse_assignee": "Priya Patel",
       "muse_buildroute": 100000003,
       "muse_estimate": 44000,
       "muse_targetfy": 2027,
-      "muse_duedate": "2027-01-08",
+      "muse_duedate": "2027-01-22",
       "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/408/Lighting-Baffle-Layout.pdf",
       "muse_budgetline": 100000007
+    }
+  },
+  {
+    "table": "muse_requirementcriterions",
+    "tag": "sub-408-cr01-1",
+    "data": {
+      "muse_name": "Approve shop drawings & glass specs",
+      "muse_RequirementId@odata.bind": "/muse_gatecriterions(@gc-408-cr01@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-408-3@)",
+      "muse_sequence": 1,
+      "muse_checkstatus": 100000001,
+      "muse_assignee": "Marcus Vance",
+      "muse_duedate": "2026-09-18"
+    }
+  },
+  {
+    "table": "muse_requirementcriterions",
+    "tag": "sub-408-cr01-2",
+    "data": {
+      "muse_name": "Receive vitrines & inspect on gallery floor",
+      "muse_RequirementId@odata.bind": "/muse_gatecriterions(@gc-408-cr01@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-408-4@)",
+      "muse_sequence": 2,
+      "muse_checkstatus": 100000001,
+      "muse_assignee": "Marcus Vance",
+      "muse_duedate": "2026-12-08"
+    }
+  },
+  {
+    "table": "muse_requirementcriterions",
+    "tag": "sub-408-av01-1",
+    "data": {
+      "muse_name": "Finalize projector throw & acoustic baffle spec",
+      "muse_RequirementId@odata.bind": "/muse_gatecriterions(@gc-408-av01@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-408-3@)",
+      "muse_sequence": 1,
+      "muse_checkstatus": 100000001,
+      "muse_assignee": "Devon Brooks",
+      "muse_duedate": "2026-09-20"
+    }
+  },
+  {
+    "table": "muse_requirementcriterions",
+    "tag": "sub-408-av01-2",
+    "data": {
+      "muse_name": "Install ceiling mounts & run audio soak test",
+      "muse_RequirementId@odata.bind": "/muse_gatecriterions(@gc-408-av01@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-408-4@)",
+      "muse_sequence": 2,
+      "muse_checkstatus": 100000000,
+      "muse_assignee": "Devon Brooks",
+      "muse_duedate": "2026-12-10"
+    }
+  },
+  {
+    "table": "muse_requirementcriterions",
+    "tag": "sub-408-gr01-1",
+    "data": {
+      "muse_name": "Sign off French translation & final print proofs",
+      "muse_RequirementId@odata.bind": "/muse_gatecriterions(@gc-408-gr01@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-408-4@)",
+      "muse_sequence": 1,
+      "muse_checkstatus": 100000000,
+      "muse_assignee": "Avery Chen",
+      "muse_duedate": "2026-12-18"
+    }
+  },
+  {
+    "table": "muse_requirementcriterions",
+    "tag": "sub-408-gr01-2",
+    "data": {
+      "muse_name": "Mount title wall vinyl & wall labels",
+      "muse_RequirementId@odata.bind": "/muse_gatecriterions(@gc-408-gr01@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-408-4@)",
+      "muse_sequence": 2,
+      "muse_checkstatus": 100000000,
+      "muse_assignee": "Priya Patel",
+      "muse_duedate": "2027-01-12"
+    }
+  },
+  {
+    "table": "muse_requirementcriterions",
+    "tag": "sub-408-fa01-1",
+    "data": {
+      "muse_name": "Walk gallery with facilities & confirm circuit load",
+      "muse_RequirementId@odata.bind": "/muse_gatecriterions(@gc-408-fa01@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-408-4@)",
+      "muse_sequence": 1,
+      "muse_checkstatus": 100000000,
+      "muse_assignee": "Priya Patel",
+      "muse_duedate": "2027-01-08"
     }
   }
 ]

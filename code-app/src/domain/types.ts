@@ -67,16 +67,25 @@ export interface GateCriterion {
   targetFy?: number;
   /** Optional spending category (BudgetLineCategory choice). */
   budgetLine?: number;
+  /** Deliverable lifecycle status (DeliverableStatus choice: Scoping, In Design, In Production, Complete). */
+  deliverableStatus?: number;
 }
 export type GateRequirement = GateCriterion;
 
-/** One thing a requirement's work must include (the `muse_requirementcriterion` table), confirmed by an admin
- *  (CheckStatus); the requirement follows its checklist. */
+/** A subtask under a Scope deliverable (the `muse_requirementcriterion` table).
+ *  Four core fields: Checkbox (status === CheckStatus.Met), Task (name), Assignee, Due Date — plus an optional Phase tag. */
 export interface AcceptanceCriterion {
   id: string; name: string; requirementId: string; sequence?: number; status?: number; note?: string;
   /** A reference document: an output of the work this item confirms. */
   documentUrl?: string;
+  /** The project team member responsible for this subtask (display name from the environment directory). */
+  assignee?: string;
+  /** Optional due date for this subtask. */
+  due?: ISODay;
+  /** Optional Phase tag (muse_phase id) bridging this subtask into that phase's Gate panel. */
+  phaseId?: string;
 }
+export type Subtask = AcceptanceCriterion;
 
 export interface GateDecision {
   id: string; name: string; gateId: string; decision?: number; date?: ISODay; by?: string; rationale?: string;

@@ -2,7 +2,8 @@
  *  requirements to deliver (each with its checklist progress), milestones, RAID items and spending requests. Work that
  *  leads to a gate carries the gate's id, so the list can show it under the gate it blocks. The portfolio's
  *  Assignments tab reads it; a row opens the record where the work is done. Pure: no React, no Fluent. */
-import { CriterionStatus, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, CRITERION_LABEL } from "./choices.ts";
+import { CriterionStatus, DELIVERABLE_STATUS_LABEL, deliverableStatusOf, isDeliverableComplete, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, CRITERION_LABEL } from "./choices.ts";
+import { effectiveDueOf, isSubtaskDone, subtasksOf } from "./components.ts";
 import { addMonths, daysBetween } from "./dates.ts";
 import { isStale, waitingDays } from "./emailApproval.ts";
 import { isFinished } from "./list.ts";
@@ -97,18 +98,52 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
     });
   }
 
+  const planByPhase = new Map(programmes.flatMap((p) => p.phases.map((pl) => [pl.phase.id, pl] as const)));
+  const critById = new Map(data.gateCriteria.map((c) => [c.id, c]));
+
   for (const r of data.gateCriteria) {
     const g = gateById.get(r.gateId);
     const pr = g && live.get(g.projectId);
     if (!g || !pr) continue;
-    const s = r.status ?? CriterionStatus.Pending;
-    const state: AssignmentState = isSettled(r) || decided(g.id) ? "done" : s === CriterionStatus.NotMet ? "returned" : "todo";
-    const linkReady = hasReferenceLink(r);
-    const due = r.due ?? g.due;
+    const isDel = r.deliverableStatus !== undefined;
+    const subs = subtasksOf(r.id, data.acceptanceCriteria);
+    if (isDel) {
+      const st = deliverableStatusOf(r);
+      const state: AssignmentState = isDeliverableComplete(r) ? "done" : "todo";
+      const due = effectiveDueOf(r, subs).date;
+      out.push({
+        key: "req:" + r.id, kind: "requirement", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name,
+        partOf: "Scope", due, state, status: DELIVERABLE_STATUS_LABEL[st] ?? "Scoping", overdue: late(due, state),
+        gateId: g.id, progress: subs.length ? `${subs.filter(isSubtaskDone).length}/${subs.length} subtasks` : (parseLabel(r.category).text || undefined),
+        waitingOnExternal: r.waitingOnExternal, target: { type: "gate", id: g.id }
+      });
+    } else {
+      const s = r.status ?? CriterionStatus.Pending;
+      const state: AssignmentState = isSettled(r) || decided(g.id) ? "done" : s === CriterionStatus.NotMet ? "returned" : "todo";
+      const linkReady = hasReferenceLink(r);
+      const due = r.due ?? g.due;
+      out.push({
+        key: "req:" + r.id, kind: "requirement", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name, partOf: gateName(g),
+        due, state, status: linkReady ? "Link added" : (CRITERION_LABEL[s] ?? "Open"), overdue: late(due, state), gateId: g.id,
+        progress: parseLabel(r.category).text || undefined, waitingOnExternal: r.waitingOnExternal, target: { type: "gate", id: g.id }
+      });
+    }
+  }
+
+  for (const sub of data.acceptanceCriteria) {
+    const parent = critById.get(sub.requirementId);
+    const g = parent ? gateById.get(parent.gateId) : undefined;
+    const pr = g && live.get(g.projectId);
+    if (!parent || !g || !pr) continue;
+    const pl = sub.phaseId ? planByPhase.get(sub.phaseId) : undefined;
+    const targetGate = pl?.gate ?? g;
+    const done = isSubtaskDone(sub) || (pl?.gate ? decided(pl.gate.id) : false);
+    const state: AssignmentState = done ? "done" : "todo";
+    const due = sub.due ?? pl?.gate?.due;
     out.push({
-      key: "req:" + r.id, kind: "requirement", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name, partOf: gateName(g),
-      due, state, status: linkReady ? "Link added" : (CRITERION_LABEL[s] ?? "Open"), overdue: late(due, state), gateId: g.id,
-      progress: parseLabel(r.category).text || undefined, waitingOnExternal: r.waitingOnExternal, target: { type: "gate", id: g.id }
+      key: "sub:" + sub.id, kind: "requirement", name: sub.name, owner: sub.assignee, projectId: pr.id, project: pr.name,
+      partOf: parent.name, due, state, status: done ? "Complete" : "Open", overdue: late(due, state),
+      gateId: targetGate.id, progress: pl ? pl.phase.name : undefined, target: { type: "gate", id: targetGate.id }
     });
   }
 

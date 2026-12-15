@@ -28,7 +28,7 @@ test("members change only project work: RAID, spending requests, expenses, miles
   }
   // Reference links & success criteria update the requirement rows; AppendTo lets members link RAID items to requirements.
   assert.deepEqual(role("member").byTable.muse_gatecriterion.sort(), ["AppendTo", "Read", "Write"]);
-  assert.deepEqual(role("member").byTable.muse_requirementcriterion.sort(), ["Read", "Write"]);
+  assert.deepEqual(role("member").byTable.muse_requirementcriterion.sort(), ["Append", "Create", "Read", "Write"]);
   for (const t of ["muse_project", "muse_phase", "muse_gate", "muse_gatedecisionlog", "muse_projectmember", "muse_location", "muse_gallery", "muse_keydate"]) {
     assert.deepEqual(role("member").byTable[t].filter((a) => a !== "Read" && a !== "AppendTo"), [], t + " is admin-only to change");
   }

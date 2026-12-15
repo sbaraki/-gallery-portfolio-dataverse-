@@ -18,9 +18,9 @@
  * - The opening date never moves by itself. A last gate forecast on or after opening is an opening risk.
  *   A permanent project has no public run: `opening` is its single opening milestone (a permanent gate set).
  */
-import { CriterionStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
+import { CheckStatus, CriterionStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
 import { addDays, addWorkdays, daysBetween, fmtDay, isISODay, isWorkday, nextWorkday, relDays, rollForward, workdaysBetween, type NonWorkingDays } from "./dates.ts";
-import type { Collection, Gate, GateCriterion, GateDecision, ISODay, Milestone, Phase, Portfolio, Project } from "./types.ts";
+import type { AcceptanceCriterion, Collection, Gate, GateCriterion, GateDecision, ISODay, Milestone, Phase, Portfolio, Project } from "./types.ts";
 
 /** What a gate is called everywhere: its own title ("Design development gate"); its number ("Gate 3") only when it has none. */
 export const gateName = (g: { name?: string; label?: string }): string => g.name?.trim() || g.label || "Gate";
@@ -221,6 +221,8 @@ export interface Index {
   gatesByProject: Map<string, Gate[]>;
   criteriaByGate: Map<string, GateCriterion[]>;
   decisionsByGate: Map<string, GateDecision[]>;
+  /** Phase-tagged subtasks (muse_requirementcriterion) per phase. */
+  subtasksByPhase: Map<string, AcceptanceCriterion[]>;
   /** Milestones per phase, by date. */
   milestonesByPhase: Map<string, Milestone[]>;
   milestones: Milestone[];
@@ -232,7 +234,7 @@ export interface Index {
 
 const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]); };
 
-export function indexPortfolio(p: Pick<Portfolio, "phases" | "gates" | "gateCriteria" | "gateDecisions"> & Partial<Pick<Portfolio, "milestones">>): Index {
+export function indexPortfolio(p: Pick<Portfolio, "phases" | "gates" | "gateCriteria" | "gateDecisions"> & Partial<Pick<Portfolio, "milestones" | "acceptanceCriteria">>): Index {
   const phaseById = new Map<string, Phase>();
   const phasesByProject = new Map<string, Phase[]>();
   for (const ph of p.phases) {
@@ -264,11 +266,15 @@ export function indexPortfolio(p: Pick<Portfolio, "phases" | "gates" | "gateCrit
   for (const c of p.gateCriteria) push(criteriaByGate, c.gateId, c);
   const decisionsByGate = new Map<string, GateDecision[]>();
   for (const d of p.gateDecisions) push(decisionsByGate, d.gateId, d);
+  const subtasksByPhase = new Map<string, AcceptanceCriterion[]>();
+  for (const s of p.acceptanceCriteria ?? []) {
+    if (s.phaseId) push(subtasksByPhase, s.phaseId, s);
+  }
   const milestones = p.milestones ?? [];
   const milestonesByPhase = new Map<string, Milestone[]>();
   for (const m of milestones) push(milestonesByPhase, m.phaseId, m);
   for (const list of milestonesByPhase.values()) list.sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || a.name.localeCompare(b.name));
-  return { phasesByProject, gateByPhase, gatesByProject, criteriaByGate, decisionsByGate, milestonesByPhase, milestones, reseat, strayGatesByProject };
+  return { phasesByProject, gateByPhase, gatesByProject, criteriaByGate, decisionsByGate, subtasksByPhase, milestonesByPhase, milestones, reseat, strayGatesByProject };
 }
 
 export const byPhaseOrder = (a: Phase, b: Phase): number =>
@@ -304,7 +310,27 @@ export function planProject(project: Project, ix: Index, today: ISODay, nonWorki
 
   phases.forEach((phase, index) => {
     const gate = ix.gateByPhase.get(phase.id);
-    const assessment = gate ? assessGate(gate, ix.criteriaByGate.get(gate.id) ?? [], ix.decisionsByGate.get(gate.id) ?? [], today) : undefined;
+    const phaseSubtasks = ix.subtasksByPhase.get(phase.id) ?? [];
+    const gateItems: GateCriterion[] = gate
+      ? (phaseSubtasks.length > 0
+        ? phaseSubtasks.map((s) => ({
+            id: s.id,
+            name: s.name,
+            gateId: gate.id,
+            sequence: s.sequence,
+            assignee: s.assignee,
+            due: s.due,
+            status: s.status === CheckStatus.Met
+              ? CriterionStatus.Met
+              : s.status === CheckStatus.NotApplicable
+                ? CriterionStatus.Waived
+                : s.status === CheckStatus.NotMet
+                  ? CriterionStatus.NotMet
+                  : CriterionStatus.Pending
+          }))
+        : (ix.criteriaByGate.get(gate.id) ?? []).filter((c) => c.deliverableStatus === undefined))
+      : [];
+    const assessment = gate ? assessGate(gate, gateItems, ix.decisionsByGate.get(gate.id) ?? [], today) : undefined;
     const locked = index > 0 && !prevOpen;
     const phaseDone = !!assessment?.open || (!gate && phase.status === RecordStatus.Complete);
     // Deliberate fast-track: planned to start on or before the previous phase's own work end.

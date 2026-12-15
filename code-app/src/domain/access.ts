@@ -115,7 +115,7 @@ const ADMIN_PATCH_FIELDS: Record<string, string[]> = {
 };
 
 /** Collections a member may patch (and create, except gateCriteria/milestones): mirrors schema/security.json. */
-const MEMBER_WRITABLE_COLLECTIONS = new Set(["raidItems", "expenses", "expenseLines", "comments", "gateCriteria", "milestones", "personalTasks"]);
+const MEMBER_WRITABLE_COLLECTIONS = new Set(["raidItems", "expenses", "expenseLines", "comments", "gateCriteria", "acceptanceCriteria", "milestones", "personalTasks"]);
 const MEMBER_NO_CREATE_COLLECTIONS = new Set(["gateCriteria", "milestones"]);
 
 /** Collections a member may touch only on these fields: gate requirement rows (reference links and success criteria). */

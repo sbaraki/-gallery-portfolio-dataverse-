@@ -2,34 +2,36 @@
  *  - Unified Stage (Phase + closing Gate via GatePanel)
  *  - Standalone Phase (when a phase has no closing gate)
  *  - Gallery & RAID item (distilled copy, in-place Edit mode) */
-import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, Textarea, Tooltip } from "@fluentui/react-components";
-import { ArrowUndo16Regular, Checkmark16Regular, CheckmarkCircle16Filled, ChevronRight16Regular, Circle16Regular, Delete16Regular, DismissCircle16Filled, Edit16Regular, MoreHorizontal16Regular, SubtractCircle16Regular } from "@fluentui/react-icons";
-import { useState } from "react";
+import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, Option, Textarea, Tooltip } from "@fluentui/react-components";
+import { Add16Regular, ArrowUndo16Regular, Checkmark16Regular, CheckmarkCircle16Filled, ChevronRight16Regular, Circle16Regular, Delete16Regular, Dismiss12Regular, Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
+import { useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
 import {
-  BUDGET_LINE_LABEL, BUILD_ROUTE_LABEL, CommentTarget, CRITERION_LABEL, CriterionStatus, PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType, RECORD_STATUS_LABEL
+  BUDGET_LINE_LABEL, BUILD_ROUTE_LABEL, CommentTarget, DELIVERABLE_STATUS_LABEL, DeliverableStatus,
+  deliverableStatusOf, PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL,
+  RaidStatus, RaidType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
+import {
+  addSubtask, assignDeliverable, effectiveDueOf, isSubtaskDone, isSubtaskFrozen, removeDeliverable,
+  removeSubtask, setDeliverableLink, setDeliverableStatus, subtasksOf, toggleSubtask, updateSubtask
+} from "../domain/components.ts";
 import { daysBetween, fiscalLabel, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
 import {
   closeRaid, isOpenRaid, isOverdueRaid, isRaidAlert, projectChecklistOptions,
   removeRaid, saveRaid
 } from "../domain/project.ts";
-import {
-  isSettled, markRequirement, markRequirementIncomplete, parseLabel, parseSuccessCriteriaItems,
-  reopenRequirement, requirementActions, setRequirementLink, statusOf,
-  toggleSuccessCriterion, waiveRequirement, type Actor
-} from "../domain/requirements.ts";
+import { parseLabel, parseSuccessCriteriaItems, type Actor } from "../domain/requirements.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
-import { assignableNames, assignCriterion, removeCriterion, subPhaseOf } from "../domain/setup.ts";
-import { gateName, type Changes, type Index, type PhasePlan, type Programme } from "../domain/stageGate.ts";
-import type { ISODay, Portfolio } from "../domain/types.ts";
-import { gateTitle, money } from "./bits.tsx";
+import { assignableNames, subPhaseOf } from "../domain/setup.ts";
+import { byPhaseOrder, gateName, type Changes, type Index, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import type { AcceptanceCriterion, ISODay, Phase, Portfolio } from "../domain/types.ts";
+import { gateTitle, money, Person } from "./bits.tsx";
 import { isFinished } from "../domain/list.ts";
 import { phaseHue, segClass } from "./Timeline.tsx";
 import type { Ctx } from "./ctx.ts";
 import { RaidForm, WorkplanItemForm } from "./forms.tsx";
 import { GatePanel } from "./GatePanel.tsx";
-import { AssignMenu, runner } from "./PlanTab.tsx";
+import { AssignMenu, DeliverableStatusPill, runner } from "./PlanTab.tsx";
 import { myName, RefLink } from "./Requirements.tsx";
 import { ConfirmDialog, EditPhaseForm, GalleryForm } from "./setupForms.tsx";
 import { UpdatesSection } from "./UpdatesSection.tsx";
@@ -85,12 +87,10 @@ export function detailsTitle(sel: InspectorOpen, data: Portfolio, programmes: Pr
   }
   if (sel.type === "workplan") {
     const c = data.gateCriteria.find((x) => x.id === sel.id);
-    const g = c ? data.gates.find((x) => x.id === c.gateId) : undefined;
-    const ph = g?.phaseId ? data.phases.find((x) => x.id === g.phaseId) : undefined;
     return {
-      title: c?.name ?? "Workplan item",
-      subtitle: ph?.name ?? (g ? gateName(g) : undefined),
-      kindLabel: c?.code ?? "Workplan"
+      title: c?.name ?? "Deliverable",
+      subtitle: c?.buildRoute !== undefined ? BUILD_ROUTE_LABEL[c.buildRoute] : undefined,
+      kindLabel: c?.code ?? "Scope"
     };
   }
   const r = data.raidItems.find((x) => x.id === sel.id);
@@ -385,29 +385,45 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
   );
 }
 
-/* --------------------------------------------------------- workplan item */
+/* --------------------------------------------------------- scope deliverable */
 
-function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
+function WorkplanItemDetails({ ctx, data, ix, selection, today }: DetailsProps) {
   const [editing, setEditing] = useState(false);
-  const [waiving, setWaiving] = useState(false);
-  const [waiveReason, setWaiveReason] = useState("");
-  const [markingIncomplete, setMarkingIncomplete] = useState(false);
-  const [incompleteNote, setIncompleteNote] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [newTask, setNewTask] = useState("");
+  const [newAssignee, setNewAssignee] = useState("");
+  const [newDue, setNewDue] = useState("");
+  const [newPhaseId, setNewPhaseId] = useState("");
+  const [editingSubId, setEditingSubId] = useState<string | undefined>(undefined);
+  const [editSubName, setEditSubName] = useState("");
+  const [editSubAssignee, setEditSubAssignee] = useState("");
+  const [editSubDue, setEditSubDue] = useState("");
+  const [editSubPhaseId, setEditSubPhaseId] = useState("");
 
   const r = data.gateCriteria.find((x) => x.id === selection.id);
   const gate = r ? data.gates.find((g) => g.id === r.gateId) : undefined;
-  if (!r || !gate) return <p className="gp-muted">Workplan item not found.</p>;
+  const projectId = gate?.projectId;
+  const projectPhases = useMemo<Phase[]>(
+    () => (projectId ? [...data.phases.filter((p) => p.projectId === projectId)].sort(byPhaseOrder) : []),
+    [data.phases, projectId]
+  );
+  const phaseById = useMemo(() => new Map(projectPhases.map((p) => [p.id, p])), [projectPhases]);
+  const openPhasesForTag = useMemo(
+    () => projectPhases.filter((p) => {
+      const g = ix.gateByPhase.get(p.id);
+      return !g || (g.status !== 100000002 && g.status !== 100000003);
+    }),
+    [projectPhases, ix.gateByPhase]
+  );
 
-  const phase = gate.phaseId ? data.phases.find((p) => p.id === gate.phaseId) : undefined;
+  if (!r || !gate || !projectId) return <p className="gp-muted">Deliverable not found.</p>;
+
   const admin = ctx.can("admin");
-  const member = ctx.can("member", gate.projectId);
-  const decided = gate.status === 100000002 || gate.status === 100000003;
-  const editable = admin && !decided;
-  const team = assignableNames(data, gate.projectId);
-  const status = statusOf(r);
-  const settled = isSettled(r);
-  const act = requirementActions(gate, r, { admin, member });
+  const member = ctx.can("member", projectId);
+  const canWork = admin || member;
+  const team = assignableNames(data, projectId);
+  const delStatus = deliverableStatusOf(r);
+  const complete = delStatus === DeliverableStatus.Complete;
   const who: Actor = { by: myName(ctx) ?? "", today };
   const run = runner(ctx);
 
@@ -417,9 +433,9 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
         item={r}
         gate={gate}
         gates={data.gates}
-        project={data.projects.find((p) => p.id === gate.projectId)}
+        project={data.projects.find((p) => p.id === projectId)}
         allCriteria={data.gateCriteria}
-        projectId={gate.projectId}
+        projectId={projectId}
         projectMembers={data.projectMembers}
         today={today}
         users={ctx.users}
@@ -432,67 +448,118 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
   }
 
   const label = parseLabel(r.category);
-  const successCriteria = parseSuccessCriteriaItems(r.description);
-  const criteriaDone = successCriteria.filter((c) => c.done).length;
-  const canCheckCriteria = act.mark || act.link;
-  const late = !settled && !!r.due && r.due < today;
-  const reviewNote = status === CriterionStatus.NotMet || status === CriterionStatus.Waived ? r.evidence : undefined;
-  const band = status === CriterionStatus.Met || status === CriterionStatus.Waived ? "is-passed"
-    : status === CriterionStatus.NotMet || late ? "is-hold" : "is-quiet";
-  const when = !r.due ? undefined : !settled ? relDays(daysBetween(today, r.due)) : fmtDay(r.due, true);
-  const hasOverflow = (act.mark && status !== CriterionStatus.NotMet) || act.waive || editable;
+  const subtasks = subtasksOf(r.id, data.acceptanceCriteria);
+  const subtasksDone = subtasks.filter(isSubtaskDone).length;
+  const legacyCriteria = subtasks.length === 0 ? parseSuccessCriteriaItems(r.description) : [];
+  const effDue = effectiveDueOf(r, subtasks);
+  const late = !complete && !!effDue.date && effDue.date < today;
+  const band = complete ? "is-passed" : late ? "is-hold" : "is-quiet";
+  const when = !effDue.date ? undefined : !complete ? relDays(daysBetween(today, effDue.date)) : fmtDay(effDue.date, true);
 
-  const submitWaive = () => {
-    const out = waiveRequirement(gate, r, waiveReason, who.by, today);
+  const submitNewSubtask = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTask.trim()) return;
+    const out = addSubtask(
+      r,
+      subtasks,
+      {
+        name: newTask,
+        assignee: newAssignee || undefined,
+        due: (newDue || undefined) as ISODay | undefined,
+        phaseId: newPhaseId || undefined
+      },
+      tempId,
+      ix.gateByPhase
+    );
     if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-    ctx.apply(`${r.name} waived`, out, "admin", {
-      onDone: (ok) => { if (ok) { setWaiving(false); setWaiveReason(""); } }
+    ctx.apply(`Subtask added to ${r.name}`, out, admin ? "admin" : "member", {
+      onDone: (ok) => {
+        if (ok) {
+          setNewTask("");
+          setNewDue("");
+          setNewPhaseId("");
+        }
+      }
     });
   };
 
-  const submitIncomplete = () => {
-    const out = markRequirementIncomplete(gate, r, incompleteNote, who);
+  const startEditSub = (sub: AcceptanceCriterion) => {
+    setEditingSubId(sub.id);
+    setEditSubName(sub.name);
+    setEditSubAssignee(sub.assignee ?? "");
+    setEditSubDue(sub.due ?? "");
+    setEditSubPhaseId(sub.phaseId ?? "");
+  };
+
+  const saveEditSub = (sub: AcceptanceCriterion) => {
+    const out = updateSubtask(
+      sub,
+      {
+        name: editSubName,
+        assignee: editSubAssignee || undefined,
+        due: (editSubDue || undefined) as ISODay | undefined,
+        phaseId: editSubPhaseId || undefined
+      },
+      ix.gateByPhase
+    );
     if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-    ctx.apply(`${r.name} marked incomplete`, out, "admin", {
-      onDone: (ok) => { if (ok) { setMarkingIncomplete(false); setIncompleteNote(""); } }
+    if (!out.patches.length) { setEditingSubId(undefined); return; }
+    ctx.apply("Subtask saved", out, admin ? "admin" : "member", {
+      onDone: (ok) => { if (ok) setEditingSubId(undefined); }
     });
   };
 
   return (
-    <div className={"gp-details" + (editable || act.mark || act.waive || act.reopen ? " has-foot" : "")}>
+    <div className={"gp-details" + (admin ? " has-foot" : "")}>
       <div className={"gp-stage-strip " + band}>
         <div className="gp-stage-strip-row">
-          {act.mark ? (
-            <Checkbox
-              className="gp-req-check"
-              checked={status === CriterionStatus.Met}
-              aria-label={status === CriterionStatus.Met ? `Mark ${r.name} incomplete` : `Mark ${r.name} complete`}
-              onChange={(_, d) => run(d.checked ? `${r.name} complete` : `${r.name} reopened`, markRequirement(gate, r, !!d.checked, who))}
-            />
-          ) : null}
-          <span className="gp-stage-strip-state">{CRITERION_LABEL[status]}</span>
-          {when && <span className="gp-stage-strip-when">{when}</span>}
+          <DeliverableStatusPill
+            status={delStatus}
+            name={r.name}
+            canEdit={admin}
+            onChange={(next) => run(`${r.name} → ${DELIVERABLE_STATUS_LABEL[next]}`, setDeliverableStatus(r, next, who))}
+          />
+          {when && (
+            <span className="gp-stage-strip-when">
+              {effDue.source === "subtask" ? `Next task ${when}` : when}
+            </span>
+          )}
         </div>
-        {reviewNote && <p className="gp-stage-strip-note">{reviewNote}</p>}
       </div>
 
       <dl className="gp-meta-grid">
         <div><dt>ID</dt><dd>{r.code ? <span className="gp-comp-pill">{r.code}</span> : <span className="gp-muted">—</span>}</dd></div>
-        <div><dt>Phase</dt><dd>{phase?.name ?? gateName(gate)}</dd></div>
         <div>
-          <dt>Owner</dt>
+          <dt>Deliverable lead</dt>
           <dd>
             <AssignMenu
               value={r.assignee}
               team={team}
               users={ctx.users}
-              canAssign={editable}
+              canAssign={admin}
               what={r.name}
-              onAssign={(whoName) => run(whoName ? `${r.name} assigned to ${whoName}` : `${r.name} unassigned`, assignCriterion(gate, r, team, whoName))}
+              onAssign={(whoName) => run(whoName ? `${r.name} assigned to ${whoName}` : `${r.name} unassigned`, assignDeliverable(r, team, whoName))}
             />
           </dd>
         </div>
-        <div><dt>Due</dt><dd className={late ? "gp-cell-bad" : undefined}>{r.due ? fmtDay(r.due) : <span className="gp-muted">—</span>}</dd></div>
+        <div><dt>Build plan</dt><dd>{r.buildRoute !== undefined ? BUILD_ROUTE_LABEL[r.buildRoute] : <span className="gp-muted">—</span>}</dd></div>
+        <div>
+          <dt>Target delivery</dt>
+          <dd className={!complete && !!r.due && r.due < today ? "gp-cell-bad" : undefined}>
+            {r.due ? fmtDay(r.due) : <span className="gp-muted">—</span>}
+          </dd>
+        </div>
+        {effDue.source === "subtask" && effDue.date && (
+          <div>
+            <dt>Next subtask due</dt>
+            <dd className={effDue.date < today ? "gp-cell-bad" : undefined}>
+              {fmtDay(effDue.date, true)}
+            </dd>
+          </div>
+        )}
+        <div><dt>Category</dt><dd>{r.budgetLine !== undefined ? (BUDGET_LINE_LABEL[r.budgetLine] ?? <span className="gp-muted">—</span>) : <span className="gp-muted">—</span>}</dd></div>
+        <div><dt>FY</dt><dd>{r.targetFy !== undefined ? fiscalLabel(r.targetFy) : <span className="gp-muted">—</span>}</dd></div>
+        <div><dt>Estimate</dt><dd>{r.estimate !== undefined ? money(r.estimate) : <span className="gp-muted">—</span>}</dd></div>
         <div>
           <dt>Label</dt>
           <dd>
@@ -501,10 +568,6 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
               : <span className="gp-muted">—</span>}
           </dd>
         </div>
-        <div><dt>Category</dt><dd>{r.budgetLine !== undefined ? (BUDGET_LINE_LABEL[r.budgetLine] ?? <span className="gp-muted">—</span>) : <span className="gp-muted">—</span>}</dd></div>
-        <div><dt>Build plan</dt><dd>{r.buildRoute !== undefined ? BUILD_ROUTE_LABEL[r.buildRoute] : <span className="gp-muted">—</span>}</dd></div>
-        <div><dt>FY</dt><dd>{r.targetFy !== undefined ? fiscalLabel(r.targetFy) : <span className="gp-muted">—</span>}</dd></div>
-        <div><dt>Estimate</dt><dd>{r.estimate !== undefined ? money(r.estimate) : <span className="gp-muted">—</span>}</dd></div>
       </dl>
 
       <section className="gp-sec">
@@ -512,156 +575,229 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
         <RefLink
           url={r.documentUrl}
           what={r.name}
-          canEdit={act.link}
+          canEdit={canWork}
           label
-          onSave={(url) => run(url ? `Link saved on ${r.name}` : `Link removed from ${r.name}`, setRequirementLink(gate, r, url), "member")}
+          onSave={(url) => run(url ? `Link saved on ${r.name}` : `Link removed from ${r.name}`, setDeliverableLink(r, url), admin ? "admin" : "member")}
         />
-        {!r.documentUrl && !act.link && <p className="gp-muted">None</p>}
+        {!r.documentUrl && !canWork && <p className="gp-muted">None</p>}
       </section>
 
       <section className="gp-sec">
         <div className="gp-sc-head">
           <h3>
-            Success criteria
-            {successCriteria.length > 0 && <span className="gp-tab-head-count">{criteriaDone}/{successCriteria.length}</span>}
+            Subtasks
+            {subtasks.length > 0 && <span className="gp-tab-head-count">{subtasksDone}/{subtasks.length}</span>}
           </h3>
         </div>
-          {successCriteria.length > 0 ? (
-            <ul className="gp-sc-list">
-              {successCriteria.map((sc, idx) => (
-                <li key={idx} className={"gp-sc-item" + (sc.done ? " is-done" : "")}>
-                  {canCheckCriteria ? (
-                    <button
-                      type="button"
-                      role="checkbox"
-                      aria-checked={sc.done}
-                      className="gp-sc-check"
-                      onClick={() => run(
-                        sc.done ? `Unchecked criterion on ${r.name}` : `Checked criterion on ${r.name}`,
-                        toggleSuccessCriterion(gate, r, idx),
-                        act.mark ? "admin" : "member"
+        {subtasks.length > 0 ? (
+          <ul className="gp-subtask-list">
+            {subtasks.map((sub) => {
+              const done = isSubtaskDone(sub);
+              const frozen = isSubtaskFrozen(sub, ix.gateByPhase);
+              const subLate = !done && !!sub.due && sub.due < today;
+              const phase = sub.phaseId ? phaseById.get(sub.phaseId) : undefined;
+              const isEditingThis = editingSubId === sub.id;
+
+              if (isEditingThis) {
+                return (
+                  <li key={sub.id} className="gp-subtask-item is-editing">
+                    <div className="gp-subtask-form">
+                      <Input
+                        size="small"
+                        value={editSubName}
+                        onChange={(_, d) => setEditSubName(d.value)}
+                        placeholder="Subtask"
+                        aria-label="Subtask title"
+                        autoFocus
+                      />
+                      <div className="gp-subtask-form-row">
+                        <Dropdown
+                          size="small"
+                          placeholder="Assignee"
+                          value={editSubAssignee}
+                          selectedOptions={[editSubAssignee]}
+                          onOptionSelect={(_, d) => setEditSubAssignee(d.optionValue ?? "")}
+                        >
+                          <Option value="">Unassigned</Option>
+                          {team.map((t) => <Option key={t} value={t}>{t}</Option>)}
+                        </Dropdown>
+                        <Input
+                          size="small"
+                          type="date"
+                          value={editSubDue}
+                          onChange={(_, d) => setEditSubDue(d.value)}
+                          aria-label="Subtask due date"
+                        />
+                        <Dropdown
+                          size="small"
+                          placeholder="Phase (optional)"
+                          value={editSubPhaseId ? (phaseById.get(editSubPhaseId)?.name ?? "") : ""}
+                          selectedOptions={[editSubPhaseId]}
+                          onOptionSelect={(_, d) => setEditSubPhaseId(d.optionValue ?? "")}
+                        >
+                          <Option value="">No phase tag</Option>
+                          {openPhasesForTag.map((p) => <Option key={p.id} value={p.id}>{p.name}</Option>)}
+                        </Dropdown>
+                      </div>
+                      <div className="gp-subtask-form-acts">
+                        <Button size="small" appearance="primary" icon={<Checkmark16Regular />} onClick={() => saveEditSub(sub)}>Save</Button>
+                        <Button size="small" appearance="subtle" onClick={() => setEditingSubId(undefined)}>Cancel</Button>
+                      </div>
+                    </div>
+                  </li>
+                );
+              }
+
+              return (
+                <li key={sub.id} className={"gp-subtask-item" + (done ? " is-done" : "") + (frozen ? " is-frozen" : "")}>
+                  <div className="gp-subtask-row">
+                    {canWork && !frozen ? (
+                      <Checkbox
+                        className="gp-req-check"
+                        checked={done}
+                        aria-label={done ? `Mark ${sub.name} open` : `Mark ${sub.name} complete`}
+                        onChange={() => run(
+                          done ? `${sub.name} reopened` : `${sub.name} complete`,
+                          toggleSubtask(sub, ix.gateByPhase),
+                          admin ? "admin" : "member"
+                        )}
+                      />
+                    ) : (
+                      <Tooltip content={frozen ? "Locked — phase gate decided" : (done ? "Complete" : "Open")} relationship="label">
+                        <span className="gp-sc-box" aria-hidden="true">
+                          {frozen ? <LockClosed16Regular /> : done ? <CheckmarkCircle16Filled /> : <Circle16Regular />}
+                        </span>
+                      </Tooltip>
+                    )}
+                    <div className="gp-subtask-body">
+                      <span className="gp-subtask-name">{sub.name}</span>
+                      {(sub.assignee || sub.due || phase) && (
+                        <div className="gp-subtask-meta">
+                          {sub.assignee && <Person name={sub.assignee} users={ctx.users} size={16} className="gp-muted" />}
+                          {sub.due && (
+                            <span className={subLate ? "gp-cell-bad" : "gp-muted"}>
+                              {fmtDay(sub.due, true)}{subLate ? " · late" : ""}
+                            </span>
+                          )}
+                          {phase && <span className="gp-subtask-phase">{phase.name}</span>}
+                        </div>
                       )}
-                    >
-                      <span className="gp-sc-box" aria-hidden="true">
-                        {sc.done ? <CheckmarkCircle16Filled /> : <Circle16Regular />}
-                      </span>
-                      <span className="gp-sc-text">{sc.text}</span>
-                    </button>
-                  ) : (
-                    <span className="gp-sc-static">
-                      <span className="gp-sc-box" aria-hidden="true">
-                        {sc.done ? <CheckmarkCircle16Filled /> : <Circle16Regular />}
-                      </span>
-                      <span className="gp-sc-text">{sc.text}</span>
-                    </span>
-                  )}
+                    </div>
+                    {canWork && !frozen && (
+                      <div className="gp-subtask-acts">
+                        <Tooltip content="Edit subtask" relationship="label">
+                          <Button size="small" appearance="subtle" icon={<Edit16Regular />} aria-label={`Edit ${sub.name}`} onClick={() => startEditSub(sub)} />
+                        </Tooltip>
+                        {admin && (
+                          <Tooltip content="Delete subtask" relationship="label">
+                            <Button
+                              size="small"
+                              appearance="subtle"
+                              icon={<Dismiss12Regular />}
+                              aria-label={`Delete ${sub.name}`}
+                              onClick={() => run(`Removed ${sub.name}`, removeSubtask(sub, ix.gateByPhase), "admin")}
+                            />
+                          </Tooltip>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="gp-muted">None yet.</p>
-          )}
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="gp-muted">No subtasks yet.</p>
+        )}
+
+        {canWork && (
+          <form className="gp-subtask-add" onSubmit={submitNewSubtask}>
+            <Input
+              size="small"
+              value={newTask}
+              onChange={(_, d) => setNewTask(d.value)}
+              placeholder="Add a subtask (e.g. Finalize specs, Send RFQ)…"
+              aria-label="New subtask"
+            />
+            {newTask.trim().length > 0 && (
+              <div className="gp-subtask-form-row">
+                <Dropdown
+                  size="small"
+                  placeholder="Assignee"
+                  value={newAssignee}
+                  selectedOptions={[newAssignee]}
+                  onOptionSelect={(_, d) => setNewAssignee(d.optionValue ?? "")}
+                >
+                  <Option value="">Unassigned</Option>
+                  {team.map((t) => <Option key={t} value={t}>{t}</Option>)}
+                </Dropdown>
+                <Input
+                  size="small"
+                  type="date"
+                  value={newDue}
+                  onChange={(_, d) => setNewDue(d.value)}
+                  aria-label="New subtask due date"
+                />
+                {openPhasesForTag.length > 0 && (
+                  <Dropdown
+                    size="small"
+                    placeholder="Phase (optional)"
+                    value={newPhaseId ? (phaseById.get(newPhaseId)?.name ?? "") : ""}
+                    selectedOptions={[newPhaseId]}
+                    onOptionSelect={(_, d) => setNewPhaseId(d.optionValue ?? "")}
+                  >
+                    <Option value="">No phase tag</Option>
+                    {openPhasesForTag.map((p) => <Option key={p.id} value={p.id}>{p.name}</Option>)}
+                  </Dropdown>
+                )}
+                <Button size="small" appearance="primary" type="submit" icon={<Add16Regular />}>Add</Button>
+              </div>
+            )}
+          </form>
+        )}
       </section>
+
+      {legacyCriteria.length > 0 && (
+        <section className="gp-sec">
+          <h3>Notes</h3>
+          <ul className="gp-sc-list">
+            {legacyCriteria.map((sc, idx) => (
+              <li key={idx} className={"gp-sc-item" + (sc.done ? " is-done" : "")}>
+                <span className="gp-sc-static">
+                  <span className="gp-sc-box" aria-hidden="true">
+                    {sc.done ? <CheckmarkCircle16Filled /> : <Circle16Regular />}
+                  </span>
+                  <span className="gp-sc-text">{sc.text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <UpdatesSection
         ctx={ctx}
-        target={{ targetType: CommentTarget.Requirement, targetId: r.id, projectId: gate.projectId, name: r.name }}
+        target={{ targetType: CommentTarget.Requirement, targetId: r.id, projectId, name: r.name }}
       />
 
-      {(editable || act.mark || act.waive || act.reopen) && (
+      {admin && (
         <div className="gp-panel-foot">
-          {act.mark && status !== CriterionStatus.Met && (
-            <Button appearance="primary" icon={<Checkmark16Regular />}
-              onClick={() => run(`${r.name} complete`, markRequirement(gate, r, true, who))}>
-              Mark complete
-            </Button>
-          )}
-          {act.mark && status === CriterionStatus.Met && (
-            <Button icon={<ArrowUndo16Regular />}
-              onClick={() => run(`${r.name} reopened`, markRequirement(gate, r, false, who))}>
-              Reopen
-            </Button>
-          )}
-          {act.reopen && (
-            <Button appearance="primary" icon={<ArrowUndo16Regular />}
-              onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r, who))}>
-              Reopen
-            </Button>
-          )}
-          {editable && <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</Button>}
-          {hasOverflow && (
-            <Menu positioning="above-end">
-              <MenuTrigger disableButtonEnhancement>
-                <Tooltip content="More actions" relationship="label">
-                  <Button appearance="subtle" icon={<MoreHorizontal16Regular />} aria-label="More actions" style={{ marginLeft: "auto" }} />
-                </Tooltip>
-              </MenuTrigger>
-              <MenuPopover>
-                <MenuList>
-                  {act.mark && status !== CriterionStatus.NotMet && (
-                    <MenuItem icon={<DismissCircle16Filled />} onClick={() => { setIncompleteNote(r.evidence ?? ""); setMarkingIncomplete(true); }}>Flag incomplete</MenuItem>
-                  )}
-                  {act.waive && (
-                    <MenuItem icon={<SubtractCircle16Regular />} onClick={() => { setWaiveReason(""); setWaiving(true); }}>Waive</MenuItem>
-                  )}
-                  {editable && <MenuDivider />}
-                  {editable && (
-                    <MenuItem icon={<Delete16Regular />} onClick={() => setConfirmDelete(true)}>Delete item</MenuItem>
-                  )}
-                </MenuList>
-              </MenuPopover>
-            </Menu>
-          )}
+          <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</Button>
+          <Button appearance="subtle" icon={<Delete16Regular />} style={{ marginLeft: "auto" }} onClick={() => setConfirmDelete(true)}>
+            Delete
+          </Button>
         </div>
-      )}
-
-      {waiving && (
-        <Dialog open onOpenChange={(_, d) => { if (!d.open) setWaiving(false); }}>
-          <DialogSurface className="gp-dialog">
-            <DialogBody>
-              <DialogTitle>Waive {r.name}?</DialogTitle>
-              <DialogContent>
-                <Field label="Why it is waived" required>
-                  <Textarea value={waiveReason} onChange={(_, d) => setWaiveReason(d.value)} rows={3} autoFocus />
-                </Field>
-              </DialogContent>
-              <DialogActions>
-                <Button onClick={() => setWaiving(false)}>Cancel</Button>
-                <Button appearance="primary" disabled={!waiveReason.trim()} onClick={submitWaive}>Waive</Button>
-              </DialogActions>
-            </DialogBody>
-          </DialogSurface>
-        </Dialog>
-      )}
-
-      {markingIncomplete && (
-        <Dialog open onOpenChange={(_, d) => { if (!d.open) setMarkingIncomplete(false); }}>
-          <DialogSurface className="gp-dialog">
-            <DialogBody>
-              <DialogTitle>Flag {r.name} incomplete?</DialogTitle>
-              <DialogContent>
-                <Field label="Review note (optional)">
-                  <Textarea value={incompleteNote} onChange={(_, d) => setIncompleteNote(d.value)} rows={3} autoFocus />
-                </Field>
-              </DialogContent>
-              <DialogActions>
-                <Button onClick={() => setMarkingIncomplete(false)}>Cancel</Button>
-                <Button appearance="primary" onClick={submitIncomplete}>Flag incomplete</Button>
-              </DialogActions>
-            </DialogBody>
-          </DialogSurface>
-        </Dialog>
       )}
 
       {confirmDelete && (
         <ConfirmDialog
           title={`Delete ${r.name}?`}
           action="Delete"
-          body="Removes this item from the workplan. Can't be undone."
+          body={`Removes this deliverable${subtasks.length ? ` and its ${subtasks.length} ${subtasks.length === 1 ? "subtask" : "subtasks"}` : ""} from Scope. Can't be undone.`}
           onCancel={() => setConfirmDelete(false)}
           onConfirm={() => {
             setConfirmDelete(false);
-            const out = removeCriterion(gate, r);
+            const out = removeDeliverable(r, subtasks);
             if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
             ctx.apply(`${r.name} deleted`, out, "admin", {
               onDone: (ok) => { if (ok) ctx.closeInspector(); }

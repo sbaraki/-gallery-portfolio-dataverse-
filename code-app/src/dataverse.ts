@@ -128,16 +128,17 @@ export const TABLES: Record<Collection, TableSpec> = {
       reviewedOn: ["muse_reviewedon", "date"], reviewedBy: ["muse_reviewedby", "text"],
       due: ["muse_duedate", "date"], category: ["muse_category", "text"], waitingOnExternal: ["muse_waitingonexternal", "bool"],
       code: ["muse_itemcode", "text"], buildRoute: ["muse_buildroute", "int"], estimate: ["muse_estimate", "num"], targetFy: ["muse_targetfy", "int"],
-      budgetLine: ["muse_budgetline", "int"] },
+      budgetLine: ["muse_budgetline", "int"], deliverableStatus: ["muse_deliverablestatus", "int"] },
     lookups: { gateId: ["muse_GateId", "gates", "drop"] },
     // Additive columns: an environment whose schema predates them still loads.
-    optional: ["description", "documentUrl", "submittedOn", "submittedBy", "reviewedOn", "reviewedBy", "due", "category", "waitingOnExternal", "code", "buildRoute", "estimate", "targetFy", "budgetLine"] },
-  /** What a requirement must include: the reviewer checks each one (domain/requirements.ts). */
-  acceptanceCriteria: { entity: "muse_requirementcriterion", set: "muse_requirementcriterions", order: ["muse_sequence asc", "muse_name asc"], unnamed: "(unnamed checklist item)",
-    fields: { sequence: ["muse_sequence", "int"], status: ["muse_checkstatus", "int"], note: ["muse_note", "text"], documentUrl: ["muse_documenturl", "text"] },
-    lookups: { requirementId: ["muse_RequirementId", "gateCriteria", "drop"] },
-    // Reference links on checklist items (2026-11-25): an environment whose schema predates them still loads.
-    optional: ["documentUrl"] },
+    optional: ["description", "documentUrl", "submittedOn", "submittedBy", "reviewedOn", "reviewedBy", "due", "category", "waitingOnExternal", "code", "buildRoute", "estimate", "targetFy", "budgetLine", "deliverableStatus"] },
+  /** Subtasks under a Scope deliverable (muse_requirementcriterion): checkbox, task, assignee, due, optional phase tag. */
+  acceptanceCriteria: { entity: "muse_requirementcriterion", set: "muse_requirementcriterions", order: ["muse_sequence asc", "muse_name asc"], unnamed: "(unnamed subtask)",
+    fields: { sequence: ["muse_sequence", "int"], status: ["muse_checkstatus", "int"], note: ["muse_note", "text"], documentUrl: ["muse_documenturl", "text"],
+      assignee: ["muse_assignee", "text"], due: ["muse_duedate", "date"] },
+    lookups: { requirementId: ["muse_RequirementId", "gateCriteria", "drop"], phaseId: ["muse_PhaseId", "phases", "clear"] },
+    // Additive columns: an environment whose schema predates them still loads.
+    optional: ["documentUrl", "assignee", "due", "phaseId"] },
   gateDecisions: { entity: "muse_gatedecisionlog", set: "muse_gatedecisionlogs", order: ["muse_decisiondate asc", "createdon asc"], unnamed: "(decision)",
     fields: { decision: ["muse_decision", "int"], date: ["muse_decisiondate", "date"], by: ["muse_decidedby", "text"], rationale: ["muse_rationale", "text"] },
     lookups: { gateId: ["muse_GateId", "gates", "drop"] } },
@@ -196,7 +197,7 @@ export const TABLES: Record<Collection, TableSpec> = {
 /** Tables added after the first deployment: an environment whose schema predates them still loads, without them. */
 export const OPTIONAL_TABLES = new Set(["keyDates", "milestones", "templates", "projectMembers", "settings", "acceptanceCriteria", "comments", "personalTasks"]);
 /** Retired tables parked in schema/model.json for safe PROD upgrades: never fetched or written by the code app. */
-export const PARKED_TABLES = new Set<Collection>(["milestones", "acceptanceCriteria"]);
+export const PARKED_TABLES = new Set<Collection>(["milestones"]);
 
 /** Readable only by admins (schema/security.json adminProbeTable): whether this user can read it decides Admin vs Member. */
 export const ADMIN_PROBE = "templates";

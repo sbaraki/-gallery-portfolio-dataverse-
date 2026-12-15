@@ -6,13 +6,12 @@ import {
 import { Add16Regular, Dismiss12Regular, Send16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { teamUsers } from "../domain/access.ts";
-import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, BUILD_ROUTE_LABEL, BUILD_ROUTE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
-import { nextWorkplanCode } from "../domain/components.ts";
+import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, BUILD_ROUTE_LABEL, BUILD_ROUTE_ORDER, DELIVERABLE_STATUS_LABEL, DELIVERABLE_STATUS_ORDER, DeliverableStatus, deliverableStatusOf, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
+import { addDeliverable, nextWorkplanCode, updateDeliverable } from "../domain/components.ts";
 import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, stageOf } from "../domain/project.ts";
 import { formatLabel, formatSuccessCriteriaItems, LABEL_TONES, parseLabel, parseSuccessCriteriaItems, type LabelTone, type SuccessCriterionItem } from "../domain/requirements.ts";
-import { addCriterion, updateCriterionDetails } from "../domain/setup.ts";
-import { fiscalYearOf, fmtDay, isFiscalYear } from "../domain/dates.ts";
-import { gateName, type Changes, type PhasePlan } from "../domain/stageGate.ts";
+import { fiscalYearOf, isFiscalYear } from "../domain/dates.ts";
+import { type Changes, type PhasePlan } from "../domain/stageGate.ts";
 import type { Expense, ExpenseLine, Gate, GateCriterion, ISODay, Project, ProjectMember, RaidItem, User } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
 import { money, useReturnFocus } from "./bits.tsx";
@@ -633,24 +632,29 @@ export function WorkplanItemForm({
   inline?: boolean;
 }) {
   const initLabel = parseLabel(item?.category);
-  const [phaseId, setPhaseId] = useState(() => defaultPhaseId || openPhases?.[0]?.phase.id || "");
-  const targetGate = item ? gate : (openPhases?.find((p) => p.phase.id === phaseId)?.gate ?? openPhases?.[0]?.gate);
-  const existingInGate = useMemo(
-    () => (targetGate ? allCriteria.filter((c) => c.gateId === targetGate.id) : []),
-    [allCriteria, targetGate]
+  const projectGates = useMemo(
+    () => (gates ?? []).filter((g) => g.projectId === projectId),
+    [gates, projectId]
+  );
+  const targetGate = item
+    ? gate
+    : (openPhases?.find((p) => p.phase.id === defaultPhaseId)?.gate ?? openPhases?.[0]?.gate ?? projectGates[0]);
+  const projectGateIds = useMemo(() => new Set(projectGates.map((g) => g.id)), [projectGates]);
+  const existingInProject = useMemo(
+    () => (projectGateIds.size > 0
+      ? allCriteria.filter((c) => projectGateIds.has(c.gateId))
+      : targetGate ? allCriteria.filter((c) => c.gateId === targetGate.id) : []),
+    [allCriteria, projectGateIds, targetGate]
   );
   const autoCode = useMemo(() => {
     if (item) return item.code;
-    const projectGateIds = new Set(
-      (gates ?? []).filter((g) => g.projectId === projectId).map((g) => g.id)
-    );
-    const projectCriteria = projectGateIds.size > 0
-      ? allCriteria.filter((c) => projectGateIds.has(c.gateId))
-      : existingInGate;
-    return nextWorkplanCode(project, projectCriteria);
-  }, [item, gates, projectId, allCriteria, existingInGate, project]);
+    return nextWorkplanCode(project, existingInProject);
+  }, [item, existingInProject, project]);
 
   const [name, setName] = useState(item?.name ?? "");
+  const [deliverableStatus, setDeliverableStatus] = useState<number>(() =>
+    item ? deliverableStatusOf(item) : DeliverableStatus.Scoping
+  );
   const [assignee, setAssignee] = useState(item?.assignee ?? "");
   const [due, setDue] = useState(item?.due ?? "");
   const [catText, setCatText] = useState(initLabel.text);
@@ -692,13 +696,13 @@ export function WorkplanItemForm({
   const trimmedEst = estimateRaw.trim();
   const parsedEst = trimmedEst ? Number(trimmedEst.replace(/[$,\s]/g, "")) : undefined;
   const badEstimate = trimmedEst !== "" && (!Number.isFinite(parsedEst) || (parsedEst as number) < 0);
-  const afterGateDue = !!due && !!targetGate?.due && due > targetGate.due;
 
   const extra = pendingCriterion.trim() ? parseSuccessCriteriaItems(pendingCriterion) : [];
   const description = formatSuccessCriteriaItems([...criteria, ...extra]);
   const category = formatLabel(catText, labelTone);
 
   const dirty = name !== (item?.name ?? "")
+    || deliverableStatus !== (item ? deliverableStatusOf(item) : DeliverableStatus.Scoping)
     || assignee !== (item?.assignee ?? "")
     || due !== (item?.due ?? "")
     || (category ?? "") !== (item?.category ?? "")
@@ -706,13 +710,14 @@ export function WorkplanItemForm({
     || buildRoute !== item?.buildRoute
     || targetFy !== item?.targetFy
     || estimateRaw !== (item?.estimate !== undefined ? String(item.estimate) : "")
-    || (description ?? "") !== (item?.description ?? "")
-    || (!item && !!openPhases?.length && phaseId !== (defaultPhaseId || openPhases[0]?.phase.id || ""));
+    || (description ?? "") !== (item?.description ?? "");
 
   const out = useMemo(() => {
-    if (!targetGate) return { ok: false as const, reason: "Choose a phase." };
+    if (!targetGate) return { ok: false as const, reason: "Add a phase to this project first." };
     if (badEstimate) return { ok: false as const, reason: "Estimate must be zero or positive." };
     const fields = {
+      name,
+      deliverableStatus,
       due: (due || undefined) as ISODay | undefined,
       category: category || undefined,
       description: description || undefined,
@@ -723,13 +728,13 @@ export function WorkplanItemForm({
       estimate: parsedEst,
       targetFy
     };
-    if (!item) return addCriterion(targetGate, existingInGate, name, tempId, fields);
-    return updateCriterionDetails(targetGate, item, existingInGate, { name, ...fields });
-  }, [targetGate, badEstimate, due, category, description, assignee, autoCode, budgetLine, buildRoute, parsedEst, targetFy, item, existingInGate, name]);
+    if (!item) return addDeliverable(targetGate, existingInProject, fields, tempId);
+    return updateDeliverable(item, existingInProject, fields);
+  }, [targetGate, badEstimate, deliverableStatus, due, category, description, assignee, autoCode, budgetLine, buildRoute, parsedEst, targetFy, item, existingInProject, name]);
 
   return (
     <FormModal
-      title={item ? "Edit item" : "New item"}
+      title={item ? "Edit deliverable" : "New deliverable"}
       inline={inline}
       onCancel={onCancel}
       dirty={dirty}
@@ -742,30 +747,39 @@ export function WorkplanItemForm({
         if (!out.patches.length && !out.creates.length) { onCancel(); return; }
         setSaving(true);
         setFailed(false);
-        onSave(item ? "Item saved" : "Item added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); });
+        onSave(item ? "Deliverable saved" : "Deliverable added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); });
       }}
     >
-      <Field label="Title" required>
+      <Field label="Deliverable" required>
         <Input value={name} onChange={(_, d) => setName(d.value)} autoFocus />
       </Field>
-      {!item && openPhases && openPhases.length > 0 && (
-        <Field label="Phase" required>
+      <div className="gp-two">
+        <Field label="Status">
           <Dropdown
-            value={openPhases.find((p) => p.phase.id === phaseId)?.phase.name ?? ""}
-            selectedOptions={phaseId ? [phaseId] : []}
-            onOptionSelect={(_, d) => d.optionValue && setPhaseId(d.optionValue)}
+            value={DELIVERABLE_STATUS_LABEL[deliverableStatus] ?? "Scoping"}
+            selectedOptions={[String(deliverableStatus)]}
+            onOptionSelect={(_, d) => d.optionValue && setDeliverableStatus(Number(d.optionValue))}
           >
-            {openPhases.map((p) => <Option key={p.phase.id} value={p.phase.id} text={p.phase.name}>{p.phase.name}</Option>)}
+            {DELIVERABLE_STATUS_ORDER.map((v) => (
+              <Option key={v} value={String(v)} text={DELIVERABLE_STATUS_LABEL[v]}>{DELIVERABLE_STATUS_LABEL[v]}</Option>
+            ))}
           </Dropdown>
         </Field>
-      )}
+        <Field label="Build plan">
+          <Dropdown
+            value={buildRoute !== undefined ? (BUILD_ROUTE_LABEL[buildRoute] ?? "") : ""}
+            placeholder="None"
+            selectedOptions={buildRoute !== undefined ? [String(buildRoute)] : [""]}
+            onOptionSelect={(_, d) => setBuildRoute(d.optionValue ? Number(d.optionValue) : undefined)}
+          >
+            <Option value="">None</Option>
+            {BUILD_ROUTE_ORDER.map((v) => <Option key={v} value={String(v)} text={BUILD_ROUTE_LABEL[v]}>{BUILD_ROUTE_LABEL[v]}</Option>)}
+          </Dropdown>
+        </Field>
+      </div>
       <div className="gp-two">
-        <AssigneeField users={ownerOptions} me={me} value={assignee} onChange={setAssignee} label="Owner" required={false} />
-        <Field
-          label="Due"
-          validationState={afterGateDue ? "warning" : undefined}
-          validationMessage={afterGateDue && targetGate?.due ? `After ${gateName(targetGate)} due (${fmtDay(targetGate.due, true)})` : undefined}
-        >
+        <AssigneeField users={ownerOptions} me={me} value={assignee} onChange={setAssignee} label="Deliverable lead" required={false} />
+        <Field label="Target delivery date">
           <Input type="date" value={due} onChange={(_, d) => setDue(d.value)} />
         </Field>
       </div>
@@ -809,7 +823,7 @@ export function WorkplanItemForm({
         </div>
       </Field>
       <div className="gp-form-sec">
-        <div className="gp-form-sec-title" role="heading" aria-level={inline ? 4 : 3}>Details</div>
+        <div className="gp-form-sec-title" role="heading" aria-level={inline ? 4 : 3}>Budget & planning</div>
         <div className="gp-two">
           <Field label="Category">
             <Dropdown
@@ -822,19 +836,6 @@ export function WorkplanItemForm({
               {BUDGET_LINE_ORDER.map((v) => <Option key={v} value={String(v)} text={BUDGET_LINE_LABEL[v]}>{BUDGET_LINE_LABEL[v]}</Option>)}
             </Dropdown>
           </Field>
-          <Field label="Build plan">
-            <Dropdown
-              value={buildRoute !== undefined ? (BUILD_ROUTE_LABEL[buildRoute] ?? "") : ""}
-              placeholder="None"
-              selectedOptions={buildRoute !== undefined ? [String(buildRoute)] : [""]}
-              onOptionSelect={(_, d) => setBuildRoute(d.optionValue ? Number(d.optionValue) : undefined)}
-            >
-              <Option value="">None</Option>
-              {BUILD_ROUTE_ORDER.map((v) => <Option key={v} value={String(v)} text={BUILD_ROUTE_LABEL[v]}>{BUILD_ROUTE_LABEL[v]}</Option>)}
-            </Dropdown>
-          </Field>
-        </div>
-        <div className="gp-two">
           <Field label="FY">
             <Dropdown
               value={targetFy !== undefined ? fiscalLabel(targetFy) : ""}
@@ -846,14 +847,14 @@ export function WorkplanItemForm({
               {fyChoices.map((y) => <Option key={y} value={String(y)} text={fiscalLabel(y)}>{fiscalLabel(y)}</Option>)}
             </Dropdown>
           </Field>
-          <Field
-            label="Estimate"
-            validationState={badEstimate ? "warning" : undefined}
-            validationMessage={badEstimate ? "Enter a valid amount" : undefined}
-          >
-            <Input inputMode="decimal" contentBefore="$" value={estimateRaw} onChange={(_, d) => setEstimateRaw(d.value)} />
-          </Field>
         </div>
+        <Field
+          label="Estimate"
+          validationState={badEstimate ? "warning" : undefined}
+          validationMessage={badEstimate ? "Enter a valid amount" : undefined}
+        >
+          <Input inputMode="decimal" contentBefore="$" value={estimateRaw} onChange={(_, d) => setEstimateRaw(d.value)} />
+        </Field>
       </div>
       <div className="gp-sc-builder">
         <div className="gp-sc-form-head">

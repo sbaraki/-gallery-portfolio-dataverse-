@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CriterionStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType, RecordStatus } from "../src/domain/choices.ts";
+import { CheckStatus, CriterionStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType, RecordStatus } from "../src/domain/choices.ts";
 import { addWorkdays, inclusiveWorkdays, isWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { normalizePortfolio, type Gate, type ISODay, type Milestone, type Phase } from "../src/domain/types.ts";
 import {
@@ -99,18 +99,19 @@ test("a conditional go passes the gate but reads as conditional", () => {
 
 test("openGateConditions surfaces conditional gates with unsettled requirements until all are met", () => {
   const p = plan("prj-408");
-  const condGate = p.phases[2].gate!;
-  // Force one blocker to be pending so we deterministically verify openGateConditions
+  const condPhase = p.phases[2];
+  const condGate = condPhase.gate!;
+  // Force one phase-tagged subtask to be open so we deterministically verify openGateConditions
   const modified = {
     ...data,
-    gateCriteria: data.gateCriteria.map((c) => c.gateId === condGate.id ? { ...c, status: CriterionStatus.Pending } : c)
+    acceptanceCriteria: data.acceptanceCriteria.map((s) => s.phaseId === condPhase.phase.id ? { ...s, status: CheckStatus.Open } : s)
   };
   const pOpen = planProject(modified.projects.find((x) => x.id === "prj-408")!, indexPortfolio(modified), TODAY);
   assert.deepEqual(openGateConditions(pOpen).map((pl) => pl.gate!.id), [condGate.id]);
-  // Once all criteria are Met, openGateConditions clears
+  // Once all phase-tagged subtasks are Met, openGateConditions clears
   const settled = {
     ...data,
-    gateCriteria: data.gateCriteria.map((c) => c.gateId === condGate.id ? { ...c, status: CriterionStatus.Met } : c)
+    acceptanceCriteria: data.acceptanceCriteria.map((s) => s.phaseId === condPhase.phase.id ? { ...s, status: CheckStatus.Met } : s)
   };
   const pSettled = planProject(settled.projects.find((x) => x.id === "prj-408")!, indexPortfolio(settled), TODAY);
   assert.deepEqual(openGateConditions(pSettled), []);
@@ -265,13 +266,27 @@ test("decisions: never dated in the future; a passed gate isn't un-passed under 
 });
 
 test("decisions: a refused approval says not met and pending apart", () => {
-  const p = plan("prj-408");
+  const pBase = plan("prj-408");
+  const implPhaseId = pBase.phases[3].phase.id;
+  // Mark one open subtask on Implementation as NotMet so we deterministically test both counts apart
+  let marked = false;
+  const modified = {
+    ...data,
+    acceptanceCriteria: data.acceptanceCriteria.map((s) => {
+      if (!marked && s.phaseId === implPhaseId && s.status !== CheckStatus.Met) {
+        marked = true;
+        return { ...s, status: CheckStatus.NotMet };
+      }
+      return s;
+    })
+  };
+  const p = planProject(modified.projects.find((x) => x.id === "prj-408")!, indexPortfolio(modified), TODAY);
   const impl = p.phases[3];
   const a = impl.assessment!;
   const out = recordDecision(impl, p, { decision: GateDecisionValue.Approved, date: TODAY, by: "Committee" }, () => "n");
   assert.equal(out.ok, false);
   const reason = (out as { reason: string }).reason;
-  assert.match(reason, /1 incomplete, 4 open/);
+  assert.match(reason, /1 incomplete, 3 open/);
   if (a.pending) assert.match(reason, new RegExp(`${a.pending} open`));
   if (a.notMet) assert.match(reason, new RegExp(`${a.notMet} incomplete`));
   if (!a.notMet) assert.doesNotMatch(reason, /incomplete/);

@@ -1,10 +1,11 @@
 /** Unified Stage inspector body (Phase + closing Gate in one calm, distilled view).
  *  Compact status strip, crisp 2–3 cell metadata bar, requirements, phase milestones, and decisions trail.
  *  Routine edits swap in-place inside the docked rail; Record decision stays a single-layer centered decision dialog. */
-import { Button } from "@fluentui/react-components";
-import { Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
+import { Button, Checkbox, Tooltip } from "@fluentui/react-components";
+import { CheckmarkCircle16Filled, Circle16Regular, Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { DECIDED_LABEL, GateDecisionValue } from "../domain/choices.ts";
+import { isSubtaskDone, isSubtaskFrozen, toggleSubtask } from "../domain/components.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { gateTiming, sortCriteria, sortDecisions, type GateAssessment } from "../domain/stageGate.ts";
 import { gateTitle, ShowAll, useShowAll } from "./bits.tsx";
@@ -33,7 +34,14 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
   }
 
   const canSchedule = ctx.can("customizer");
-  const criteria = sortCriteria(ix.criteriaByGate.get(g.id) ?? []);
+  const canWork = canEdit || ctx.can("member", g.projectId);
+  const phaseSubtasks = [...(ix.subtasksByPhase.get(plan.phase.id) ?? [])].sort((x, y) =>
+    (x.sequence ?? 99) - (y.sequence ?? 99)
+    || (x.due ?? "9999-99-99").localeCompare(y.due ?? "9999-99-99")
+    || x.name.localeCompare(y.name)
+  );
+  const legacyCriteria = sortCriteria((ix.criteriaByGate.get(g.id) ?? []).filter((c) => c.deliverableStatus === undefined));
+  const deliverableById = new Map(ctx.data.gateCriteria.map((c) => [c.id, c]));
   const trail = sortDecisions(ix.decisionsByGate.get(g.id) ?? []);
   const t = gateTiming(plan, today, programme)!;
   const run = runner(ctx);
@@ -48,11 +56,70 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
 
       <section className="gp-sec gp-gate-req" aria-labelledby="gp-sec-req">
         <h3 id="gp-sec-req">
-          Workplan
+          {phaseSubtasks.length > 0 ? "Phase subtasks" : "Gate checklist"}
           {a.notMet > 0 && <span className="gp-count is-bad">{a.notMet} incomplete</span>}
         </h3>
-        {g.criteriaNote && !criteria.length && <p className="gp-muted gp-small">{g.criteriaNote}</p>}
-        <Requirements ctx={ctx} gate={g} criteria={criteria} admin={canEdit} run={run} onSelect={onSelect} highlightId={selection.item} />
+        {g.criteriaNote && !phaseSubtasks.length && !legacyCriteria.length && <p className="gp-muted gp-small">{g.criteriaNote}</p>}
+        {phaseSubtasks.length > 0 ? (
+          <ul className="gp-req-list">
+            {phaseSubtasks.map((sub) => {
+              const done = isSubtaskDone(sub);
+              const frozen = isSubtaskFrozen(sub, ix.gateByPhase);
+              const parent = deliverableById.get(sub.requirementId);
+              const late = !done && !!sub.due && sub.due < today;
+              return (
+                <li key={sub.id} className={"gp-req " + (done ? "is-met" : "is-open")}>
+                  <div className="gp-req-row">
+                    <div className="gp-req-lead">
+                      {canWork && !frozen ? (
+                        <Checkbox
+                          className="gp-req-check"
+                          checked={done}
+                          aria-label={done ? `Mark ${sub.name} open` : `Mark ${sub.name} complete`}
+                          onChange={() => run(
+                            done ? `${sub.name} reopened` : `${sub.name} complete`,
+                            toggleSubtask(sub, ix.gateByPhase),
+                            canEdit ? "admin" : "member"
+                          )}
+                        />
+                      ) : (
+                        <Tooltip content={frozen ? "Locked — gate decided" : (done ? "Complete" : "Open")} relationship="label">
+                          <span className={"gp-req-glyph " + (done ? "is-met" : "is-open")} aria-hidden="true">
+                            {done ? <CheckmarkCircle16Filled /> : <Circle16Regular />}
+                          </span>
+                        </Tooltip>
+                      )}
+                    </div>
+                    <div className="gp-req-body">
+                      <div className="gp-wp-title-line">
+                        <button
+                          type="button"
+                          className="gp-sb-rowbtn gp-ledger-title-btn"
+                          onClick={() => parent && onSelect({ type: "workplan", id: parent.id })}
+                        >
+                          <span className="gp-req-name">{sub.name}</span>
+                        </button>
+                      </div>
+                      <div className="gp-td-sub gp-wp-indicators">
+                        {parent && <span className="gp-wp-ind">{parent.name}</span>}
+                        {sub.assignee && <span className="gp-wp-ind">{sub.assignee}</span>}
+                        {sub.due && (
+                          <span className={"gp-wp-ind" + (late ? " gp-cell-bad" : "")}>
+                            {fmtDay(sub.due, true)}{late ? " · late" : ""}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : legacyCriteria.length > 0 ? (
+          <Requirements ctx={ctx} gate={g} criteria={legacyCriteria} admin={canEdit} run={run} onSelect={onSelect} highlightId={selection.item} />
+        ) : (
+          <p className="gp-reqs-empty">No subtasks tagged to this phase yet. Tag subtasks in Scope to track readiness here.</p>
+        )}
       </section>
 
       {trail.length > 0 && (

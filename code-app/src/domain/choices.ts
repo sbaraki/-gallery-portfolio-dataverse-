@@ -186,4 +186,35 @@ export const BUILD_ROUTE_LABEL: Record<number, string> = {
   [BuildRoute.Hybrid]: "Hybrid",
   [BuildRoute.TBD]: "TBD"
 };
-export const BUILD_ROUTE_ORDER: number[] = [BuildRoute.InHouse, BuildRoute.Vendor, BuildRoute.Hybrid, BuildRoute.TBD];
+export const BUILD_ROUTE_ORDER: number[] = [BuildRoute.Vendor, BuildRoute.Hybrid, BuildRoute.InHouse, BuildRoute.TBD];
+/** Where a Scope deliverable stands (muse_deliverablestatus). */
+export const DeliverableStatus = {
+  Scoping: 100000000,
+  InDesign: 100000001,
+  InProduction: 100000002,
+  Complete: 100000003
+} as const;
+export const DELIVERABLE_STATUS_LABEL: Record<number, string> = {
+  [DeliverableStatus.Scoping]: "Scoping",
+  [DeliverableStatus.InDesign]: "In Design",
+  [DeliverableStatus.InProduction]: "In Production",
+  [DeliverableStatus.Complete]: "Complete"
+};
+export const DELIVERABLE_STATUS_ORDER: number[] = [
+  DeliverableStatus.Scoping,
+  DeliverableStatus.InDesign,
+  DeliverableStatus.InProduction,
+  DeliverableStatus.Complete
+];
+/** Effective deliverable status: reads deliverableStatus when set, else derives from legacy CriterionStatus. */
+export function deliverableStatusOf(c: { deliverableStatus?: number; status?: number }): number {
+  if (c.deliverableStatus !== undefined && c.deliverableStatus in DELIVERABLE_STATUS_LABEL) {
+    return c.deliverableStatus;
+  }
+  if (c.status === CriterionStatus.Met || c.status === CriterionStatus.Waived) {
+    return DeliverableStatus.Complete;
+  }
+  return DeliverableStatus.Scoping;
+}
+export const isDeliverableComplete = (c: { deliverableStatus?: number; status?: number }): boolean =>
+  deliverableStatusOf(c) === DeliverableStatus.Complete;

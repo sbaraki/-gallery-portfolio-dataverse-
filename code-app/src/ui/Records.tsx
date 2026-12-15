@@ -26,8 +26,8 @@ export type RailRecord = Open;
 
 const TAB_LABEL: Record<ProjectTab, string> = {
   overview: "Overview",
-  plan: "Workplan",
-  components: "Workplan",
+  plan: "Scope",
+  components: "Scope",
   raid: "Log",
   spending: "Spending",
   team: "Team"
@@ -377,7 +377,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         : sheetForm === "new-raid" ? "New log item"
         : sheetForm === "new-expense" ? "New spending request"
         : sheetForm === "new-line" ? "New expense"
-        : sheetForm.type === "new-workplan" ? "New item"
+        : sheetForm.type === "new-workplan" ? "New deliverable"
         : sheetForm.type === "edit-expense" ? "Edit request"
         : sheetForm.line ? "Edit expense" : "New expense";
       const formKey = typeof sheetForm === "string"
@@ -522,6 +522,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       <PhaseTrack
         programme={programme}
         today={today}
+        onAddPhase={ctx.can("customizer") ? () => { setManagingTeam(false); setSheetForm("new-phase"); } : undefined}
         onSelectPhase={(pl) => guardNav(() => {
           setManagingTeam(false);
           setSheetForm(undefined);

@@ -3,7 +3,8 @@
  * Groups sub-phases under their master phase (Idea, Content, Design, Implementation)
  * using the Roadmap's phase hues; full timing/status on hover; click any phase to open DetailsSheet.
  */
-import { Tooltip } from "@fluentui/react-components";
+import { Button, Tooltip } from "@fluentui/react-components";
+import { Add16Regular } from "@fluentui/react-icons";
 import { PHASE_TYPE_LABEL, PhaseType, RecordStatus } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { gateTiming, type PhasePlan, type Programme } from "../domain/stageGate.ts";
@@ -78,13 +79,15 @@ function phaseTip(pl: PhasePlan, today: ISODay, programme: Programme, typeCounts
 export function PhaseTrack({
   programme,
   today,
-  onSelectPhase
+  onSelectPhase,
+  onAddPhase
 }: {
   programme: Programme;
   today: ISODay;
   onSelectPhase(pl: PhasePlan): void;
+  onAddPhase?(): void;
 }) {
-  if (!programme.phases.length) return null;
+  if (!programme.phases.length && !onAddPhase) return null;
 
   const { project, phases, currentGate } = programme;
   const currentId = currentGate?.phase.id;
@@ -170,6 +173,17 @@ export function PhaseTrack({
           );
         })}
       </ol>
+      {onAddPhase && (
+        <Button
+          size="small"
+          appearance="subtle"
+          className="gp-pm-track-add"
+          icon={<Add16Regular />}
+          onClick={onAddPhase}
+        >
+          Add phase
+        </Button>
+      )}
     </nav>
   );
 }
