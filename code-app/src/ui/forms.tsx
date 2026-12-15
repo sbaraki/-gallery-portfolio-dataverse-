@@ -806,7 +806,7 @@ export function WorkplanItemForm({
         </div>
       </Field>
       <div className="gp-form-sec">
-        <div className="gp-form-sec-title" role="heading" aria-level={inline ? 4 : 3}>Delivery &amp; estimate</div>
+        <div className="gp-form-sec-title" role="heading" aria-level={inline ? 4 : 3}>Details</div>
         <div className="gp-three">
           <Field label="Build plan">
             <Dropdown
