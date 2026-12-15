@@ -475,7 +475,7 @@ function WorkplanTableRow({ ctx, row, run, showPhaseSub, selected }: {
           </div>
         )}
         <div className="gp-td-sub gp-only-sm">
-          {[phase.phase.name, r.assignee, r.buildRoute !== undefined ? BUILD_ROUTE_LABEL[r.buildRoute] : undefined, r.targetFy !== undefined ? fiscalLabel(r.targetFy, true) : undefined].filter(Boolean).join(" · ")}
+          {[showPhaseSub ? phase.phase.name : undefined, r.assignee, r.buildRoute !== undefined ? BUILD_ROUTE_LABEL[r.buildRoute] : undefined, r.targetFy !== undefined ? fiscalLabel(r.targetFy, true) : undefined].filter(Boolean).join(" · ")}
         </div>
       </td>
 

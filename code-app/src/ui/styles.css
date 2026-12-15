@@ -112,7 +112,7 @@ body { background: var(--gp-page, #fafafa); }
 .gp-topnav-home.is-solo { color: var(--gp-header-ink); }
 .gp-brand-mark {
   width: 16px; height: 16px; flex: none;
-  color: var(--gp-mammoth);
+  color: currentColor;
 }
 .gp-wordmark {
   font-size: 12.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
@@ -4602,19 +4602,6 @@ button.gp-req-raidlink.is-closed {
   font-size: 11.5px;
   color: var(--gp-muted);
 }
-.gp-workplan-table .gp-wp-col-phase {
-  width: 1%;
-  max-width: 116px;
-  white-space: nowrap;
-  font-size: 12px;
-}
-.gp-wp-phase-text {
-  display: block;
-  max-width: 112px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .gp-workplan-table .gp-wp-col-owner {
   width: 1%;
   max-width: 148px;
@@ -4716,14 +4703,16 @@ button.gp-req-raidlink.is-closed {
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
 }
-.gp-wp-baseline-tag {
-  font-size: 11.5px;
-  color: var(--gp-muted);
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: var(--gp-canvas);
-  border: 1px solid var(--gp-line-soft);
-  white-space: nowrap;
+@media (max-width: 720px) {
+  .gp-workplan-table .gp-td-main {
+    min-width: 0;
+  }
+  .gp-workplan-table .gp-wp-col-est {
+    padding-right: 10px;
+  }
+  .gp-workplan-table .gp-col-act {
+    display: none;
+  }
 }
 .gp-workplan-table .gp-wp-col-route,
 .gp-workplan-table .gp-wp-col-fy,
