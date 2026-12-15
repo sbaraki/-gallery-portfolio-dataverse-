@@ -7,6 +7,7 @@ import { ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Dismis
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { buildNonWorkingSet } from "../domain/dates.ts";
+import { projectComponents } from "../domain/components.ts";
 import { canLogExpenses, isAwaiting, nextReference, projectChecklistOptions, projectView, spentOf } from "../domain/project.ts";
 import { gateName, indexPortfolio, planProject, type Index, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { Expense, ExpenseLine, Gate } from "../domain/types.ts";
@@ -27,6 +28,7 @@ export type RailRecord = Open;
 const TAB_LABEL: Record<ProjectTab, string> = {
   overview: "Overview",
   plan: "Plan",
+  components: "Components",
   raid: "Log",
   spending: "Spending",
   team: "Team"
@@ -88,6 +90,7 @@ export function RecordInspectorBody({
           expense={expEdit}
           projectId={parentProject!.id}
           projectMembers={data.projectMembers}
+          components={projectComponents(data, parentProject!.id)}
           today={today}
           users={ctx.users}
           me={ctx.user}
@@ -106,6 +109,7 @@ export function RecordInspectorBody({
         <ExpenseLineForm
           expense={lineEdit.expense}
           line={lineEdit.line}
+          components={projectComponents(data, parentProject!.id)}
           today={today}
           users={ctx.users}
           me={ctx.user}
@@ -413,32 +417,33 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
             <GateForm ctx={ctx} gate={sheetForm.gate} inline onCancel={() => setSheetForm(undefined)} />
           )}
           {sheetForm === "new-raid" && (
-            <RaidForm projectId={project.id} projectMembers={data.projectMembers} checklist={projectChecklistOptions(data, project.id)} initialCriterionId={raidCriterionId}
+            <RaidForm projectId={project.id} projectMembers={data.projectMembers} checklist={projectChecklistOptions(data, project.id)} components={projectComponents(data, project.id)} initialCriterionId={raidCriterionId}
               today={today} users={ctx.users} me={ctx.user} inline
               onCancel={() => { setSheetForm(undefined); setRaidCriterionId(undefined); }}
               onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) { setSheetForm(undefined); setRaidCriterionId(undefined); } } })} />
           )}
           {sheetForm === "new-expense" && (
-            <ExpenseForm projectId={project.id} projectMembers={data.projectMembers} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id} inline
+            <ExpenseForm projectId={project.id} projectMembers={data.projectMembers} components={projectComponents(data, project.id)} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id} inline
               remaining={view.budget.remaining - view.budget.inApproval} refFor={(fy) => nextReference(project, fy, data.expenses)}
               onCancel={() => setSheetForm(undefined)}
               onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setSheetForm(undefined); } })} />
           )}
           {sheetForm === "new-line" && approvedRequests[0] && (
-            <ExpenseLineForm expense={approvedRequests[0]} expenses={approvedRequests} today={today} users={ctx.users} me={ctx.user} inline
+            <ExpenseLineForm expense={approvedRequests[0]} expenses={approvedRequests} components={projectComponents(data, project.id)} today={today} users={ctx.users} me={ctx.user} inline
               committed={approvedRequests[0].amount ?? 0} spent={spentOf(approvedRequests[0], data.expenseLines).spent}
               spentFor={(req) => spentOf(req, data.expenseLines).spent}
               onCancel={() => setSheetForm(undefined)}
               onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setSheetForm(undefined); } })} />
           )}
           {typeof sheetForm !== "string" && sheetForm.type === "edit-expense" && (
-            <ExpenseForm expense={sheetForm.expense} projectId={project.id} projectMembers={data.projectMembers} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id} inline
+            <ExpenseForm expense={sheetForm.expense} projectId={project.id} projectMembers={data.projectMembers} components={projectComponents(data, project.id)} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id} inline
               remaining={view.budget.remaining - view.budget.inApproval} refFor={(fy) => nextReference(project, fy, data.expenses)}
               onCancel={() => setSheetForm(undefined)}
               onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setSheetForm(undefined); } })} />
           )}
           {typeof sheetForm !== "string" && sheetForm.type === "edit-line" && (
             <ExpenseLineForm expense={sheetForm.expense} expenses={!sheetForm.line ? approvedRequests : undefined} line={sheetForm.line}
+              components={projectComponents(data, project.id)}
               today={today} users={ctx.users} me={ctx.user} inline
               committed={sheetForm.expense.amount ?? 0} spent={spentOf(sheetForm.expense, data.expenseLines).spent}
               spentFor={(req) => spentOf(req, data.expenseLines).spent}

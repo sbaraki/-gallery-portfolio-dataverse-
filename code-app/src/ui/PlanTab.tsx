@@ -6,7 +6,7 @@ import {
 import {
   Add16Regular, Checkmark16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, Dismiss16Regular, Edit16Regular, LockClosed16Regular, MoreHorizontal16Regular, Person16Regular
 } from "@fluentui/react-icons";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { PhaseType, ProjectType, RecordStatus } from "../domain/choices.ts";
 import { buildNonWorkingSet, fmtDay, fmtRange, inclusiveWorkdays, isISODay } from "../domain/dates.ts";
 import {
@@ -66,7 +66,11 @@ export function AssignMenu({ value, team, users, canAssign, what, onAssign }: {
   );
 }
 
-export function PlanTab({ ctx, project, programme, alerts, onAddPhase, onEditGate, onLogItem }: { ctx: Ctx; project: Project; programme: Programme; alerts?: ReactNode; onAddPhase?(): void; onEditGate?(gate: Gate): void; onLogItem?(criterionId: string): void }) {
+export function PlanTab({ ctx, project, programme, alerts, onAddPhase, onEditGate, onLogItem, componentFilter, onComponentFilter }: {
+  ctx: Ctx; project: Project; programme: Programme; alerts?: ReactNode;
+  onAddPhase?(): void; onEditGate?(gate: Gate): void; onLogItem?(criterionId: string): void;
+  componentFilter?: string; onComponentFilter?(componentId: string | undefined): void;
+}) {
   const { data } = ctx;
   const admin = ctx.can("admin");
   const canSchedule = ctx.can("customizer");
@@ -76,6 +80,23 @@ export function PlanTab({ ctx, project, programme, alerts, onAddPhase, onEditGat
   const [editGate, setEditGate] = useState<Gate>();
   const [confirm, setConfirm] = useState<Confirm>();
   const phases = programme.phases;
+  // When jumping from Components -> Plan filtered to a component, expand phases that have items for that component.
+  useEffect(() => {
+    if (!componentFilter) return;
+    const matchingPhaseIds: string[] = [];
+    for (const pl of phases) {
+      if (pl.gate && data.gateCriteria.some((c) => c.gateId === pl.gate!.id && c.componentId === componentFilter)) {
+        matchingPhaseIds.push(pl.phase.id);
+      }
+    }
+    if (matchingPhaseIds.length > 0) {
+      setExpandOverrides((prev) => {
+        const next = { ...prev };
+        for (const id of matchingPhaseIds) next[id] = true;
+        return next;
+      });
+    }
+  }, [componentFilter, phases, data.gateCriteria]);
   // Default view: keep phases collapsed so the full programme + Open/Deinstall reads at a glance;
   // the right summary rail holds the active gate's 1-click checklist.
   const isPhaseExpanded = (pl: PhasePlan) => expandOverrides[pl.phase.id] ?? false;
@@ -148,6 +169,7 @@ export function PlanTab({ ctx, project, programme, alerts, onAddPhase, onEditGat
           <PhaseList ctx={ctx} programme={programme} admin={admin} canSchedule={canSchedule} run={run}
             isExpanded={isPhaseExpanded} onToggleExpand={toggleExpand}
             onEditGate={(g) => onEditGate ? onEditGate(g) : setEditGate(g)} onRemove={askRemovePhase} onLogItem={onLogItem}
+            componentFilter={componentFilter} onComponentFilter={onComponentFilter}
             onAddGate={(pl) => run(`Gate added to ${pl.phase.name}`, addGate(pl.phase, data, tempId, PHASE_FORUM(programme)), "customizer")} />
         )}
       </section>
@@ -164,10 +186,11 @@ type PhaseRow = PhasePlan & { id: string };
 type PhaseDraft = { name: string; start: string; end: string; status: number; gateDue: string };
 
 /** Stacked phase cards for the project workspace: read-only headers expand/collapse checklists, while explicit Edit opens an inline form. */
-function PhaseList({ ctx, programme, admin, canSchedule, run, isExpanded, onToggleExpand, onEditGate, onRemove, onAddGate, onLogItem }: {
+function PhaseList({ ctx, programme, admin, canSchedule, run, isExpanded, onToggleExpand, onEditGate, onRemove, onAddGate, onLogItem, componentFilter, onComponentFilter }: {
   ctx: Ctx; programme: Programme; admin: boolean; canSchedule: boolean; run: Run;
   isExpanded(pl: PhasePlan): boolean; onToggleExpand(pl: PhasePlan): void;
   onEditGate(g: Gate): void; onRemove(pl: PhasePlan): void; onAddGate(pl: PhasePlan): void; onLogItem?(criterionId: string): void;
+  componentFilter?: string; onComponentFilter?(componentId: string | undefined): void;
 }) {
   const { data } = ctx;
   const ix = useMemo(() => indexPortfolio(data), [data]);
@@ -382,6 +405,8 @@ function PhaseList({ ctx, programme, admin, canSchedule, run, isExpanded, onTogg
                   decided={a.open || a.state === "failed"}
                   run={run}
                   onLogItem={onLogItem}
+                  componentFilter={componentFilter}
+                  onComponentFilter={onComponentFilter}
                   footerEnd={canSchedule ? (
                     <Button size="small" appearance="subtle" className="gp-plan-editgate" icon={<Edit16Regular />} onClick={() => onEditGate(g)}>Edit gate</Button>
                   ) : undefined}

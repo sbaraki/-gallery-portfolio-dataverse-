@@ -33,7 +33,10 @@ const basePortfolio = (): Portfolio => ({
   projectMembers: [],
   settings: [],
   comments: [],
-  personalTasks: []
+  personalTasks: [],
+  componentGroups: [],
+  budgetCategories: [],
+  components: []
 });
 
 test("assessDataHealth aggregates project warnings and sorts worst first", () => {

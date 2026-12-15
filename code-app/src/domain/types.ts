@@ -57,6 +57,8 @@ export interface GateCriterion {
   reviewedOn?: ISODay; reviewedBy?: string;
   /** True when waiting on an external party (vendor, lender, etc.). */
   waitingOnExternal?: boolean;
+  /** Optional linked project component (muse_component). */
+  componentId?: string;
 }
 export type GateRequirement = GateCriterion;
 
@@ -108,6 +110,8 @@ export interface RaidItem {
   waitingOnExternal?: boolean;
   /** Optional linked gate checklist item (muse_gatecriterion). */
   criterionId?: string;
+  /** Optional linked project component (muse_component). */
+  componentId?: string;
 }
 
 export interface Expense {
@@ -137,6 +141,8 @@ export interface Expense {
   /** The EO's approval the PM attached when recording the decision: its file name (the file itself sits in
    *  muse_eoapproval). That attachment is the approval record. */
   approvalFileName?: string;
+  /** Optional linked project component (muse_component) so request amounts roll up cleanly. */
+  componentId?: string;
 }
 
 export interface ExpenseLine {
@@ -146,6 +152,8 @@ export interface ExpenseLine {
   assignee?: string;
   /** The fiscal year the expense counts in, by the calendar year it starts (2026 = FY 2026-27). */
   fiscalYear?: number;
+  /** Optional linked project component (muse_component); inherits parent request's component when unset. */
+  componentId?: string;
 }
 
 /** A notable museum-wide day or span — a closure, holiday or special event (the `muse_keydates` table).
@@ -201,12 +209,64 @@ export interface PersonalTask {
   createdOn?: string;
 }
 
+/** Reference table for component groupings (the `muse_componentgroups` table). */
+export interface ComponentGroup {
+  id: string;
+  name: string;
+  /** Optional short prefix for auto-suggesting Component IDs (e.g. CR, AV, GR). */
+  code?: string;
+  sequence?: number;
+}
+
+/** Reference table for component budget categories (the `muse_budgetcategories` table). */
+export interface BudgetCategory {
+  id: string;
+  name: string;
+  code?: string;
+  sequence?: number;
+  /** Optional mapping to the existing spending category choice (muse_budgetline). */
+  budgetLine?: number;
+}
+
+/** An exhibition component: scope and planning estimate only (the `muse_components` table).
+ *  Actionable design expectations live in Plan checklist items (GateCriterion.componentId). */
+export interface Component {
+  id: string;
+  name: string;
+  projectId: string;
+  /** Short code, e.g. CR-01. */
+  code?: string;
+  /** Lookup to muse_componentgroup. */
+  groupId?: string;
+  /** Lookup to muse_budgetcategory. */
+  budgetCategoryId?: string;
+  /** Team member responsible (display name from the environment directory). */
+  owner?: string;
+  /** BuildRoute choice: In-House, Vendor, Hybrid, TBD. */
+  buildRoute?: number;
+  /** Working planning estimate (scratchpad only; never a commitment). */
+  estimate?: number;
+  /** Confidence choice: High, Medium, Low. */
+  confidence?: number;
+  /** Target fiscal year by start year (2026 = FY 2026-27, 2027 = FY 2027-28). */
+  targetFy?: number;
+  /** Clickable SharePoint folder link. */
+  folderUrl?: string;
+  /** Gate exception flag: proceeding despite open Plan items or TBD route. */
+  proceedingWithOpenRisk?: boolean;
+  /** Short decision note recorded when proceeding with open risk. */
+  decisionNote?: string;
+}
+
 export interface Portfolio {
   locations: Location[];
   galleries: Gallery[];
   phases: Phase[];
   milestones: Milestone[];
   projects: Project[];
+  componentGroups: ComponentGroup[];
+  budgetCategories: BudgetCategory[];
+  components: Component[];
   gates: Gate[];
   gateCriteria: GateCriterion[];
   acceptanceCriteria: AcceptanceCriterion[];
@@ -224,7 +284,9 @@ export interface Portfolio {
 
 export type Collection = keyof Portfolio;
 export const COLLECTIONS: Collection[] = [
-  "locations", "galleries", "phases", "milestones", "projects", "gates", "gateCriteria", "acceptanceCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines", "keyDates", "templates", "projectMembers", "settings", "comments", "personalTasks"
+  "locations", "galleries", "phases", "milestones", "projects", "componentGroups", "budgetCategories", "components",
+  "gates", "gateCriteria", "acceptanceCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines",
+  "keyDates", "templates", "projectMembers", "settings", "comments", "personalTasks"
 ];
 
 /** Fill missing collections so older payloads (and partial live reads) still load. */

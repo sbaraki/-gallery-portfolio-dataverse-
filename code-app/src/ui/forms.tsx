@@ -10,7 +10,7 @@ import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LA
 import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, setSourceOfFunds, stageOf } from "../domain/project.ts";
 import { fiscalYearOf, isFiscalYear } from "../domain/dates.ts";
 import type { Changes } from "../domain/stageGate.ts";
-import type { Expense, ExpenseLine, ISODay, Project, ProjectMember, RaidItem, User } from "../domain/types.ts";
+import type { Component, Expense, ExpenseLine, ISODay, Project, ProjectMember, RaidItem, User } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
 import { money, useReturnFocus } from "./bits.tsx";
 import type { EoApprovalExtras } from "./approval.ts";
@@ -54,10 +54,10 @@ export function Choice({ label, value, options, onChange, required, order }: { l
   );
 }
 
-export function RaidForm({ item, projectId, projectName, projects, projectMembers, checklist, initialCriterionId, users, me, onCancel, onSave, onOpenProject, inline }: {
+export function RaidForm({ item, projectId, projectName, projects, projectMembers, checklist, components, initialCriterionId, users, me, onCancel, onSave, onOpenProject, inline }: {
   item?: RaidItem; projectId: string; projectName?: string; projects?: Project[];
   projectMembers?: ProjectMember[];
-  checklist?: { id: string; label: string }[]; initialCriterionId?: string;
+  checklist?: { id: string; label: string }[]; components?: Component[]; initialCriterionId?: string;
   today?: ISODay; users: User[]; me?: string;
   onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void; onOpenProject?(): void; inline?: boolean;
 }) {
@@ -74,6 +74,7 @@ export function RaidForm({ item, projectId, projectName, projects, projectMember
   // Only a real checklist item id seeds the link: a click event passed in by mistake must never become one.
   const initCrit = item?.criterionId ?? (typeof initialCriterionId === "string" ? initialCriterionId : "");
   const [criterionId, setCriterionId] = useState(initCrit);
+  const [componentId, setComponentId] = useState(item?.componentId ?? "");
   const [tried, setTried] = useState(false);
   // The write is the parent's; this form stays until it lands, so a refused save never eats what was typed.
   const [saving, setSaving] = useState(false);
@@ -81,10 +82,10 @@ export function RaidForm({ item, projectId, projectName, projects, projectMember
   useReturnFocus(); // closing returns focus to the row that opened this
   const dirty = name !== (item?.name ?? "") || type !== (item?.type ?? RaidType.Risk) || priority !== (item?.priority ?? Priority.Medium)
     || status !== (item?.status ?? RaidStatus.Open) || due !== (item?.due ?? "") || details !== (item?.details ?? "") || assignee !== (item?.assignee ?? me ?? "")
-    || waitingOnExternal !== !!item?.waitingOnExternal || criterionId !== initCrit
+    || waitingOnExternal !== !!item?.waitingOnExternal || criterionId !== initCrit || componentId !== (item?.componentId ?? "")
     || (!item && !!projects?.length && pickedProjectId !== (projectId || projects[0]?.id || ""));
-  const out = useMemo(() => saveRaid(item, targetProjectId, { name, type, priority, status, due: due || undefined, details, assignee, waitingOnExternal, criterionId: criterionId || undefined }, () => tempId("raid")),
-    [item, targetProjectId, name, type, priority, status, due, details, assignee, waitingOnExternal, criterionId]);
+  const out = useMemo(() => saveRaid(item, targetProjectId, { name, type, priority, status, due: due || undefined, details, assignee, waitingOnExternal, criterionId: criterionId || undefined, componentId: componentId || undefined }, () => tempId("raid")),
+    [item, targetProjectId, name, type, priority, status, due, details, assignee, waitingOnExternal, criterionId, componentId]);
   const ownerOptions = useMemo(
     () => (projectMembers ? teamUsers({ projectMembers }, users, targetProjectId) : users),
     [projectMembers, users, targetProjectId]
@@ -133,6 +134,22 @@ export function RaidForm({ item, projectId, projectName, projects, projectMember
           </Dropdown>
         </Field>
       )}
+      {components && components.length > 0 && (
+        <Field label="Link to Component (optional)">
+          <Dropdown
+            value={(() => { const cp = components.find((x) => x.id === componentId); return cp ? (cp.code ? `${cp.code} · ${cp.name}` : cp.name) : "None"; })()}
+            selectedOptions={[componentId]}
+            onOptionSelect={(_, d) => setComponentId(d.optionValue ?? "")}
+          >
+            <Option value="">None</Option>
+            {components.map((c) => (
+              <Option key={c.id} value={c.id} text={c.code ? `${c.code} · ${c.name}` : c.name}>
+                {c.code ? `${c.code} · ${c.name}` : c.name}
+              </Option>
+            ))}
+          </Dropdown>
+        </Field>
+      )}
       <Checkbox checked={waitingOnExternal} onChange={(_, d) => setWaitingOnExternal(!!d.checked)} label="Waiting on external" />
       {!out.ok && tried && !saving && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
       {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}
@@ -142,8 +159,8 @@ export function RaidForm({ item, projectId, projectName, projects, projectMember
 
 /** A spending request grouped as the core ask first (Title, Total cost, Rationale), followed by Finance details
  *  (Payment method, Source of funds, Owner, Category, Vendor, Fiscal year). */
-export function ExpenseForm({ expense, projectId, projects, projectMembers, today, remaining, remainingFor, users, me, meId, admin, refFor, onCancel, onSave, inline }: {
-  expense?: Expense; projectId: string; projects?: Project[]; projectMembers?: ProjectMember[]; today: ISODay; remaining: number;
+export function ExpenseForm({ expense, projectId, projects, projectMembers, components, today, remaining, remainingFor, users, me, meId, admin, refFor, onCancel, onSave, inline }: {
+  expense?: Expense; projectId: string; projects?: Project[]; projectMembers?: ProjectMember[]; components?: Component[]; today: ISODay; remaining: number;
   remainingFor?(projectId: string): number;
   users: User[]; me?: string; meId?: string; admin?: boolean;
   /** The reference a new request in this fiscal year gets (domain/project.ts nextReference). */
@@ -160,6 +177,7 @@ export function ExpenseForm({ expense, projectId, projects, projectMembers, toda
   const [owner, setOwner] = useState(expense?.assignee ?? me ?? "");
   const [line, setLine] = useState<number | undefined>(expense?.budgetLine);
   const [vendor, setVendor] = useState(expense?.vendor ?? "");
+  const [componentId, setComponentId] = useState(expense?.componentId ?? "");
   // No "Needed by" any more: an older request keeps the date it has; the fiscal year starts from it, else today.
   const date = expense?.date;
   const [fy, setFy] = useFiscalYear(expense?.fiscalYear, date ?? "", today);
@@ -170,7 +188,8 @@ export function ExpenseForm({ expense, projectId, projects, projectMembers, toda
   useReturnFocus(); // closing returns focus to the row that opened this
   const dirty = name !== (expense?.name ?? "") || amount !== (expense?.amount ? String(expense.amount) : "") || method !== expense?.paymentMethod
     || io !== (expense?.sourceOfFunds ?? "") || why !== (expense?.justification ?? "") || owner !== (expense?.assignee ?? me ?? "")
-    || line !== expense?.budgetLine || vendor !== (expense?.vendor ?? "") || fy !== (expense?.fiscalYear ?? fiscalYearOf(date ?? today))
+    || line !== expense?.budgetLine || vendor !== (expense?.vendor ?? "") || componentId !== (expense?.componentId ?? "")
+    || fy !== (expense?.fiscalYear ?? fiscalYearOf(date ?? today))
     || (!expense && !!projects?.length && pickedProjectId !== (projectId || projects[0]?.id || ""));
   const n = Number(amount.replace(/[$,\s]/g, ""));
   const ownerId = users.find((u) => u.name === owner)?.id ?? (owner === expense?.assignee ? expense?.ownerId : undefined);
@@ -180,8 +199,9 @@ export function ExpenseForm({ expense, projectId, projects, projectMembers, toda
   );
   const out = useMemo(() => saveExpense(expense, targetProjectId, {
     name, amount: n, paymentMethod: method, sourceOfFunds: io, justification: why, assignee: owner, ownerId, budgetLine: line, vendor, date,
-    fiscalYear: fy, requestedById: meId, reference: expense ? undefined : refFor?.(fy, targetProjectId)
-  }, () => tempId("exp"), admin), [expense, targetProjectId, name, n, method, io, why, owner, ownerId, line, vendor, date, fy, meId, refFor, admin]);
+    fiscalYear: fy, requestedById: meId, reference: expense ? undefined : refFor?.(fy, targetProjectId),
+    componentId: componentId || undefined
+  }, () => tempId("exp"), admin), [expense, targetProjectId, name, n, method, io, why, owner, ownerId, line, vendor, date, fy, meId, refFor, admin, componentId]);
   const projRemaining = remainingFor && targetProjectId ? remainingFor(targetProjectId) : remaining;
   const over = n > 0 && n > projRemaining;
   // A retired category stays visible on the request that already has it; new picks come from the current list.
@@ -222,6 +242,22 @@ export function ExpenseForm({ expense, projectId, projects, projectMembers, toda
           <Field label="Vendor"><Input value={vendor} onChange={(_, d) => setVendor(d.value)} /></Field>
           <FiscalYearField value={fy} today={today} onChange={setFy} />
         </div>
+        {components && components.length > 0 && (
+          <Field label="Component (optional)">
+            <Dropdown
+              value={(() => { const cp = components.find((x) => x.id === componentId); return cp ? (cp.code ? `${cp.code} · ${cp.name}` : cp.name) : "None"; })()}
+              selectedOptions={[componentId]}
+              onOptionSelect={(_, d) => setComponentId(d.optionValue ?? "")}
+            >
+              <Option value="">None</Option>
+              {components.map((c) => (
+                <Option key={c.id} value={c.id} text={c.code ? `${c.code} · ${c.name}` : c.name}>
+                  {c.code ? `${c.code} · ${c.name}` : c.name}
+                </Option>
+              ))}
+            </Dropdown>
+          </Field>
+        )}
       </div>
       {!out.ok && (tried || !!expense) && !saving && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
       {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}
@@ -552,8 +588,8 @@ export function FiscalYearField({ value, today, onChange }: { value: number; tod
 
 /** Record or correct an expense against an approved request. The rules (domain/project.ts)
  * explain refusals; the commitment context is measured in the spending table. */
-export function ExpenseLineForm({ expense, expenses, line, today, committed, spent, spentFor, users, me, onCancel, onSave, inline }: {
-  expense: Expense; expenses?: Expense[]; line?: ExpenseLine; today: ISODay; committed: number; spent: number;
+export function ExpenseLineForm({ expense, expenses, line, components, today, committed, spent, spentFor, users, me, onCancel, onSave, inline }: {
+  expense: Expense; expenses?: Expense[]; line?: ExpenseLine; components?: Component[]; today: ISODay; committed: number; spent: number;
   spentFor?(e: Expense): number;
   users: User[]; me?: string;
   onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void; inline?: boolean;
@@ -569,6 +605,7 @@ export function ExpenseLineForm({ expense, expenses, line, today, committed, spe
   const [reference, setReference] = useState(line?.reference ?? "");
   const [notes, setNotes] = useState(line?.notes ?? "");
   const [assignee, setAssignee] = useState(line?.assignee ?? me ?? "");
+  const [componentId, setComponentId] = useState(line?.componentId ?? target.componentId ?? "");
   const [fy, setFy] = useFiscalYear(line?.fiscalYear, date, today);
   const [tried, setTried] = useState(false);
   // The write is the parent's; this form stays until it lands, so a refused save never eats what was typed.
@@ -577,11 +614,12 @@ export function ExpenseLineForm({ expense, expenses, line, today, committed, spe
   useReturnFocus(); // closing returns focus to the row that opened this
   const dirty = name !== (line?.name ?? "") || amount !== (line?.amount ? String(line.amount) : "") || date !== (line?.date ?? today)
     || vendor !== (line?.vendor ?? target.vendor ?? "") || reference !== (line?.reference ?? "") || notes !== (line?.notes ?? "")
-    || assignee !== (line?.assignee ?? me ?? "") || fy !== (line?.fiscalYear ?? fiscalYearOf(line?.date ?? today))
+    || assignee !== (line?.assignee ?? me ?? "") || componentId !== (line?.componentId ?? target.componentId ?? "")
+    || fy !== (line?.fiscalYear ?? fiscalYearOf(line?.date ?? today))
     || (!line && !!expenses?.length && pickedId !== expense.id);
   const n = Number(amount.replace(/[$,\s]/g, ""));
-  const out = useMemo(() => saveLine(target, { name, amount: n, date, vendor, reference, notes, assignee, fiscalYear: fy }, () => tempId("line"), line),
-    [target, name, n, date, vendor, reference, notes, assignee, fy, line]);
+  const out = useMemo(() => saveLine(target, { name, amount: n, date, vendor, reference, notes, assignee, fiscalYear: fy, componentId: componentId || undefined }, () => tempId("line"), line),
+    [target, name, n, date, vendor, reference, notes, assignee, fy, componentId, line]);
   const otherSpent = activeSpent - (line?.amount ?? 0);
   const remaining = activeCommitted - otherSpent;
   const over = n > 0 && remaining > 0 && n > remaining;
@@ -624,6 +662,22 @@ export function ExpenseLineForm({ expense, expenses, line, today, committed, spe
         </Field>
         <AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Recorded by" />
       </div>
+      {components && components.length > 0 && (
+        <Field label="Component (optional)">
+          <Dropdown
+            value={(() => { const cp = components.find((x) => x.id === componentId); return cp ? (cp.code ? `${cp.code} · ${cp.name}` : cp.name) : "None"; })()}
+            selectedOptions={[componentId]}
+            onOptionSelect={(_, d) => setComponentId(d.optionValue ?? "")}
+          >
+            <Option value="">None</Option>
+            {components.map((c) => (
+              <Option key={c.id} value={c.id} text={c.code ? `${c.code} · ${c.name}` : c.name}>
+                {c.code ? `${c.code} · ${c.name}` : c.name}
+              </Option>
+            ))}
+          </Dropdown>
+        </Field>
+      )}
       <Field label="Notes"><Textarea value={notes} onChange={(_, d) => setNotes(d.value)} rows={2} resize="vertical" /></Field>
       {!out.ok && tried && !saving && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
       {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}

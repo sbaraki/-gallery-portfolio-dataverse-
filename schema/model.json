@@ -451,6 +451,46 @@
           "Spending request"
         ]
       ]
+    },
+    {
+      "name": "muse_buildroute",
+      "display": "Build route",
+      "options": [
+        [
+          100000000,
+          "In-House"
+        ],
+        [
+          100000001,
+          "Vendor"
+        ],
+        [
+          100000002,
+          "Hybrid"
+        ],
+        [
+          100000003,
+          "TBD"
+        ]
+      ]
+    },
+    {
+      "name": "muse_confidence",
+      "display": "Estimate confidence",
+      "options": [
+        [
+          100000000,
+          "High"
+        ],
+        [
+          100000001,
+          "Medium"
+        ],
+        [
+          100000002,
+          "Low"
+        ]
+      ]
     }
   ],
   "tables": [
@@ -1490,6 +1530,135 @@
           "type": "date"
         }
       ]
+    },
+    {
+      "schemaName": "muse_componentgroup",
+      "displayName": "Component group",
+      "displayCollection": "Component groups",
+      "entitySet": "muse_componentgroups",
+      "description": "Reference table for exhibition component groupings (e.g. Casework & Fabrication, AV & Interactive, Graphics).",
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Component group"
+      },
+      "attributes": [
+        {
+          "schemaName": "muse_code",
+          "displayName": "Code",
+          "type": "string",
+          "maxLength": 10
+        },
+        {
+          "schemaName": "muse_sequence",
+          "displayName": "Order",
+          "type": "int",
+          "min": 0,
+          "max": 999
+        }
+      ]
+    },
+    {
+      "schemaName": "muse_budgetcategory",
+      "displayName": "Budget category",
+      "displayCollection": "Budget categories",
+      "entitySet": "muse_budgetcategories",
+      "description": "Reference table for component budget categories.",
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Budget category"
+      },
+      "attributes": [
+        {
+          "schemaName": "muse_code",
+          "displayName": "Code",
+          "type": "string",
+          "maxLength": 20
+        },
+        {
+          "schemaName": "muse_sequence",
+          "displayName": "Order",
+          "type": "int",
+          "min": 0,
+          "max": 999
+        },
+        {
+          "schemaName": "muse_budgetline",
+          "displayName": "Spending category",
+          "type": "choice",
+          "optionSet": "muse_budgetline"
+        }
+      ]
+    },
+    {
+      "schemaName": "muse_component",
+      "displayName": "Component",
+      "displayCollection": "Components",
+      "entitySet": "muse_components",
+      "description": "Exhibition component: scope and planning estimate only. Actionable design expectations live in Plan checklist items.",
+      "audit": true,
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Component"
+      },
+      "attributes": [
+        {
+          "schemaName": "muse_componentcode",
+          "displayName": "Component ID",
+          "type": "string",
+          "maxLength": 20
+        },
+        {
+          "schemaName": "muse_owner",
+          "displayName": "Owner",
+          "type": "string",
+          "maxLength": 150
+        },
+        {
+          "schemaName": "muse_buildroute",
+          "displayName": "Build route",
+          "type": "choice",
+          "optionSet": "muse_buildroute",
+          "audit": true
+        },
+        {
+          "schemaName": "muse_estimate",
+          "displayName": "Estimate",
+          "type": "money",
+          "audit": true
+        },
+        {
+          "schemaName": "muse_confidence",
+          "displayName": "Confidence",
+          "type": "choice",
+          "optionSet": "muse_confidence"
+        },
+        {
+          "schemaName": "muse_targetfy",
+          "displayName": "Target fiscal year",
+          "type": "int",
+          "min": 2000,
+          "max": 2100,
+          "audit": true
+        },
+        {
+          "schemaName": "muse_folderurl",
+          "displayName": "SharePoint folder link",
+          "type": "string",
+          "maxLength": 500
+        },
+        {
+          "schemaName": "muse_openrisk",
+          "displayName": "Proceeding with open risk",
+          "type": "boolean",
+          "defaultValue": false
+        },
+        {
+          "schemaName": "muse_decisionnote",
+          "displayName": "Decision note",
+          "type": "string",
+          "maxLength": 500
+        }
+      ]
     }
   ],
   "relationships": [
@@ -1710,6 +1879,76 @@
       "lookupSchemaName": "muse_ProjectId",
       "lookupLogical": "muse_projectid",
       "lookupDisplay": "Project",
+      "required": false,
+      "cascade": false
+    },
+    {
+      "schemaName": "muse_project_components",
+      "referenced": "muse_project",
+      "referencing": "muse_component",
+      "lookupSchemaName": "muse_ProjectId",
+      "lookupLogical": "muse_projectid",
+      "lookupDisplay": "Project",
+      "required": true,
+      "cascade": true
+    },
+    {
+      "schemaName": "muse_componentgroup_components",
+      "referenced": "muse_componentgroup",
+      "referencing": "muse_component",
+      "lookupSchemaName": "muse_ComponentGroupId",
+      "lookupLogical": "muse_componentgroupid",
+      "lookupDisplay": "Component group",
+      "required": false,
+      "cascade": false
+    },
+    {
+      "schemaName": "muse_budgetcategory_components",
+      "referenced": "muse_budgetcategory",
+      "referencing": "muse_component",
+      "lookupSchemaName": "muse_BudgetCategoryId",
+      "lookupLogical": "muse_budgetcategoryid",
+      "lookupDisplay": "Budget category",
+      "required": false,
+      "cascade": false
+    },
+    {
+      "schemaName": "muse_component_gatecriteria",
+      "referenced": "muse_component",
+      "referencing": "muse_gatecriterion",
+      "lookupSchemaName": "muse_ComponentId",
+      "lookupLogical": "muse_componentid",
+      "lookupDisplay": "Component",
+      "required": false,
+      "cascade": false
+    },
+    {
+      "schemaName": "muse_component_expenses",
+      "referenced": "muse_component",
+      "referencing": "muse_expense",
+      "lookupSchemaName": "muse_ComponentId",
+      "lookupLogical": "muse_componentid",
+      "lookupDisplay": "Component",
+      "required": false,
+      "cascade": false
+    },
+    {
+      "schemaName": "muse_component_expenselines",
+      "referenced": "muse_component",
+      "referencing": "muse_expenseline",
+      "lookupSchemaName": "muse_ComponentId",
+      "lookupLogical": "muse_componentid",
+      "lookupDisplay": "Component",
+      "required": false,
+      "cascade": false
+    },
+    {
+      "schemaName": "muse_component_raiditems",
+      "referenced": "muse_component",
+      "referencing": "muse_raiditem",
+      "lookupSchemaName": "muse_ComponentId",
+      "lookupLogical": "muse_componentid",
+      "lookupDisplay": "Component",
       "required": false,
       "cascade": false
     }

@@ -10,6 +10,7 @@ import {
 } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { BUDGET_LINE_LABEL, CommentTarget, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
+import { fourLayerSummary, projectComponents, spendingFiscalYears } from "../domain/components.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { projectFiscalXlsx, XLSX_MIME } from "../domain/exportXlsx.ts";
 import {
@@ -103,6 +104,16 @@ export function SpendingTab({
   const basePlan = useMemo(
     () => fiscalPlanOf(view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today, extraYears),
     [view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today, extraYears]
+  );
+  const projComponents = useMemo(() => projectComponents(ctx.data, view.project.id), [ctx.data, view.project.id]);
+  const compById = useMemo(() => new Map(projComponents.map((c) => [c.id, c])), [projComponents]);
+  const fyToggleYears = useMemo(
+    () => spendingFiscalYears(basePlan, projComponents, view.project.id),
+    [basePlan, projComponents, view.project.id]
+  );
+  const layers = useMemo(
+    () => fourLayerSummary(view.project, projComponents, view.expenses, ctx.data.expenseLines, basePlan, ctx.today, year),
+    [view.project, projComponents, view.expenses, ctx.data.expenseLines, basePlan, ctx.today, year]
   );
 
   // Build editable draft map per FY: { [fy]: { lines: { [cat]: string }, contingency: string } }.
@@ -392,34 +403,82 @@ export function SpendingTab({
         </div>
       </div>
 
-      <section className="gp-sb-budget gp-kpi-strip" aria-label="Budget summary">
-        <dl className="gp-kpi-grid">
+      <div className="gp-fy-bar gp-spend-fy-bar" role="group" aria-label="Fiscal year filter">
+        <button
+          type="button"
+          className={"gp-fy-pill" + (year === undefined ? " is-active" : "")}
+          aria-pressed={year === undefined}
+          onClick={() => setYear(undefined)}
+        >
+          All FYs
+        </button>
+        {fyToggleYears.map((fy) => (
+          <button
+            key={fy}
+            type="button"
+            className={"gp-fy-pill" + (year === fy ? " is-active" : "")}
+            aria-pressed={year === fy}
+            onClick={() => setYear(fy)}
+          >
+            {fiscalLabel(fy)}
+          </button>
+        ))}
+      </div>
+
+      <section className="gp-sb-budget gp-kpi-strip" aria-label="Four-layer budget summary">
+        <dl className="gp-kpi-grid gp-four-layer-grid">
           <div className="gp-kpi">
             <dt>Budget</dt>
-            <dd>{b.budget > 0 ? money(b.budget) : "—"}</dd>
+            <dd>{layers.budget !== undefined && layers.budget > 0 ? money(layers.budget) : "—"}</dd>
           </div>
           <div className="gp-kpi">
-            <dt>Committed</dt>
+            <dt>Component estimates</dt>
             <dd>
-              {money(b.committed)}
-              {b.inApproval > 0 && <span className="gp-kpi-sub">+{money(b.inApproval)} pending</span>}
+              {money(layers.estimate)}
+              {layers.componentCount > 0 && (
+                <span className="gp-kpi-sub">{layers.componentCount} {layers.componentCount === 1 ? "component" : "components"} · planning</span>
+              )}
+            </dd>
+          </div>
+          <div className="gp-kpi">
+            <dt>Committed (EO approved)</dt>
+            <dd>
+              {money(layers.committed)}
+              {layers.pending > 0 && <span className="gp-kpi-sub">+{money(layers.pending)} pending</span>}
             </dd>
           </div>
           <div className="gp-kpi">
             <dt>Spent</dt>
             <dd>
-              {money(b.spent)}
-              {b.unspentCommitted < 0 && <span className="gp-kpi-sub is-bad">+{money(-b.unspentCommitted)} over</span>}
-            </dd>
-          </div>
-          <div className="gp-kpi">
-            <dt>{b.remaining < 0 ? "Over budget" : "Remaining"}</dt>
-            <dd className={b.remaining < 0 ? "is-bad" : undefined}>
-              {b.budget > 0 ? (b.remaining < 0 ? `-${money(-b.remaining)}` : money(b.remaining)) : "—"}
+              {money(layers.spent)}
+              {layers.committedVsSpent < 0 && <span className="gp-kpi-sub is-bad">+{money(-layers.committedVsSpent)} over</span>}
             </dd>
           </div>
         </dl>
-        {b.budget > 0 && (
+        <div className="gp-variance-strip" aria-label="Key spending variances">
+          <div className="gp-var-item">
+            <span className="gp-var-label">Budget vs. Estimate</span>
+            <span className="gp-var-hint">Scope affordability</span>
+            <strong className={"gp-var-val" + (layers.budgetVsEstimate !== undefined && layers.budgetVsEstimate < 0 ? " is-bad" : "")}>
+              {fmtSigned(layers.budgetVsEstimate)}
+            </strong>
+          </div>
+          <div className="gp-var-item">
+            <span className="gp-var-label">Estimate vs. Committed</span>
+            <span className="gp-var-hint">Unapproved exposure</span>
+            <strong className={"gp-var-val" + (layers.estimateVsCommitted > 0 ? " is-warn" : "")}>
+              {fmtSigned(layers.estimateVsCommitted)}
+            </strong>
+          </div>
+          <div className="gp-var-item">
+            <span className="gp-var-label">Committed vs. Spent</span>
+            <span className="gp-var-hint">FY-end burn risk</span>
+            <strong className={"gp-var-val" + (layers.committedVsSpent < 0 ? " is-bad" : "")}>
+              {fmtSigned(layers.committedVsSpent)}
+            </strong>
+          </div>
+        </div>
+        {b.budget > 0 && year === undefined && (
           <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
         )}
       </section>
@@ -875,6 +934,11 @@ export function SpendingTab({
                               <span className="gp-sb-title">{e.name}</span>
                             </button>
                             <div className="gp-td-sub">
+                              {e.componentId && compById.get(e.componentId) && (
+                                <span className="gp-comp-pill" title={compById.get(e.componentId)!.name}>
+                                  {compById.get(e.componentId)!.code ?? compById.get(e.componentId)!.name}
+                                </span>
+                              )}
                               {st !== "approved" && <span className={"gp-req-cat gp-only-sm " + stageTone}>{STAGE_LABEL[st]}</span>}
                               {stale && <span className="gp-req-due is-late">Waiting {waitingDays(e, ctx.today)}d</span>}
                               {cat && <span className="gp-only-sm gp-muted">{cat}</span>}
@@ -1011,6 +1075,11 @@ export function SpendingTab({
                           >
                             <span className="gp-sb-title">{l.name}</span>
                           </button>
+                          {(l.componentId ?? parent.componentId) && compById.get((l.componentId ?? parent.componentId)!) && (
+                            <span className="gp-comp-pill" style={{ marginLeft: 6 }} title={compById.get((l.componentId ?? parent.componentId)!)!.name}>
+                              {compById.get((l.componentId ?? parent.componentId)!)!.code ?? compById.get((l.componentId ?? parent.componentId)!)!.name}
+                            </span>
+                          )}
                           <div className="gp-td-sub gp-only-sm">
                             {[l.vendor, l.reference, parent.name].filter(Boolean).join(" · ")}
                           </div>

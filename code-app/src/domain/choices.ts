@@ -173,3 +173,29 @@ export const COMMENT_TARGET_LABEL: Record<number, string> = {
   [CommentTarget.Raid]: "Log item",
   [CommentTarget.SpendingRequest]: "Spending request"
 };
+/** How a component will be produced (muse_buildroute). */
+export const BuildRoute = {
+  InHouse: 100000000,
+  Vendor: 100000001,
+  Hybrid: 100000002,
+  TBD: 100000003
+} as const;
+export const BUILD_ROUTE_LABEL: Record<number, string> = {
+  [BuildRoute.InHouse]: "In-House",
+  [BuildRoute.Vendor]: "Vendor",
+  [BuildRoute.Hybrid]: "Hybrid",
+  [BuildRoute.TBD]: "TBD"
+};
+export const BUILD_ROUTE_ORDER: number[] = [BuildRoute.InHouse, BuildRoute.Vendor, BuildRoute.Hybrid, BuildRoute.TBD];
+/** Confidence level on a component's planning estimate (muse_confidence). */
+export const Confidence = {
+  High: 100000000,
+  Medium: 100000001,
+  Low: 100000002
+} as const;
+export const CONFIDENCE_LABEL: Record<number, string> = {
+  [Confidence.High]: "High",
+  [Confidence.Medium]: "Medium",
+  [Confidence.Low]: "Low"
+};
+export const CONFIDENCE_ORDER: number[] = [Confidence.High, Confidence.Medium, Confidence.Low];

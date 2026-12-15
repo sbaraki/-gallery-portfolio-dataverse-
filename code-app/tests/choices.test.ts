@@ -9,10 +9,11 @@ import { readFileSync } from "node:fs";
 import {
   RecordStatus, GateStatus, GateDecisionValue, CriterionStatus, CheckStatus,
   RaidStatus, RaidType, Priority, ExpenseStatus, KeyDateType, ProjectType,
-  PhaseType, PaymentMethod, ApprovalRecordStatus, ProjectRole, CommentTarget,
+  PhaseType, PaymentMethod, ApprovalRecordStatus, ProjectRole, CommentTarget, BuildRoute, Confidence,
   KEY_DATE_TYPE_LABEL, keyDateKind, RECORD_STATUS_LABEL, GATE_STATUS_LABEL, DECISION_LABEL, DECIDED_LABEL,
   CRITERION_LABEL, CHECK_LABEL, RAID_TYPE_LABEL, RAID_STATUS_LABEL, PRIORITY_LABEL,
-  PROJECT_TYPE_LABEL, PHASE_TYPE_LABEL, BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL, PROJECT_ROLE_LABEL, COMMENT_TARGET_LABEL
+  PROJECT_TYPE_LABEL, PHASE_TYPE_LABEL, BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL, PROJECT_ROLE_LABEL, COMMENT_TARGET_LABEL,
+  BUILD_ROUTE_LABEL, CONFIDENCE_LABEL
 } from "../src/domain/choices.ts";
 
 type Const = Record<string, number>;
@@ -39,7 +40,9 @@ const groups: { model: string; values: Const; labels: Record<number, string>[]; 
   { model: "muse_paymentmethod", values: PaymentMethod, labels: [PAYMENT_METHOD_LABEL] },
   { model: "muse_approvalrecordstatus", values: ApprovalRecordStatus, labels: [] },
   { model: "ram2_role", values: ProjectRole, labels: [PROJECT_ROLE_LABEL] },
-  { model: "muse_commenttarget", values: CommentTarget, labels: [COMMENT_TARGET_LABEL] }
+  { model: "muse_commenttarget", values: CommentTarget, labels: [COMMENT_TARGET_LABEL] },
+  { model: "muse_buildroute", values: BuildRoute, labels: [BUILD_ROUTE_LABEL] },
+  { model: "muse_confidence", values: Confidence, labels: [CONFIDENCE_LABEL] }
 ];
 
 test("every model choice is known to the app, with exactly its values", () => {

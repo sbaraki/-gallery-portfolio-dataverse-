@@ -457,6 +457,7 @@ export function removeProject(project: Project, data: Portfolio, force = false):
     ...data.expenseLines.filter((l) => expIds.has(l.expenseId)).map((l) => ({ collection: "expenseLines" as const, id: l.id })),
     ...expenses.map((e) => ({ collection: "expenses" as const, id: e.id })),
     ...data.raidItems.filter((r) => r.projectId === project.id).map((r) => ({ collection: "raidItems" as const, id: r.id })),
+    ...data.components.filter((c) => c.projectId === project.id).map((c) => ({ collection: "components" as const, id: c.id })),
     ...data.projectMembers.filter((m) => m.projectId === project.id).map((m) => ({ collection: "projectMembers" as const, id: m.id })),
     { collection: "projects", id: project.id }
   ];
@@ -668,7 +669,7 @@ export function addCriterion(
   existing: GateCriterion[],
   name: string,
   newId: NewId,
-  extra?: { due?: ISODay; category?: string; description?: string }
+  extra?: { due?: ISODay; category?: string; description?: string; componentId?: string }
 ): Outcome {
   if (decided(gate)) return no(frozen(gate));
   const n = name.trim();
@@ -678,6 +679,7 @@ export function addCriterion(
   if (due && !isISODay(due)) return no("Pick a valid due date.");
   const category = extra?.category?.trim().slice(0, 60) || undefined;
   const description = extra?.description?.trim() || undefined;
+  const componentId = extra?.componentId || undefined;
   const sequence = Math.max(0, ...existing.map((c) => c.sequence ?? 0)) + 1;
   return ok([], [{
     collection: "gateCriteria",
@@ -685,7 +687,8 @@ export function addCriterion(
       id: newId("crit"), name: n, gateId: gate.id, sequence, status: CriterionStatus.Pending,
       ...(due ? { due } : {}),
       ...(category ? { category } : {}),
-      ...(description ? { description } : {})
+      ...(description ? { description } : {}),
+      ...(componentId ? { componentId } : {})
     }
   }], [`Checklist item added to ${gateName(gate)}.`]);
 }
@@ -694,7 +697,7 @@ export function updateCriterionDetails(
   gate: Gate,
   c: GateCriterion,
   existing: GateCriterion[],
-  input: { name: string; due?: ISODay; category?: string; description?: string }
+  input: { name: string; due?: ISODay; category?: string; description?: string; componentId?: string }
 ): Outcome {
   if (decided(gate)) return no(frozen(gate));
   const n = input.name.trim();
@@ -710,6 +713,10 @@ export function updateCriterionDetails(
   if (due !== (c.due || undefined)) { set.due = due; prev.due = c.due; }
   if (category !== (c.category || undefined)) { set.category = category; prev.category = c.category; }
   if (description !== (c.description || undefined)) { set.description = description; prev.description = c.description; }
+  if ("componentId" in input) {
+    const componentId = input.componentId || undefined;
+    if (componentId !== (c.componentId || undefined)) { set.componentId = componentId; prev.componentId = c.componentId; }
+  }
   if (!Object.keys(set).length) return ok([], [], []);
   return ok([{ collection: "gateCriteria", id: c.id, set, prev }], [], ["Checklist item saved."]);
 }

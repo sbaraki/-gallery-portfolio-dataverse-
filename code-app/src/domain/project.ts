@@ -56,7 +56,7 @@ export function raidCounts(items: RaidItem[], today: ISODay): RaidCounts {
   };
 }
 
-export interface RaidInput { name: string; type: number; priority: number; status: number; due?: ISODay; details?: string; assignee: string; waitingOnExternal?: boolean; criterionId?: string }
+export interface RaidInput { name: string; type: number; priority: number; status: number; due?: ISODay; details?: string; assignee: string; waitingOnExternal?: boolean; criterionId?: string; componentId?: string }
 
 /** Validate a RAID entry. Closing needs a resolution in Details. */
 export function checkRaid(input: RaidInput): string | undefined {
@@ -75,7 +75,8 @@ export function saveRaid(existing: RaidItem | undefined, projectId: string, inpu
   const fields: Record<string, unknown> = {
     name: input.name.trim(), type: input.type, priority: input.priority, status: input.status,
     due: input.due || undefined, details: input.details?.trim() || undefined, assignee: input.assignee.trim(),
-    criterionId: typeof input.criterionId === "string" && input.criterionId ? input.criterionId : undefined
+    criterionId: typeof input.criterionId === "string" && input.criterionId ? input.criterionId : undefined,
+    componentId: typeof input.componentId === "string" && input.componentId ? input.componentId : undefined
   };
   if (!existing) {
     if (ext) fields.waitingOnExternal = true;
@@ -740,6 +741,8 @@ export interface ExpenseInput {
   requestedById?: string;
   /** The reference a new request is given (nextReference). Never changes an existing one. */
   reference?: string;
+  /** Optional linked project component. */
+  componentId?: string;
 }
 
 /* ------------------------------------------------- fiscal year on costs */
@@ -838,7 +841,8 @@ export function saveExpense(existing: Expense | undefined, projectId: string, in
     name: input.name.trim(), amount: input.amount, paymentMethod: input.paymentMethod, sourceOfFunds: cleanIo(input.sourceOfFunds),
     justification: input.justification?.trim() || undefined, assignee: input.assignee.trim(), ownerId: input.ownerId || undefined,
     budgetLine: input.budgetLine, vendor: input.vendor?.trim() || undefined, date: input.date || undefined,
-    fiscalYear: input.fiscalYear ?? existing?.fiscalYear
+    fiscalYear: input.fiscalYear ?? existing?.fiscalYear,
+    componentId: typeof input.componentId === "string" && input.componentId ? input.componentId : undefined
   };
   if (!existing) {
     const record = { id: newId(), projectId, status: ExpenseStatus.Submitted, step: 1 } as Record<string, unknown> & { id: string };
@@ -868,6 +872,8 @@ export interface ExpenseLineInput {
   vendor?: string; reference?: string; notes?: string;
   /** The fiscal year it counts in (the calendar year it starts). Required on a new expense. */
   fiscalYear?: number;
+  /** Optional linked project component. */
+  componentId?: string;
 }
 
 /** The team records an expense against an approved request; a correction edits the line. */
@@ -883,7 +889,8 @@ export function saveLine(e: Expense, input: ExpenseLineInput, newId: () => strin
   if (input.fiscalYear !== undefined && !isFiscalYear(input.fiscalYear)) return { ok: false, reason: "Choose the fiscal year." };
   const fields = { name: input.name.trim(), amount, date: input.date, assignee: input.assignee.trim(),
     vendor: input.vendor?.trim() || undefined, reference: input.reference?.trim() || undefined, notes: input.notes?.trim() || undefined,
-    fiscalYear: input.fiscalYear ?? existing?.fiscalYear };
+    fiscalYear: input.fiscalYear ?? existing?.fiscalYear,
+    componentId: typeof input.componentId === "string" && input.componentId ? input.componentId : undefined };
   if (!existing) {
     const record = { id: newId(), expenseId: e.id } as Record<string, unknown> & { id: string };
     for (const [k, v] of Object.entries(fields)) if (v !== undefined) record[k] = v;

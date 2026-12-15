@@ -44,6 +44,7 @@ const ATTRIBUTE_TYPES = {
 function attributePayload(a) {
   const o = { '@odata.type': ATTRIBUTE_TYPES[a.type], SchemaName: a.schemaName, DisplayName: label(a.displayName) };
   if (a.description) o.Description = label(a.description);
+  if (a.audit !== undefined) o.IsAuditEnabled = { Value: !!a.audit, CanBeChanged: true };
   switch (a.type) {
     case 'string':
       o.MaxLength = a.maxLength ?? 100;

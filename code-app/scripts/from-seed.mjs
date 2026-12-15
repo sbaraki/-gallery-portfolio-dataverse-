@@ -39,6 +39,9 @@ const out = {
   locations: [],
   galleries: [],
   projects: [],
+  componentGroups: [],
+  budgetCategories: [],
+  components: [],
   phases: [],
   gates: [],
   gateCriteria: [],
@@ -86,7 +89,8 @@ for (const r of seed) {
         id: r.tag, name: d.muse_name, gateId: ref(d["muse_GateId@odata.bind"]), sequence: n(d.muse_sequence),
         status: n(d.muse_criterionstatus), due: s(d.muse_duedate), category: s(d.muse_category),
         evidence: s(d.muse_evidence), assignee: s(d.muse_assignee),
-        description: s(d.muse_description), documentUrl: s(d.muse_documenturl), submittedOn: s(d.muse_submittedon), submittedBy: s(d.muse_submittedby)
+        description: s(d.muse_description), documentUrl: s(d.muse_documenturl), submittedOn: s(d.muse_submittedon), submittedBy: s(d.muse_submittedby),
+        componentId: ref(d["muse_ComponentId@odata.bind"])
       });
       break;
     case "muse_requirementcriterions":
@@ -123,7 +127,8 @@ for (const r of seed) {
       out.raidItems.push({
         id: r.tag, name: d.muse_name, projectId: ref(d["muse_ProjectId@odata.bind"]),
         type: n(d.muse_raidtype), priority: n(d.muse_priority), status: n(d.muse_raidstatus),
-        due: s(d.muse_duedate), details: s(d.muse_details), assignee: s(d.muse_assignee)
+        due: s(d.muse_duedate), details: s(d.muse_details), assignee: s(d.muse_assignee),
+        componentId: ref(d["muse_ComponentId@odata.bind"])
       });
       break;
     case "muse_expenses":
@@ -133,14 +138,16 @@ for (const r of seed) {
         date: s(d.muse_expensedate), status: n(d.muse_expensestatus), step: n(d.muse_approvalstep),
         justification: s(d.muse_justification), assignee: s(d.muse_assignee),
         decisionDate: s(d.muse_decisiondate), decisionBy: s(d.muse_decisionby),
-        paymentMethod: n(d.muse_paymentmethod), sourceOfFunds: s(d.muse_sourceoffunds), fiscalYear: n(d.muse_fiscalyear)
+        paymentMethod: n(d.muse_paymentmethod), sourceOfFunds: s(d.muse_sourceoffunds), fiscalYear: n(d.muse_fiscalyear),
+        componentId: ref(d["muse_ComponentId@odata.bind"])
       });
       break;
     case "muse_expenselines":
       out.expenseLines.push({
         id: r.tag, name: d.muse_name, expenseId: ref(d["muse_ExpenseId@odata.bind"]), amount: n(d.muse_lineamount),
         date: s(d.muse_expensedate), vendor: s(d.muse_vendor), reference: s(d.muse_reference),
-        notes: s(d.muse_notes), assignee: s(d.muse_assignee), fiscalYear: n(d.muse_fiscalyear)
+        notes: s(d.muse_notes), assignee: s(d.muse_assignee), fiscalYear: n(d.muse_fiscalyear),
+        componentId: ref(d["muse_ComponentId@odata.bind"])
       });
       break;
     case "muse_milestones":
@@ -181,6 +188,41 @@ for (const r of seed) {
         notes: s(d.muse_notes),
         doneOn: s(d.muse_doneon),
         projectId: ref(d["muse_ProjectId@odata.bind"])
+      });
+      break;
+    case "muse_componentgroups":
+      out.componentGroups.push({
+        id: r.tag,
+        name: d.muse_name,
+        code: s(d.muse_code),
+        sequence: n(d.muse_sequence)
+      });
+      break;
+    case "muse_budgetcategories":
+      out.budgetCategories.push({
+        id: r.tag,
+        name: d.muse_name,
+        code: s(d.muse_code),
+        sequence: n(d.muse_sequence),
+        budgetLine: n(d.muse_budgetline)
+      });
+      break;
+    case "muse_components":
+      out.components.push({
+        id: r.tag,
+        name: d.muse_name,
+        projectId: ref(d["muse_ProjectId@odata.bind"]),
+        code: s(d.muse_componentcode),
+        groupId: ref(d["muse_ComponentGroupId@odata.bind"]),
+        budgetCategoryId: ref(d["muse_BudgetCategoryId@odata.bind"]),
+        owner: s(d.muse_owner),
+        buildRoute: n(d.muse_buildroute),
+        estimate: n(d.muse_estimate),
+        confidence: n(d.muse_confidence),
+        targetFy: n(d.muse_targetfy),
+        folderUrl: s(d.muse_folderurl),
+        proceedingWithOpenRisk: d.muse_openrisk === true ? true : d.muse_openrisk === false ? false : undefined,
+        decisionNote: s(d.muse_decisionnote)
       });
       break;
     default:
