@@ -1407,6 +1407,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.1.7.0 True",
       "notes": ""
+    },
+    {
+      "date": "2026-12-15",
+      "solution": "dataversepmo",
+      "version": "1.1.8.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "d08491a",
+      "package": "alm/out/dataversepmo_1_1_8_0_managed.zip",
+      "sha256": "a9aaf6a54bd4c9dba75f8b2da94628e0b8bce565fbc2cfcb358cfe5623000044",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.1.8.0 True",
+      "notes": "Workplan consolidation, estimates/committed/spent/remaining, UI polish"
     }
   ]
 }
