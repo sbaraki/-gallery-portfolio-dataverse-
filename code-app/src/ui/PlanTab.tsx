@@ -6,7 +6,7 @@ import {
   MessageBar, MessageBarBody
 } from "@fluentui/react-components";
 import {
-  Add16Regular, CheckmarkCircle16Filled, ChevronDown16Regular, Circle16Regular,
+  Add16Regular, CheckmarkCircle16Filled, ChevronDown16Regular, ChevronRight16Regular, Circle16Regular,
   Comment16Regular, Dismiss12Regular, DismissCircle16Filled, Document16Regular, Open12Regular,
   Person16Regular, SubtractCircle16Filled, TaskListLtrRegular
 } from "@fluentui/react-icons";
@@ -117,6 +117,7 @@ export function PlanTab({
   const [sort, setSort] = useState<WorkplanSort>("phase");
 
   const [addingPhase, setAddingPhase] = useState(false);
+  const [toggledPhases, setToggledPhases] = useState<Record<string, boolean>>({});
   const phases = programme.phases;
   const run = runner(ctx);
 
@@ -319,18 +320,34 @@ export function PlanTab({
                   {groupedByPhase ? phaseGroups.flatMap((grp) => {
                     const st = phaseGroupStatus(grp.phase);
                     const openN = grp.rows.filter((r) => isWorkplanItemOpen(r.item)).length;
+                    const foldKey = `${project.id}:${grp.phase.phase.id}`;
+                    const defaultFolded = grp.phase.assessment?.state === "passed";
+                    const hasOpenSelection = grp.rows.some((r) => r.item.id === openWorkplanId);
+                    const isFolded = !search.trim() && statusFilter !== "done" && !hasOpenSelection
+                      && (toggledPhases[foldKey] ?? defaultFolded);
                     return [
                       <tr key={`grp:${grp.phase.phase.id}`} className="gp-sheet-grouphead gp-wp-grouphead">
                         <td colSpan={9}>
                           <div className="gp-wp-groupbar">
-                            <button
-                              type="button"
-                              className="gp-wp-group-btn"
-                              onClick={() => ctx.open({ type: "gate", id: grp.gate.id })}
-                            >
-                              <span className="gp-sc-strong">{grp.phase.phase.name}</span>
-                              <span className={"gp-wp-gate-pill is-" + st.tone}>{st.label}</span>
-                            </button>
+                            <div className="gp-wp-group-lead">
+                              <button
+                                type="button"
+                                className="gp-wp-fold-btn"
+                                aria-expanded={!isFolded}
+                                aria-label={`${isFolded ? "Expand" : "Collapse"} ${grp.phase.phase.name}`}
+                                onClick={() => setToggledPhases((prev) => ({ ...prev, [foldKey]: !isFolded }))}
+                              >
+                                {isFolded ? <ChevronRight16Regular aria-hidden="true" /> : <ChevronDown16Regular aria-hidden="true" />}
+                              </button>
+                              <button
+                                type="button"
+                                className="gp-wp-group-btn"
+                                onClick={() => ctx.open({ type: "gate", id: grp.gate.id })}
+                              >
+                                <span className="gp-sc-strong">{grp.phase.phase.name}</span>
+                                <span className={"gp-wp-gate-pill is-" + st.tone}>{st.label}</span>
+                              </button>
+                            </div>
                             <span className="gp-muted gp-wp-group-meta">
                               {grp.rows.length} {grp.rows.length === 1 ? "item" : "items"}
                               {openN > 0 ? ` · ${openN} open` : ""}
@@ -338,7 +355,7 @@ export function PlanTab({
                           </div>
                         </td>
                       </tr>,
-                      ...grp.rows.map((row) => (
+                      ...(isFolded ? [] : grp.rows.map((row) => (
                         <WorkplanTableRow
                           key={row.item.id}
                           ctx={ctx}
@@ -347,7 +364,7 @@ export function PlanTab({
                           showPhaseSub={false}
                           selected={openWorkplanId === row.item.id}
                         />
-                      ))
+                      )))
                     ];
                   }) : shown.map((row) => (
                     <WorkplanTableRow

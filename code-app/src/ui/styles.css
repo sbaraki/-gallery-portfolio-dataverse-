@@ -4566,7 +4566,23 @@ button.gp-req-raidlink.is-closed {
 .gp-workplan-table thead th,
 .gp-workplan-table tbody td,
 .gp-workplan-table tfoot td {
+  padding-right: 22px;
+}
+.gp-workplan-table .gp-col-date {
   padding-right: 12px;
+}
+.gp-workplan-table .gp-col-act {
+  padding-right: 4px;
+}
+@media (max-width: 1120px) {
+  .gp-workplan-table thead th,
+  .gp-workplan-table tbody td,
+  .gp-workplan-table tfoot td {
+    padding-right: 14px;
+  }
+  .gp-workplan-table .gp-col-act {
+    padding-right: 4px;
+  }
 }
 .gp-workplan-table .gp-td-main {
   min-width: 220px;
@@ -4650,6 +4666,32 @@ button.gp-req-raidlink.is-closed {
   justify-content: space-between;
   gap: 10px;
 }
+.gp-wp-group-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.gp-wp-fold-btn {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: -4px;
+  border-radius: 4px;
+  color: var(--gp-muted);
+}
+.gp-wp-fold-btn:hover {
+  background: var(--gp-hover);
+  color: var(--gp-text);
+}
+.gp-wp-fold-btn:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 1px;
+}
 .gp-wp-group-btn {
   all: unset;
   cursor: pointer;
@@ -4721,7 +4763,7 @@ button.gp-req-raidlink.is-closed {
   width: 1%;
 }
 .gp-workplan-table .gp-wp-col-est {
-  padding-right: 18px;
+  padding-right: 26px;
 }
 
 .gp-check-form {
