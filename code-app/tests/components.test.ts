@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { BuildRoute, CriterionStatus, ExpenseStatus, GateStatus, PhaseType } from "../src/domain/choices.ts";
 import {
   DD_HANDOFF_CRITERIA, appendDdHandoffCriteria, applyDdHandoffCriteria,
-  fourLayerSummary, isWorkplanItemOpen, nextWorkplanCode, spendingFiscalYears
+  estimatesByCategory, estimatesByYear, fourLayerSummary, isWorkplanItemOpen, nextWorkplanCode, spendingFiscalYears
 } from "../src/domain/components.ts";
 import { fiscalPlanOf } from "../src/domain/project.ts";
 import { parseSuccessCriteriaItems } from "../src/domain/requirements.ts";
@@ -127,4 +127,27 @@ test("nextWorkplanCode auto-generates sequential IDs from project code or name",
   ]), "VIS-05");
   assert.equal(nextWorkplanCode(project, []), "TES-01");
   assert.equal(nextWorkplanCode(undefined, []), "WP-01");
+});
+
+test("estimatesByCategory and estimatesByYear roll up Workplan estimates cleanly", () => {
+  const items: GateCriterion[] = [
+    { id: "c1", name: "Casework", gateId: "gt3", estimate: 50000, targetFy: 2026, budgetLine: 100000001 },
+    { id: "c2", name: "Lighting", gateId: "gt3", estimate: 20000, targetFy: 2026, budgetLine: 100000000 },
+    { id: "c3", name: "AV", gateId: "gt3", estimate: 30000, targetFy: 2027, budgetLine: 100000002 },
+    { id: "c4", name: "Misc", gateId: "gt3", estimate: 5000 }
+  ];
+  const byCatAll = estimatesByCategory("p1", gates, items);
+  assert.equal(byCatAll.total, 105000);
+  assert.equal(byCatAll.byCategory[100000001], 50000);
+  assert.equal(byCatAll.uncategorized, 5000);
+
+  const byCat26 = estimatesByCategory("p1", gates, items, 2026);
+  assert.equal(byCat26.total, 70000);
+  assert.equal(byCat26.uncategorized, 0);
+
+  const byYr = estimatesByYear("p1", gates, items);
+  assert.equal(byYr.byYear[2026], 70000);
+  assert.equal(byYr.byYear[2027], 30000);
+  assert.equal(byYr.unscheduled, 5000);
+  assert.equal(byYr.total, 105000);
 });

@@ -668,7 +668,7 @@ export function addCriterion(
   existing: GateCriterion[],
   name: string,
   newId: NewId,
-  extra?: { due?: ISODay; category?: string; description?: string; assignee?: string; code?: string; buildRoute?: number; estimate?: number; targetFy?: number }
+  extra?: { due?: ISODay; category?: string; description?: string; assignee?: string; code?: string; buildRoute?: number; estimate?: number; targetFy?: number; budgetLine?: number }
 ): Outcome {
   if (decided(gate)) return no(frozen(gate));
   const n = name.trim();
@@ -684,6 +684,7 @@ export function addCriterion(
   if (extra?.estimate !== undefined && (!Number.isFinite(extra.estimate) || extra.estimate < 0)) return no("Estimate must be zero or positive.");
   const estimate = extra?.estimate !== undefined ? Math.round(extra.estimate * 100) / 100 : undefined;
   const targetFy = extra?.targetFy;
+  const budgetLine = extra?.budgetLine;
   const sequence = Math.max(0, ...existing.map((c) => c.sequence ?? 0)) + 1;
   return ok([], [{
     collection: "gateCriteria",
@@ -696,7 +697,8 @@ export function addCriterion(
       ...(code ? { code } : {}),
       ...(buildRoute !== undefined ? { buildRoute } : {}),
       ...(estimate !== undefined ? { estimate } : {}),
-      ...(targetFy !== undefined ? { targetFy } : {})
+      ...(targetFy !== undefined ? { targetFy } : {}),
+      ...(budgetLine !== undefined ? { budgetLine } : {})
     }
   }], [`Item added to ${gateName(gate)}.`]);
 }
@@ -705,7 +707,7 @@ export function updateCriterionDetails(
   gate: Gate,
   c: GateCriterion,
   existing: GateCriterion[],
-  input: { name: string; due?: ISODay; category?: string; description?: string; assignee?: string; code?: string; buildRoute?: number; estimate?: number; targetFy?: number }
+  input: { name: string; due?: ISODay; category?: string; description?: string; assignee?: string; code?: string; buildRoute?: number; estimate?: number; targetFy?: number; budgetLine?: number }
 ): Outcome {
   if (decided(gate)) return no(frozen(gate));
   const n = input.name.trim();
@@ -736,6 +738,7 @@ export function updateCriterionDetails(
     if (est !== c.estimate) { set.estimate = est; prev.estimate = c.estimate; }
   }
   if ("targetFy" in input && input.targetFy !== c.targetFy) { set.targetFy = input.targetFy; prev.targetFy = c.targetFy; }
+  if ("budgetLine" in input && input.budgetLine !== c.budgetLine) { set.budgetLine = input.budgetLine; prev.budgetLine = c.budgetLine; }
   if (!Object.keys(set).length) return ok([], [], []);
   return ok([{ collection: "gateCriteria", id: c.id, set, prev }], [], ["Item saved."]);
 }

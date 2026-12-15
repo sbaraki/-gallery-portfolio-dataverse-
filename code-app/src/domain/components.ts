@@ -158,6 +158,52 @@ export function fourLayerSummary(
   };
 }
 
+/** Roll up Workplan item estimates by BudgetLineCategory (`budgetLine`), optionally scoped to one FY. */
+export function estimatesByCategory(
+  projectId: string,
+  gates: readonly Gate[],
+  gateCriteria: readonly GateCriterion[],
+  fy?: number
+): { byCategory: Record<number, number>; uncategorized: number; total: number } {
+  const gateIds = new Set(gates.filter((g) => g.projectId === projectId).map((g) => g.id));
+  const byCategory: Record<number, number> = {};
+  let uncategorized = 0;
+  let total = 0;
+  for (const c of gateCriteria) {
+    if (!gateIds.has(c.gateId) || c.estimate === undefined) continue;
+    if (fy !== undefined && c.targetFy !== fy) continue;
+    total = roundCents(total + c.estimate);
+    if (c.budgetLine !== undefined) {
+      byCategory[c.budgetLine] = roundCents((byCategory[c.budgetLine] ?? 0) + c.estimate);
+    } else {
+      uncategorized = roundCents(uncategorized + c.estimate);
+    }
+  }
+  return { byCategory, uncategorized, total };
+}
+
+/** Roll up Workplan item estimates by Target FY (`targetFy`). */
+export function estimatesByYear(
+  projectId: string,
+  gates: readonly Gate[],
+  gateCriteria: readonly GateCriterion[]
+): { byYear: Record<number, number>; unscheduled: number; total: number } {
+  const gateIds = new Set(gates.filter((g) => g.projectId === projectId).map((g) => g.id));
+  const byYear: Record<number, number> = {};
+  let unscheduled = 0;
+  let total = 0;
+  for (const c of gateCriteria) {
+    if (!gateIds.has(c.gateId) || c.estimate === undefined) continue;
+    total = roundCents(total + c.estimate);
+    if (c.targetFy !== undefined) {
+      byYear[c.targetFy] = roundCents((byYear[c.targetFy] ?? 0) + c.estimate);
+    } else {
+      unscheduled = roundCents(unscheduled + c.estimate);
+    }
+  }
+  return { byYear, unscheduled, total };
+}
+
 /** Fiscal years shown in the Spending FY toggle (always includes FY 2026-27 & FY 2027-28). */
 export function spendingFiscalYears(
   fiscalPlan: FiscalPlan,

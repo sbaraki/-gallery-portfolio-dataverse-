@@ -656,6 +656,7 @@ export function WorkplanItemForm({
   const [catText, setCatText] = useState(initLabel.text);
   const [labelTone, setLabelTone] = useState<LabelTone | undefined>(initLabel.tone);
   const [swatchOpen, setSwatchOpen] = useState(false);
+  const [budgetLine, setBudgetLine] = useState<number | undefined>(item?.budgetLine);
   const [buildRoute, setBuildRoute] = useState<number | undefined>(item?.buildRoute);
   const [targetFy, setTargetFy] = useState<number | undefined>(item?.targetFy);
   const [estimateRaw, setEstimateRaw] = useState(item?.estimate !== undefined ? String(item.estimate) : "");
@@ -701,6 +702,7 @@ export function WorkplanItemForm({
     || assignee !== (item?.assignee ?? "")
     || due !== (item?.due ?? "")
     || (category ?? "") !== (item?.category ?? "")
+    || budgetLine !== item?.budgetLine
     || buildRoute !== item?.buildRoute
     || targetFy !== item?.targetFy
     || estimateRaw !== (item?.estimate !== undefined ? String(item.estimate) : "")
@@ -716,13 +718,14 @@ export function WorkplanItemForm({
       description: description || undefined,
       assignee: assignee.trim() || undefined,
       code: autoCode,
+      budgetLine,
       buildRoute,
       estimate: parsedEst,
       targetFy
     };
     if (!item) return addCriterion(targetGate, existingInGate, name, tempId, fields);
     return updateCriterionDetails(targetGate, item, existingInGate, { name, ...fields });
-  }, [targetGate, badEstimate, due, category, description, assignee, autoCode, buildRoute, parsedEst, targetFy, item, existingInGate, name]);
+  }, [targetGate, badEstimate, due, category, description, assignee, autoCode, budgetLine, buildRoute, parsedEst, targetFy, item, existingInGate, name]);
 
   return (
     <FormModal
@@ -807,7 +810,18 @@ export function WorkplanItemForm({
       </Field>
       <div className="gp-form-sec">
         <div className="gp-form-sec-title" role="heading" aria-level={inline ? 4 : 3}>Details</div>
-        <div className="gp-three">
+        <div className="gp-two">
+          <Field label="Category">
+            <Dropdown
+              value={budgetLine !== undefined ? (BUDGET_LINE_LABEL[budgetLine] ?? "") : ""}
+              placeholder="None"
+              selectedOptions={budgetLine !== undefined ? [String(budgetLine)] : [""]}
+              onOptionSelect={(_, d) => setBudgetLine(d.optionValue ? Number(d.optionValue) : undefined)}
+            >
+              <Option value="">None</Option>
+              {BUDGET_LINE_ORDER.map((v) => <Option key={v} value={String(v)} text={BUDGET_LINE_LABEL[v]}>{BUDGET_LINE_LABEL[v]}</Option>)}
+            </Dropdown>
+          </Field>
           <Field label="Build plan">
             <Dropdown
               value={buildRoute !== undefined ? (BUILD_ROUTE_LABEL[buildRoute] ?? "") : ""}
@@ -819,6 +833,8 @@ export function WorkplanItemForm({
               {BUILD_ROUTE_ORDER.map((v) => <Option key={v} value={String(v)} text={BUILD_ROUTE_LABEL[v]}>{BUILD_ROUTE_LABEL[v]}</Option>)}
             </Dropdown>
           </Field>
+        </div>
+        <div className="gp-two">
           <Field label="FY">
             <Dropdown
               value={targetFy !== undefined ? fiscalLabel(targetFy) : ""}

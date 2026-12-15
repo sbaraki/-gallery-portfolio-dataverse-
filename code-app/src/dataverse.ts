@@ -127,10 +127,11 @@ export const TABLES: Record<Collection, TableSpec> = {
       description: ["muse_description", "text"], documentUrl: ["muse_documenturl", "text"], submittedOn: ["muse_submittedon", "date"], submittedBy: ["muse_submittedby", "text"],
       reviewedOn: ["muse_reviewedon", "date"], reviewedBy: ["muse_reviewedby", "text"],
       due: ["muse_duedate", "date"], category: ["muse_category", "text"], waitingOnExternal: ["muse_waitingonexternal", "bool"],
-      code: ["muse_itemcode", "text"], buildRoute: ["muse_buildroute", "int"], estimate: ["muse_estimate", "num"], targetFy: ["muse_targetfy", "int"] },
+      code: ["muse_itemcode", "text"], buildRoute: ["muse_buildroute", "int"], estimate: ["muse_estimate", "num"], targetFy: ["muse_targetfy", "int"],
+      budgetLine: ["muse_budgetline", "int"] },
     lookups: { gateId: ["muse_GateId", "gates", "drop"] },
     // Additive columns: an environment whose schema predates them still loads.
-    optional: ["description", "documentUrl", "submittedOn", "submittedBy", "reviewedOn", "reviewedBy", "due", "category", "waitingOnExternal", "code", "buildRoute", "estimate", "targetFy"] },
+    optional: ["description", "documentUrl", "submittedOn", "submittedBy", "reviewedOn", "reviewedBy", "due", "category", "waitingOnExternal", "code", "buildRoute", "estimate", "targetFy", "budgetLine"] },
   /** What a requirement must include: the reviewer checks each one (domain/requirements.ts). */
   acceptanceCriteria: { entity: "muse_requirementcriterion", set: "muse_requirementcriterions", order: ["muse_sequence asc", "muse_name asc"], unnamed: "(unnamed checklist item)",
     fields: { sequence: ["muse_sequence", "int"], status: ["muse_checkstatus", "int"], note: ["muse_note", "text"], documentUrl: ["muse_documenturl", "text"] },

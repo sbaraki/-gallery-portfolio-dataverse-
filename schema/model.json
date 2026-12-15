@@ -1218,6 +1218,12 @@
           "min": 2000,
           "max": 2100,
           "audit": true
+        },
+        {
+          "schemaName": "muse_budgetline",
+          "displayName": "Category",
+          "type": "choice",
+          "optionSet": "muse_budgetline"
         }
       ]
     },

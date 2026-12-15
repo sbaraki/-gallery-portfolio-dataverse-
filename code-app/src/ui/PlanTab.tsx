@@ -12,7 +12,7 @@ import {
 } from "@fluentui/react-icons";
 import { useMemo, useState, type ReactNode } from "react";
 import {
-  BUILD_ROUTE_LABEL, CommentTarget, CRITERION_LABEL, CriterionStatus
+  BUDGET_LINE_LABEL, BUILD_ROUTE_LABEL, CommentTarget, CRITERION_LABEL, CriterionStatus
 } from "../domain/choices.ts";
 import { isWorkplanItemOpen } from "../domain/components.ts";
 import { fiscalLabel, fmtDay } from "../domain/dates.ts";
@@ -166,6 +166,7 @@ export function PlanTab({
       if (search && !matchesSearch(search, [
         row.item.code, row.item.name, row.item.assignee, row.phase.phase.name,
         parseLabel(row.item.category).text,
+        row.item.budgetLine !== undefined ? BUDGET_LINE_LABEL[row.item.budgetLine] : undefined,
         row.item.buildRoute !== undefined ? BUILD_ROUTE_LABEL[row.item.buildRoute] : undefined
       ])) return false;
       return true;

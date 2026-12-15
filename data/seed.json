@@ -1473,7 +1473,8 @@
       "muse_targetfy": 2026,
       "muse_estimate": 6500,
       "muse_duedate": "2026-06-12",
-      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/01-Storage-Layout-Approved.pdf"
+      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/01-Storage-Layout-Approved.pdf",
+      "muse_budgetline": 100000000
     }
   },
   {
@@ -1492,7 +1493,8 @@
       "muse_targetfy": 2026,
       "muse_estimate": 4200,
       "muse_duedate": "2026-08-14",
-      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/02-Handling-Route-Survey.docx"
+      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/02-Handling-Route-Survey.docx",
+      "muse_budgetline": 100000005
     }
   },
   {
@@ -1510,7 +1512,8 @@
       "muse_targetfy": 2026,
       "muse_estimate": 8500,
       "muse_duedate": "2026-08-28",
-      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/03-Display-Layout-v2.pdf"
+      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/03-Display-Layout-v2.pdf",
+      "muse_budgetline": 100000001
     }
   },
   {
@@ -1529,7 +1532,8 @@
       "muse_estimate": 12000,
       "muse_duedate": "2026-10-09",
       "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Concept-Layout-Signoff.pdf",
-      "muse_description": "[x] Curatorial sign-off on zone layout\n[x] Clearances verified for trolley access"
+      "muse_description": "[x] Curatorial sign-off on zone layout\n[x] Clearances verified for trolley access",
+      "muse_budgetline": 100000001
     }
   },
   {
@@ -1548,7 +1552,8 @@
       "muse_estimate": 64000,
       "muse_duedate": "2026-11-20",
       "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Casework-Elevations-Rev3.pdf",
-      "muse_description": "[x] Drawer load ratings confirmed\n[x] Glazing spec reviewed with Conservation\nFabricator shop drawing check complete"
+      "muse_description": "[x] Drawer load ratings confirmed\n[x] Glazing spec reviewed with Conservation\nFabricator shop drawing check complete",
+      "muse_budgetline": 100000001
     }
   },
   {
@@ -1568,7 +1573,8 @@
       "muse_duedate": "2026-12-04",
       "muse_waitingonexternal": true,
       "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Lighting-HVAC-Coordination-Pack.pdf",
-      "muse_description": "[x] Track layout marked up\nSupply diffuser balancing confirmed by Facilities\nLux limit sign-off from Conservation"
+      "muse_description": "[x] Track layout marked up\nSupply diffuser balancing confirmed by Facilities\nLux limit sign-off from Conservation",
+      "muse_budgetline": 100000000
     }
   },
   {
@@ -1586,7 +1592,8 @@
       "muse_targetfy": 2026,
       "muse_estimate": 42000,
       "muse_duedate": "2026-12-18",
-      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Fitout-Stage1-Review-Minutes.docx"
+      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Fitout-Stage1-Review-Minutes.docx",
+      "muse_budgetline": 100000001
     }
   },
   {
@@ -1604,7 +1611,8 @@
       "muse_estimate": 54000,
       "muse_duedate": "2027-01-22",
       "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Fitout-Phase1-Drawings-IFC.pdf",
-      "muse_description": "[x] Partition framing & backing complete\n[x] Electrical rough-in inspected\nMillwork installation signed off\nDeficiency walk-through closed"
+      "muse_description": "[x] Partition framing & backing complete\n[x] Electrical rough-in inspected\nMillwork installation signed off\nDeficiency walk-through closed",
+      "muse_budgetline": 100000000
     }
   },
   {
@@ -1622,7 +1630,8 @@
       "muse_estimate": 14500,
       "muse_duedate": "2027-02-12",
       "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Case-Loading-Schedule.xlsx",
-      "muse_description": "[x] Mount fabrication list locked\nOff-gassing clearance passed\nAll 420 objects placed and logged"
+      "muse_description": "[x] Mount fabrication list locked\nOff-gassing clearance passed\nAll 420 objects placed and logged",
+      "muse_budgetline": 100000005
     }
   },
   {
@@ -1639,7 +1648,8 @@
       "muse_targetfy": 2027,
       "muse_estimate": 6800,
       "muse_duedate": "2027-02-19",
-      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Visitor-Circulation-Plan.pdf"
+      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Visitor-Circulation-Plan.pdf",
+      "muse_budgetline": 100000000
     }
   },
   {
@@ -1718,7 +1728,8 @@
       "muse_targetfy": 2026,
       "muse_estimate": 5200,
       "muse_duedate": "2027-01-15",
-      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/1-50-Floor-Plan-Elevations.pdf"
+      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/1-50-Floor-Plan-Elevations.pdf",
+      "muse_budgetline": 100000000
     }
   },
   {
@@ -1736,7 +1747,8 @@
       "muse_targetfy": 2027,
       "muse_estimate": 3900,
       "muse_duedate": "2027-01-29",
-      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Case-Object-Index-v4.xlsx"
+      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Case-Object-Index-v4.xlsx",
+      "muse_budgetline": 100000005
     }
   },
   {
@@ -1755,7 +1767,8 @@
       "muse_estimate": 19500,
       "muse_duedate": "2027-02-05",
       "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Graphics-Label-Schedule.xlsx",
-      "muse_description": "[x] Bilingual copy edited\nProofs approved by Curatorial\nPrint files sent to vendor"
+      "muse_description": "[x] Bilingual copy edited\nProofs approved by Curatorial\nPrint files sent to vendor",
+      "muse_budgetline": 100000003
     }
   },
   {
@@ -1774,7 +1787,8 @@
       "muse_estimate": 4800,
       "muse_duedate": "2027-02-10",
       "muse_waitingonexternal": true,
-      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Barrier-Free-Audit-Checklist.pdf"
+      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Barrier-Free-Audit-Checklist.pdf",
+      "muse_budgetline": 100000000
     }
   },
   {
@@ -1792,7 +1806,8 @@
       "muse_targetfy": 2027,
       "muse_estimate": 28000,
       "muse_duedate": "2027-04-16",
-      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Environmental-Commissioning-Spec.pdf"
+      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Environmental-Commissioning-Spec.pdf",
+      "muse_budgetline": 100000000
     }
   },
   {
@@ -1809,7 +1824,8 @@
       "muse_buildroute": 100000000,
       "muse_targetfy": 2027,
       "muse_estimate": 3200,
-      "muse_duedate": "2027-05-07"
+      "muse_duedate": "2027-05-07",
+      "muse_budgetline": 100000005
     }
   },
   {
@@ -3194,7 +3210,8 @@
       "muse_estimate": 78000,
       "muse_targetfy": 2026,
       "muse_description": "[x] Design intent & build scope clear (what is built & why)\n[x] Dimensioned drawings linked in SharePoint\n[x] Cross-discipline consultation complete (Fabrication / AV / Graphics / Facilities)\n[x] Build route confirmed (In-House vs. Vendor) & estimate updated",
-      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/408/Components/CR-01/drawings-v3.pdf"
+      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/408/Components/CR-01/drawings-v3.pdf",
+      "muse_budgetline": 100000001
     }
   },
   {
@@ -3213,7 +3230,8 @@
       "muse_targetfy": 2026,
       "muse_description": "[x] Design intent & build scope clear (what is built & why)\n[x] Dimensioned drawings linked in SharePoint\nCross-discipline consultation complete (Fabrication / AV / Graphics / Facilities)\nBuild route confirmed (In-House vs. Vendor) & estimate updated",
       "muse_duedate": "2026-12-10",
-      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/408/AV-Projection-Audio-Spec.pdf"
+      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/408/AV-Projection-Audio-Spec.pdf",
+      "muse_budgetline": 100000002
     }
   },
   {
@@ -3232,7 +3250,8 @@
       "muse_targetfy": 2026,
       "muse_description": "[x] Design intent & build scope clear (what is built & why)\n[x] Dimensioned drawings linked in SharePoint\n[x] Cross-discipline consultation complete (Fabrication / AV / Graphics / Facilities)\nBuild route confirmed (In-House vs. Vendor) & estimate updated",
       "muse_duedate": "2026-12-18",
-      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/408/Bilingual-Graphics-Package.pdf"
+      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/408/Bilingual-Graphics-Package.pdf",
+      "muse_budgetline": 100000003
     }
   },
   {
@@ -3250,7 +3269,8 @@
       "muse_estimate": 44000,
       "muse_targetfy": 2027,
       "muse_duedate": "2027-01-08",
-      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/408/Lighting-Baffle-Layout.pdf"
+      "muse_documenturl": "https://sharepoint.example.org/sites/exhibitions/408/Lighting-Baffle-Layout.pdf",
+      "muse_budgetline": 100000000
     }
   }
 ]

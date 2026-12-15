@@ -10,13 +10,13 @@ import {
 } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { BUDGET_LINE_LABEL, CommentTarget, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
-import { fourLayerSummary, spendingFiscalYears } from "../domain/components.ts";
+import { estimatesByCategory, estimatesByYear, fourLayerSummary, spendingFiscalYears } from "../domain/components.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { projectFiscalXlsx, XLSX_MIME } from "../domain/exportXlsx.ts";
 import {
-  applyApproval, approvalActions, canLogExpenses, fiscalLabel, fiscalPlanOf, fundsLabel, lineYear, parseBudgetAllocations, projectCode,
-  removeExpense, removeExpenseLine, requestLines, requestYear, saveBudgetAllocations, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
-  type BudgetAllocations, type ProjectView, type SpendFilter, type YearAllocations
+  applyApproval, approvalActions, canLogExpenses, fiscalLabel, fiscalPlanOf, fundsLabel, lineYear, projectCode,
+  removeExpense, removeExpenseLine, requestLines, requestYear, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
+  type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import { recordMoment } from "../domain/approvalRecord.ts";
 import { isStale, recallDraft, waitingDays } from "../domain/emailApproval.ts";
@@ -34,7 +34,6 @@ import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
 import { downloadBytes } from "./files.ts";
 import { inspectorOfRoute } from "./route.ts";
 import { ConfirmDialog } from "./setupForms.tsx";
-import { useInPlaceDraft } from "./InlineEdit.tsx";
 
 /** A logged expense being recorded (line undefined) or corrected (line set). */
 export type LineEdit = { expense: Expense; line?: ExpenseLine };
@@ -82,7 +81,6 @@ export function SpendingTab({
   const [localYear, setLocalYear] = useState<number>();
   const year = onYear ? propYear : localYear;
   const setYear = onYear ?? setLocalYear;
-  const [extraYears, setExtraYears] = useState<number[]>([]);
   const expenses = year === undefined ? view.expenses : view.expenses.filter((e) => requestYear(e, ctx.today) === year);
   const counts = spendCounts(expenses);
   const [localFilter, setLocalFilter] = useState<SpendFilter>("all");
@@ -99,140 +97,34 @@ export function SpendingTab({
   };
   const [removingLine, setRemovingLine] = useState<ExpenseLine>();
   const [catFilter, setCatFilter] = useState<number>();
-  const initialAllocs = useMemo(() => parseBudgetAllocations(view.project.budgetAllocations), [view.project.budgetAllocations]);
 
-  const basePlan = useMemo(
-    () => fiscalPlanOf(view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today, extraYears),
-    [view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today, extraYears]
+  const plan = useMemo(
+    () => fiscalPlanOf(view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today),
+    [view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today]
   );
   const critById = useMemo(() => new Map(ctx.data.gateCriteria.map((c) => [c.id, c])), [ctx.data.gateCriteria]);
   const fyToggleYears = useMemo(
-    () => spendingFiscalYears(basePlan, ctx.data.gates, ctx.data.gateCriteria, view.project.id),
-    [basePlan, ctx.data.gates, ctx.data.gateCriteria, view.project.id]
+    () => spendingFiscalYears(plan, ctx.data.gates, ctx.data.gateCriteria, view.project.id),
+    [plan, ctx.data.gates, ctx.data.gateCriteria, view.project.id]
   );
   const layers = useMemo(
-    () => fourLayerSummary(view.project, ctx.data.gates, ctx.data.gateCriteria, view.expenses, ctx.data.expenseLines, basePlan, ctx.today, year),
-    [view.project, ctx.data.gates, ctx.data.gateCriteria, view.expenses, ctx.data.expenseLines, basePlan, ctx.today, year]
+    () => fourLayerSummary(view.project, ctx.data.gates, ctx.data.gateCriteria, view.expenses, ctx.data.expenseLines, plan, ctx.today, year),
+    [view.project, ctx.data.gates, ctx.data.gateCriteria, view.expenses, ctx.data.expenseLines, plan, ctx.today, year]
   );
-
-  // Build editable draft map per FY: { [fy]: { lines: { [cat]: string }, contingency: string } }.
-  const buildDrafts = (allocs: BudgetAllocations, singleFy?: number): Record<number, { lines: Record<number, string>; contingency: string }> => {
-    const out: Record<number, { lines: Record<number, string>; contingency: string }> = {};
-    if (allocs.byYear && Object.keys(allocs.byYear).length > 0) {
-      for (const [yk, yb] of Object.entries(allocs.byYear)) {
-        const fy = Number(yk);
-        out[fy] = {
-          lines: Object.fromEntries(Object.entries(yb.lines).map(([c, v]) => [Number(c), String(v)])),
-          contingency: yb.contingency ? String(yb.contingency) : ""
-        };
-      }
-    } else if (singleFy !== undefined && (allocs.contingency !== undefined || Object.keys(allocs.lines).length > 0)) {
-      out[singleFy] = {
-        lines: Object.fromEntries(Object.entries(allocs.lines).map(([c, v]) => [Number(c), String(v)])),
-        contingency: allocs.contingency ? String(allocs.contingency) : ""
-      };
-    }
-    return out;
-  };
-
-  const singleFy = basePlan.multiYear ? undefined : basePlan.years[0];
-  const [draftByYear, setDraftByYear] = useState<Record<number, { lines: Record<number, string>; contingency: string }>>(
-    () => buildDrafts(initialAllocs, singleFy)
+  const estByYear = useMemo(
+    () => estimatesByYear(view.project.id, ctx.data.gates, ctx.data.gateCriteria),
+    [view.project.id, ctx.data.gates, ctx.data.gateCriteria]
   );
-  const [allocErr, setAllocErr] = useState<string>();
-  const [draftDirty, setDraftDirty] = useState(false);
-  useInPlaceDraft(draftDirty);
-  const parseMoneyInput = (raw: string) => raw.replace(/[$,\s]/g, "");
-
-  const dirtyRef = useRef(false);
-  dirtyRef.current = draftDirty;
-  useEffect(() => {
-    if (dirtyRef.current) return;
-    setDraftByYear(buildDrafts(initialAllocs, singleFy));
-    setAllocErr(undefined);
-    setDraftDirty(false);
-  }, [initialAllocs, singleFy]);
-
-  // Live preview of the fiscal plan reflecting any in-progress typed numbers.
-  const plan = useMemo(() => {
-    if (!draftDirty) return basePlan;
-    const byYear: Record<number, YearAllocations> = {};
-    for (const [yk, yd] of Object.entries(draftByYear)) {
-      const fy = Number(yk);
-      const lines: Record<number, number> = {};
-      for (const [ck, raw] of Object.entries(yd.lines)) {
-        const t = parseMoneyInput(raw);
-        if (t !== "" && Number.isFinite(Number(t))) lines[Number(ck)] = Number(t);
-      }
-      const cRaw = parseMoneyInput(yd.contingency);
-      const contingency = cRaw !== "" && Number.isFinite(Number(cRaw)) ? Number(cRaw) : undefined;
-      if (contingency !== undefined || Object.keys(lines).length > 0) {
-        byYear[fy] = { ...(contingency !== undefined ? { contingency } : {}), lines };
-      }
-    }
-    const previewProject = { ...view.project, budgetAllocations: JSON.stringify({ version: 2, byYear }) };
-    return fiscalPlanOf(previewProject, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today, extraYears);
-  }, [basePlan, draftDirty, draftByYear, view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today, extraYears]);
-
-  const commitAllocs = (nextDrafts: Record<number, { lines: Record<number, string>; contingency: string }> = draftByYear) => {
-    const byYear: Record<number, YearAllocations> = {};
-    for (const [yk, yd] of Object.entries(nextDrafts)) {
-      const fy = Number(yk);
-      const lines: Record<number, number> = {};
-      for (const [ck, raw] of Object.entries(yd.lines)) {
-        const t = parseMoneyInput(raw);
-        if (!t) continue;
-        lines[Number(ck)] = Number(t);
-      }
-      const cRaw = parseMoneyInput(yd.contingency);
-      const contingency = cRaw ? Number(cRaw) : undefined;
-      if (contingency !== undefined || Object.keys(lines).length > 0) {
-        byYear[fy] = { ...(contingency !== undefined ? { contingency } : {}), lines };
-      }
-    }
-    const payload: BudgetAllocations = { version: 2, lines: {}, byYear };
-    const out = saveBudgetAllocations(view.project, payload);
-    if (!out.ok) { setAllocErr(out.reason); return; }
-    setAllocErr(undefined);
-    setDraftDirty(false);
-    setEditingForecast(false);
-    if (out.patches.length) ctx.apply(`Budget allocations updated for ${view.project.name}`, out, "admin");
-  };
-
-  const assignLegacyToYear = (targetFy: number) => {
-    const payload: BudgetAllocations = {
-      version: 2,
-      lines: {},
-      byYear: {
-        [targetFy]: {
-          ...(initialAllocs.contingency !== undefined ? { contingency: initialAllocs.contingency } : {}),
-          lines: { ...initialAllocs.lines }
-        }
-      }
-    };
-    const out = saveBudgetAllocations(view.project, payload);
-    if (!out.ok) { setAllocErr(out.reason); return; }
-    setAllocErr(undefined);
-    setDraftDirty(false);
-    if (out.patches.length) ctx.apply(`Assigned forecast to ${fiscalLabel(targetFy)}`, out, "admin");
-    setYear(targetFy);
-  };
-
-  const revertAllocs = () => {
-    setDraftByYear(buildDrafts(initialAllocs, singleFy));
-    setAllocErr(undefined);
-    setDraftDirty(false);
-    setEditingForecast(false);
-  };
+  const estByCat = useMemo(
+    () => estimatesByCategory(view.project.id, ctx.data.gates, ctx.data.gateCriteria, year),
+    [view.project.id, ctx.data.gates, ctx.data.gateCriteria, year]
+  );
 
   const [catOpen, setCatOpen] = useState(false);
-  const [editingForecast, setEditingForecast] = useState(false);
   const handledItem = useRef<string | undefined>(undefined);
   useEffect(() => {
     setCatFilter(undefined);
-    setExtraYears([]);
     setCatOpen(false);
-    setEditingForecast(false);
   }, [view.project.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!item || handledItem.current === item) return;
@@ -329,47 +221,16 @@ export function SpendingTab({
   const activeInspect = inspectorOfRoute(ctx.route);
   const openReqId = activeInspect?.type === "request" ? activeInspect.id : undefined;
 
-  // Which FY is currently being viewed/edited in the Fiscal Plan table?
+  // Which FY is currently being viewed in the read-only Budget plan rollup?
   const activeFyPlan = year !== undefined ? plan.byYear.find((y) => y.fy === year) : undefined;
-  const editingFy = activeFyPlan ? activeFyPlan.fy : (!plan.multiYear ? plan.years[0] : undefined);
   const tableRows = activeFyPlan ? activeFyPlan.rows : plan.totals.rows;
-  const tableCont = activeFyPlan ? activeFyPlan.contingency : plan.totals.contingency;
-  const tableForecast = activeFyPlan ? (activeFyPlan.hasForecast ? activeFyPlan.forecast : undefined) : (plan.totals.hasAllocations ? plan.totals.totalAllocated : undefined);
   const tableCommitted = activeFyPlan ? activeFyPlan.committed : plan.totals.committed;
-  const tableAvailable = tableForecast !== undefined ? roundCents(tableForecast - tableCommitted) : undefined;
-  const tableOver = activeFyPlan ? activeFyPlan.over : plan.totals.over;
   const tableSpent = activeFyPlan ? activeFyPlan.spent : plan.totals.spent;
-  const tableLeft = activeFyPlan ? activeFyPlan.left : plan.totals.left;
+  const tableRemaining = activeFyPlan ? activeFyPlan.left : plan.totals.left;
   const tableOverspent = activeFyPlan ? activeFyPlan.overspent : plan.totals.overspent;
-  const canEditForecast = isAdmin && (editingFy !== undefined || (plan.multiYear && !plan.hasLegacyUnassigned));
-  const showForecastInputs = canEditForecast && editingForecast;
-  const isMultiFyEdit = showForecastInputs && plan.multiYear && year === undefined;
-  const addableYears = useMemo(() => {
-    const minY = plan.years[0];
-    const maxY = plan.years[plan.years.length - 1];
-    const candidates = [minY - 1, maxY + 1, maxY + 2, maxY + 3];
-    return [...new Set(candidates)].filter((y) => !plan.years.includes(y)).sort((a, b) => a - b);
-  }, [plan.years]);
   const fySpanLabel = plan.years.length > 1
     ? `${fiscalLabel(plan.years[0], true)} – ${fiscalLabel(plan.years[plan.years.length - 1], true)}`
     : fiscalLabel(plan.years[0]);
-
-  const setDraftLine = (fy: number, cat: number, value: string) => {
-    setDraftDirty(true);
-    setAllocErr(undefined);
-    setDraftByYear((prev) => {
-      const cur = prev[fy] ?? { lines: {}, contingency: "" };
-      return { ...prev, [fy]: { ...cur, lines: { ...cur.lines, [cat]: value } } };
-    });
-  };
-  const setDraftContingency = (fy: number, value: string) => {
-    setDraftDirty(true);
-    setAllocErr(undefined);
-    setDraftByYear((prev) => {
-      const cur = prev[fy] ?? { lines: {}, contingency: "" };
-      return { ...prev, [fy]: { ...cur, contingency: value } };
-    });
-  };
 
   return (
     <div className="gp-sb-spend">
@@ -426,10 +287,12 @@ export function SpendingTab({
 
       <section className="gp-sb-budget gp-kpi-strip" aria-label="Budget summary">
         <dl className="gp-kpi-grid">
-          <div className="gp-kpi">
-            <dt>Budget</dt>
-            <dd>{layers.budget !== undefined && layers.budget > 0 ? money(layers.budget) : "—"}</dd>
-          </div>
+          {layers.budget !== undefined && layers.budget > 0 && (
+            <div className="gp-kpi">
+              <dt>Budget</dt>
+              <dd>{money(layers.budget)}</dd>
+            </div>
+          )}
           <div className="gp-kpi">
             <dt>Estimates</dt>
             <dd>{layers.estimate > 0 ? money(layers.estimate) : "—"}</dd>
@@ -443,9 +306,13 @@ export function SpendingTab({
           </div>
           <div className="gp-kpi">
             <dt>Spent</dt>
-            <dd>
-              {money(layers.spent)}
-              {layers.committedVsSpent < 0 && <span className="gp-kpi-sub is-bad">+{money(-layers.committedVsSpent)} over</span>}
+            <dd>{money(layers.spent)}</dd>
+          </div>
+          <div className="gp-kpi">
+            <dt>Remaining</dt>
+            <dd className={layers.committedVsSpent < 0 ? "gp-cell-bad" : undefined}>
+              {fmtSigned(layers.committedVsSpent)}
+              {layers.committedVsSpent < 0 && <span className="gp-kpi-sub is-bad">over committed</span>}
             </dd>
           </div>
         </dl>
@@ -462,64 +329,28 @@ export function SpendingTab({
             <span>Budget plan</span>
             <span className="gp-cat-budget-meta">
               {fySpanLabel}
-              {plan.totals.hasAllocations && ` · Forecast ${money(plan.totals.totalAllocated)}`}
-              {b.budget > 0 && plan.totals.hasAllocations && plan.totals.totalAllocated > b.budget && (
-                <span className="gp-cell-bad"> · Over budget</span>
-              )}
+              {estByYear.total > 0 && ` · Estimates ${money(estByYear.total)}`}
             </span>
           </button>
-          <div className="gp-cat-budget-acts">
-            {canEditForecast && catOpen && !editingForecast && !draftDirty && (
-              <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setEditingForecast(true)}>Edit forecast</Button>
-            )}
-            {isAdmin && (draftDirty || (canEditForecast && editingForecast)) && (draftDirty ? (
-              <>
-                <Button size="small" appearance="subtle" onClick={revertAllocs}>Discard</Button>
-                <Button size="small" appearance="primary" onClick={() => commitAllocs()}>Save forecast</Button>
-              </>
-            ) : (
-              <Button size="small" appearance="subtle" onClick={() => setEditingForecast(false)}>Done</Button>
-            ))}
-            {isAdmin && catOpen && addableYears.length > 0 && (
-              <Menu positioning="below-end">
-                <MenuTrigger disableButtonEnhancement>
-                  <Button appearance="subtle" size="small" icon={<Add16Regular />} className="gp-fy-add-btn" aria-label="Add fiscal year">FY</Button>
-                </MenuTrigger>
-                <MenuPopover>
-                  <MenuList>
-                    {addableYears.map((fy) => (
-                      <MenuItem key={fy} onClick={() => {
-                        setExtraYears((prev) => (prev.includes(fy) ? prev : [...prev, fy]));
-                        setYear(fy);
-                      }}>
-                        Add {fiscalLabel(fy)}
-                      </MenuItem>
-                    ))}
-                  </MenuList>
-                </MenuPopover>
-              </Menu>
-            )}
-          </div>
         </div>
         {catOpen && (
           <>
             <div className="gp-cat-budget-wrap">
 
-            {plan.multiYear && year === undefined && !isMultiFyEdit && (
+            {plan.multiYear && year === undefined && (
               <table className="gp-cat-budget-table gp-fy-summary-table" aria-label="Spending by fiscal year">
                 <thead>
                   <tr>
                     <th>Fiscal year</th>
-                    <th className="gp-cat-col-plan">Forecast</th>
+                    <th>Estimates</th>
                     <th>Committed</th>
-                    <th>Available</th>
                     <th>Spent</th>
-                    <th>Left</th>
+                    <th>Remaining</th>
                   </tr>
                 </thead>
                 <tbody>
                   {plan.byYear.map((y) => {
-                    const avail = y.hasForecast ? roundCents(y.forecast - y.committed) : undefined;
+                    const fyEst = estByYear.byYear[y.fy] ?? 0;
                     return (
                     <tr key={y.fy} className={y.overspent ? "is-over" : undefined} onClick={() => setYear(y.fy)}>
                       <td>
@@ -527,9 +358,8 @@ export function SpendingTab({
                           {y.label}
                         </button>
                       </td>
-                      <td className="gp-cat-col-plan">{y.hasForecast ? money(y.forecast) : "—"}</td>
+                      <td>{fyEst > 0 ? money(fyEst) : "—"}</td>
                       <td title={y.pending > 0 ? `+${money(y.pending)} pending` : undefined}>{money(y.committed)}</td>
-                      <td className={y.over ? "gp-cell-bad" : undefined}>{fmtSigned(avail)}</td>
                       <td>{money(y.spent)}</td>
                       <td className={y.overspent ? "gp-cell-bad" : undefined}>
                         {y.overspent && <Warning16Regular aria-label="Spent exceeds committed" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
@@ -542,11 +372,8 @@ export function SpendingTab({
                 <tfoot>
                   <tr>
                     <td>Total</td>
-                    <td className="gp-cat-col-plan">{plan.totals.hasAllocations ? money(plan.totals.totalAllocated) : "—"}</td>
+                    <td>{estByYear.total > 0 ? money(estByYear.total) : "—"}</td>
                     <td>{money(plan.totals.committed)}</td>
-                    <td className={plan.totals.over ? "gp-cell-bad" : undefined}>
-                      {fmtSigned(plan.totals.hasAllocations ? roundCents(plan.totals.totalAllocated - plan.totals.committed) : undefined)}
-                    </td>
                     <td>{money(plan.totals.spent)}</td>
                     <td className={plan.totals.overspent ? "gp-cell-bad" : undefined}>
                       {plan.totals.overspent && <Warning16Regular aria-label="Spent exceeds committed" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
@@ -557,113 +384,20 @@ export function SpendingTab({
               </table>
             )}
 
-            {plan.hasLegacyUnassigned && year === undefined && isAdmin && (
-              <div className="gp-fy-note">
-                <span>Existing forecast isn&apos;t split by fiscal year yet. Select a year above to plan by FY, or</span>
-                <button type="button" className="gp-link-btn" onClick={() => assignLegacyToYear(plan.years[0])}>
-                  assign to {fiscalLabel(plan.years[0])}
-                </button>
-                <span>.</span>
-              </div>
-            )}
-
-            {isMultiFyEdit ? (
-              <table className="gp-cat-budget-table gp-fy-matrix-table" aria-label="Edit forecast by fiscal year">
-                <thead>
-                  <tr>
-                    <th>Category</th>
-                    {plan.byYear.map((y) => (
-                      <th key={y.fy} className="gp-cat-col-plan">{y.shortLabel}</th>
-                    ))}
-                    <th>Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tableRows.map((r) => (
-                    <tr key={r.category}>
-                      <td>{r.label}</td>
-                      {plan.byYear.map((y) => {
-                        const draftVal = draftByYear[y.fy]?.lines[r.category] ?? "";
-                        return (
-                          <td key={y.fy} className="gp-cat-col-plan">
-                            <span className="gp-cat-plan-edit">
-                              <span className="gp-cat-plan-cur" aria-hidden="true">$</span>
-                              <input
-                                type="text"
-                                inputMode="decimal"
-                                className="gp-cat-plan-input"
-                                aria-label={`Forecast ${r.label} (${y.label})`}
-                                placeholder="—"
-                                value={draftVal}
-                                onFocus={(e) => e.currentTarget.select()}
-                                onChange={(e) => setDraftLine(y.fy, r.category, e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") { e.preventDefault(); commitAllocs(); }
-                                  else if (e.key === "Escape") { e.preventDefault(); revertAllocs(); (e.currentTarget as HTMLInputElement).blur(); }
-                                }}
-                              />
-                            </span>
-                          </td>
-                        );
-                      })}
-                      <td>{r.allocated !== undefined ? money(r.allocated) : "—"}</td>
-                    </tr>
-                  ))}
-                  <tr className="gp-cat-budget-sub">
-                    <td>Contingency</td>
-                    {plan.byYear.map((y) => (
-                      <td key={y.fy} className="gp-cat-col-plan">
-                        <span className="gp-cat-plan-edit">
-                          <span className="gp-cat-plan-cur" aria-hidden="true">$</span>
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            className="gp-cat-plan-input"
-                            aria-label={`Forecast Contingency (${y.label})`}
-                            placeholder="—"
-                            value={draftByYear[y.fy]?.contingency ?? ""}
-                            onFocus={(e) => e.currentTarget.select()}
-                            onChange={(e) => setDraftContingency(y.fy, e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") { e.preventDefault(); commitAllocs(); }
-                              else if (e.key === "Escape") { e.preventDefault(); revertAllocs(); (e.currentTarget as HTMLInputElement).blur(); }
-                            }}
-                          />
-                        </span>
-                      </td>
-                    ))}
-                    <td>{tableCont !== undefined ? money(tableCont) : "—"}</td>
-                  </tr>
-                </tbody>
-                <tfoot>
-                  <tr>
-                    <td>Total</td>
-                    {plan.byYear.map((y) => (
-                      <td key={y.fy} className="gp-cat-col-plan">{y.hasForecast ? money(y.forecast) : "—"}</td>
-                    ))}
-                    <td>{tableForecast !== undefined ? money(tableForecast) : "—"}</td>
-                  </tr>
-                </tfoot>
-              </table>
-            ) : (
             <table className="gp-cat-budget-table" aria-label={activeFyPlan ? `By category (${activeFyPlan.label})` : "By category"}>
               <thead>
                 <tr>
                   <th>Category</th>
-                  <th className="gp-cat-col-plan" title={editingFy !== undefined ? `Editable forecast (${fiscalLabel(editingFy)})` : "Sum of fiscal year forecasts"}>
-                    Forecast <span className="gp-cat-col-tag">{activeFyPlan ? activeFyPlan.shortLabel : plan.multiYear ? "All FYs" : fiscalLabel(plan.years[0], true)}</span>
-                  </th>
+                  <th>Estimates</th>
                   <th>Committed</th>
-                  <th>Available</th>
                   <th>Spent</th>
-                  <th>Left</th>
+                  <th>Remaining</th>
                 </tr>
               </thead>
               <tbody>
                 {tableRows.map((r) => {
                   const active = catFilter === r.category;
-                  const draftVal = editingFy !== undefined ? (draftByYear[editingFy]?.lines[r.category] ?? "") : "";
-                  const avail = r.allocated !== undefined ? roundCents(r.allocated - r.committed) : undefined;
+                  const catEst = estByCat.byCategory[r.category] ?? 0;
                   return (
                     <tr key={r.category} className={(active ? "is-active" : "") + (r.overspent ? " is-over" : "")}
                       onClick={() => setCatFilter(active ? undefined : r.category)}>
@@ -673,31 +407,8 @@ export function SpendingTab({
                           {r.label}
                         </button>
                       </td>
-                      <td className="gp-cat-col-plan" onClick={showForecastInputs ? (e) => e.stopPropagation() : undefined}>
-                        {showForecastInputs && editingFy !== undefined ? (
-                          <span className="gp-cat-plan-edit">
-                            <span className="gp-cat-plan-cur" aria-hidden="true">$</span>
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              className="gp-cat-plan-input"
-                              aria-label={`Forecast ${r.label} (${fiscalLabel(editingFy)})`}
-                              placeholder="—"
-                              value={draftVal}
-                              onFocus={(e) => e.currentTarget.select()}
-                              onChange={(e) => setDraftLine(editingFy, r.category, e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") { e.preventDefault(); commitAllocs(); }
-                                else if (e.key === "Escape") { e.preventDefault(); revertAllocs(); (e.currentTarget as HTMLInputElement).blur(); }
-                              }}
-                            />
-                          </span>
-                        ) : (
-                          r.allocated !== undefined ? money(r.allocated) : "—"
-                        )}
-                      </td>
+                      <td>{catEst > 0 ? money(catEst) : "—"}</td>
                       <td title={r.pending > 0 ? `+${money(r.pending)} pending` : undefined}>{money(r.committed)}</td>
-                      <td className={r.over ? "gp-cell-bad" : undefined}>{fmtSigned(avail)}</td>
                       <td>{money(r.spent)}</td>
                       <td className={r.overspent ? "gp-cell-bad" : undefined}>
                         {r.overspent && <Warning16Regular aria-label="Spent exceeds committed" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
@@ -706,33 +417,10 @@ export function SpendingTab({
                     </tr>
                   );
                 })}
-                {(showForecastInputs || tableCont !== undefined) && (
+                {estByCat.uncategorized > 0 && (
                   <tr className="gp-cat-budget-sub">
-                    <td>Contingency</td>
-                    <td className="gp-cat-col-plan">
-                      {showForecastInputs && editingFy !== undefined ? (
-                        <span className="gp-cat-plan-edit">
-                          <span className="gp-cat-plan-cur" aria-hidden="true">$</span>
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            className="gp-cat-plan-input"
-                            aria-label={`Forecast Contingency (${fiscalLabel(editingFy)})`}
-                            placeholder="—"
-                            value={draftByYear[editingFy]?.contingency ?? ""}
-                            onFocus={(e) => e.currentTarget.select()}
-                            onChange={(e) => setDraftContingency(editingFy, e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") { e.preventDefault(); commitAllocs(); }
-                              else if (e.key === "Escape") { e.preventDefault(); revertAllocs(); (e.currentTarget as HTMLInputElement).blur(); }
-                            }}
-                          />
-                        </span>
-                      ) : (
-                        money(tableCont ?? 0)
-                      )}
-                    </td>
-                    <td>—</td>
+                    <td>Uncategorized</td>
+                    <td>{money(estByCat.uncategorized)}</td>
                     <td>—</td>
                     <td>—</td>
                     <td>—</td>
@@ -742,28 +430,16 @@ export function SpendingTab({
               <tfoot>
                 <tr>
                   <td>{activeFyPlan ? `Total (${activeFyPlan.shortLabel})` : "Total"}</td>
-                  <td className="gp-cat-col-plan">{tableForecast !== undefined ? money(tableForecast) : "—"}</td>
+                  <td>{estByCat.total > 0 ? money(estByCat.total) : "—"}</td>
                   <td>{money(tableCommitted)}</td>
-                  <td className={tableOver ? "gp-cell-bad" : undefined}>{fmtSigned(tableAvailable)}</td>
                   <td>{money(tableSpent)}</td>
                   <td className={tableOverspent ? "gp-cell-bad" : undefined}>
                     {tableOverspent && <Warning16Regular aria-label="Spent exceeds committed" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
-                    {fmtSigned(tableLeft)}
+                    {fmtSigned(tableRemaining)}
                   </td>
                 </tr>
-                {!activeFyPlan && (plan.totals.hasAllocations || isAdmin) && b.budget > 0 && plan.totals.totalAllocated !== b.budget && (
-                  <tr className="gp-cat-budget-foot-sub">
-                    <td>{plan.totals.unallocated < 0 ? "Over-allocated vs budget" : "Unallocated vs budget"}</td>
-                    <td className="gp-cat-col-plan">
-                      {plan.totals.unallocated < 0 ? `-${money(-plan.totals.unallocated)}` : money(plan.totals.unallocated)}
-                    </td>
-                    <td colSpan={4} />
-                  </tr>
-                )}
               </tfoot>
             </table>
-            )}
-            {allocErr && <div className="gp-cat-alloc-err" role="alert">{allocErr}</div>}
           </div>
           </>
         )}
@@ -807,7 +483,7 @@ export function SpendingTab({
             <Menu positioning="below-end">
               <MenuTrigger disableButtonEnhancement>
                 <Button size="small" appearance="subtle" icon={<ChevronDown16Regular />} iconPosition="after" className="gp-spend-sort-btn">
-                  Sort: {reqSort === "recent" ? "Newest" : reqSort === "amount" ? "Amount" : reqSort === "spent" ? "Spent" : "Left"}
+                  Sort: {reqSort === "recent" ? "Newest" : reqSort === "amount" ? "Amount" : reqSort === "spent" ? "Spent" : "Remaining"}
                 </Button>
               </MenuTrigger>
               <MenuPopover>
@@ -815,7 +491,7 @@ export function SpendingTab({
                   <MenuItemRadio name="sort" value="recent">Newest</MenuItemRadio>
                   <MenuItemRadio name="sort" value="amount">Largest amount</MenuItemRadio>
                   <MenuItemRadio name="sort" value="spent">Most spent</MenuItemRadio>
-                  <MenuItemRadio name="sort" value="left">Most left</MenuItemRadio>
+                  <MenuItemRadio name="sort" value="left">Most remaining</MenuItemRadio>
                 </MenuList>
               </MenuPopover>
             </Menu>
@@ -850,7 +526,7 @@ export function SpendingTab({
                     <th className="gp-col-lg">Vendor</th>
                     <th className="gp-col-num">Amount</th>
                     <th className="gp-col-num">Spent</th>
-                    <th className="gp-col-num gp-col-md">Left</th>
+                    <th className="gp-col-num gp-col-md">Remaining</th>
                     <th className="gp-col-act" aria-label="Actions" />
                   </tr>
                 </thead>

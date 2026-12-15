@@ -65,6 +65,8 @@ export interface GateCriterion {
   estimate?: number;
   /** Optional target fiscal year by start year (2026 = FY 2026-27, 2027 = FY 2027-28). */
   targetFy?: number;
+  /** Optional spending category (BudgetLineCategory choice). */
+  budgetLine?: number;
 }
 export type GateRequirement = GateCriterion;
 

@@ -7,7 +7,7 @@ import { ArrowUndo16Regular, Checkmark16Regular, CheckmarkCircle16Filled, Chevro
 import { useState } from "react";
 import { tempId } from "../data/store.ts";
 import {
-  BUILD_ROUTE_LABEL, CommentTarget, CRITERION_LABEL, CriterionStatus, PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType, RECORD_STATUS_LABEL
+  BUDGET_LINE_LABEL, BUILD_ROUTE_LABEL, CommentTarget, CRITERION_LABEL, CriterionStatus, PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
 import { daysBetween, fiscalLabel, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
 import {
@@ -501,6 +501,7 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
               : <span className="gp-muted">—</span>}
           </dd>
         </div>
+        <div><dt>Category</dt><dd>{r.budgetLine !== undefined ? (BUDGET_LINE_LABEL[r.budgetLine] ?? <span className="gp-muted">—</span>) : <span className="gp-muted">—</span>}</dd></div>
         <div><dt>Build plan</dt><dd>{r.buildRoute !== undefined ? BUILD_ROUTE_LABEL[r.buildRoute] : <span className="gp-muted">—</span>}</dd></div>
         <div><dt>FY</dt><dd>{r.targetFy !== undefined ? fiscalLabel(r.targetFy) : <span className="gp-muted">—</span>}</dd></div>
         <div><dt>Estimate</dt><dd className="gp-num">{r.estimate !== undefined ? money(r.estimate) : <span className="gp-muted">—</span>}</dd></div>
