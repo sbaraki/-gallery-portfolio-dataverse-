@@ -349,6 +349,7 @@ export function ProjectModal({
   const headRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const footRef = useRef<HTMLElement>(null);
+  const titleId = useId();
   const hadSheetOnMount = useRef(!!sheet);
   useEffect(() => {
     if (hadSheetOnMount.current) return;
@@ -388,11 +389,47 @@ export function ProjectModal({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [sheet, leaving, close]);
 
+  if (!compact) {
+    return (
+      <>
+        <section className="gp-project-page" aria-label={ariaLabel} aria-labelledby={ariaLabel ? undefined : titleId}>
+          <div className="gp-pm-top" ref={headRef}>
+            <header className="gp-pm-head">
+              <div className="gp-pm-head-main">
+                <h1 id={titleId} className="gp-modal-title" tabIndex={-1}>{title}</h1>
+                {(crumb || subtitle) && (
+                  <div className="gp-modal-sub gp-pm-sub">
+                    {crumb}
+                    {crumb && subtitle && <span className="gp-crumb-sep" aria-hidden="true">·</span>}
+                    {subtitle}
+                  </div>
+                )}
+              </div>
+              <div className="gp-modal-tools">
+                {actions}
+                <Tooltip content="Back to Roadmap (Esc)" relationship="label">
+                  <Button appearance="subtle" icon={<Dismiss20Regular />} aria-label="Close" onClick={close} />
+                </Tooltip>
+              </div>
+            </header>
+            {strip}
+          </div>
+          <div className="gp-pm-body">
+            <div className="gp-pm-content" ref={contentRef}>{children}</div>
+            {sheet}
+          </div>
+          {foot !== undefined && <footer className="gp-modal-foot" ref={footRef}>{foot}</footer>}
+        </section>
+        {leaving && <DiscardDialog onDiscard={onClose} onKeep={() => setLeaving(false)} />}
+      </>
+    );
+  }
+
   return (
     <>
       <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !(sheet && d.type === "escapeKeyDown")) close(); }}>
         <DialogSurface
-          className={"gp-modal gp-project-modal" + (compact ? " is-compact" : "")}
+          className="gp-modal gp-project-modal is-compact"
           aria-label={ariaLabel}
         >
           <div className="gp-pm-top" ref={headRef}>

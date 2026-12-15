@@ -25,7 +25,6 @@ import { SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.t
 import type { Ctx } from "./ctx.ts";
 import { inspectorOfRoute, type ProjectTab } from "./route.ts";
 import { PlanTab } from "./PlanTab.tsx";
-import { ComponentsTab } from "./ComponentsTab.tsx";
 import { SpendingTab, type LineEdit } from "./SpendingTab.tsx";
 
 /** Concise subtitle for the Project Modal header: open-to-public dates pill. */
@@ -87,27 +86,22 @@ export interface ProjectTabCounts {
   raidAlerts: number;
   spending: number;
   waitingSpend: number;
-  components?: number;
 }
 
 const TAB_ITEMS: { value: ProjectTab; label: string }[] = [
   { value: "plan", label: "Plan" },
-  { value: "components", label: "Components" },
   { value: "spending", label: "Spending" },
   { value: "raid", label: "Log" }
 ];
 
-/** Top horizontal tab bar inside the Project Modal left workspace column. */
+/** Top horizontal tab bar inside the Project workspace. */
 export function ProjectTabRail({ tab, counts, onSelect }: {
   tab: ProjectTab;
   counts: ProjectTabCounts;
   onSelect(t: ProjectTab): void;
 }) {
-  const selectedTab: ProjectTab = tab === "components" || tab === "spending" || tab === "raid" ? tab : "plan";
+  const selectedTab: ProjectTab = tab === "spending" || tab === "raid" ? tab : "plan";
   const badgeFor = (v: ProjectTab): { count: number; tone: "bad" | "due" | "muted" } | undefined => {
-    if (v === "components" && (counts.components ?? 0) > 0) {
-      return { count: counts.components!, tone: "muted" };
-    }
     if (v === "raid" && counts.openRaid > 0) {
       return { count: counts.openRaid, tone: counts.raidAlerts > 0 ? "bad" : "muted" };
     }
@@ -166,9 +160,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
   const [spendExpanded, setSpendExpanded] = useState<Set<string>>(() => new Set());
   const [planCompFilter, setPlanCompFilter] = useState<string>();
   const team = useMemo(() => teamOf(data, project.id), [data, project.id]);
-  const compCount = useMemo(() => data.components.filter((c) => c.projectId === project.id).length, [data.components, project.id]);
-  const tabCounts = useMemo(() => ({ ...counts, components: compCount }), [counts, compCount]);
-  const activeTab: ProjectTab = tab === "components" || tab === "spending" || tab === "raid" ? tab : "plan";
+  const activeTab: ProjectTab = tab === "spending" || tab === "raid" ? tab : "plan";
 
   useEffect(() => {
     setRaidFilter("open");
@@ -184,7 +176,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
     <div className="gp-pm-split">
       <div className="gp-pm-left">
         <div className="gp-pm-tabs">
-          <ProjectTabRail tab={activeTab} counts={tabCounts} onSelect={onTabChange} />
+          <ProjectTabRail tab={activeTab} counts={counts} onSelect={onTabChange} />
           <Button
             size="small"
             appearance="subtle"
@@ -214,19 +206,6 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
                 onOpenSpending={() => onTabChange("spending")} onAddPhase={onAddPhase} onEditGate={onEditGate} onLogItem={onNewRaid}
                 componentFilter={planCompFilter} onComponentFilter={setPlanCompFilter}
               />
-            )}
-            {activeTab === "components" && (
-              <>
-                <h2 className="gp-sr-only">Components</h2>
-                <ComponentsTab
-                  ctx={ctx}
-                  project={project}
-                  onJumpToPlan={(compId) => {
-                    setPlanCompFilter(compId);
-                    onTabChange("plan");
-                  }}
-                />
-              </>
             )}
             {activeTab === "spending" && (
               <>

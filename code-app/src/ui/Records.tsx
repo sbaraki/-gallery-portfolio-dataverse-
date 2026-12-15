@@ -296,7 +296,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 
     const inferredSubTab: ProjectTab = open.type === "request" ? "spending" : open.type === "raid" ? "raid" : "plan";
     const rawTab = open.type === "project" ? (open.tab ?? "plan") : inferredSubTab;
-    const activeTab: ProjectTab = rawTab === "components" || rawTab === "spending" || rawTab === "raid" ? rawTab : "plan";
+    const activeTab: ProjectTab = rawTab === "spending" || rawTab === "raid" ? rawTab : "plan";
 
     const view = projectView(data, project, today, programme.end);
     const approvedRequests = view.expenses.filter(canLogExpenses);

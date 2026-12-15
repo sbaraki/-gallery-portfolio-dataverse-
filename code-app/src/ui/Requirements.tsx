@@ -155,54 +155,28 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder
 type ItemDraft = { name: string; category: string; due: string; description: string; componentId?: string };
 
 /** Lightweight 1-line quick-add for adding checklist items inline without inflating the phase card. */
-function QuickAddChecklistItem({ components, defaultComponentId, onSave, onCancel }: {
-  components: readonly Component[]; defaultComponentId?: string;
+function QuickAddChecklistItem({ defaultComponentId, onSave, onCancel }: {
+  components?: readonly Component[]; defaultComponentId?: string;
   onSave(d: ItemDraft): boolean; onCancel(): void;
 }) {
   const [name, setName] = useState("");
   const [due, setDue] = useState("");
-  const [componentId, setComponentId] = useState(defaultComponentId ?? "");
-  const [withDd, setWithDd] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const submit = () => {
     if (!name.trim()) return;
-    const description = withDd ? formatSuccessCriteriaItems(DD_HANDOFF_CRITERIA.map((text) => ({ text, done: false }))) ?? "" : "";
-    if (onSave({ name, category: withDd ? "DD handoff" : "", due, description, componentId: componentId || undefined })) {
+    if (onSave({ name, category: "", due, description: "", componentId: defaultComponentId || undefined })) {
       setName("");
       setDue("");
-      setWithDd(false);
       inputRef.current?.focus();
     }
   };
-  const pickedComp = components.find((c) => c.id === componentId);
   return (
     <form className="gp-check-quickadd" aria-label="New checklist item" onSubmit={(e) => { e.preventDefault(); submit(); }}
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}>
       <Input ref={inputRef} size="small" autoFocus className="gp-check-quickadd-name" placeholder="Checklist item" aria-label="Checklist item"
         value={name} onChange={(_, d) => setName(d.value)} />
-      {components.length > 0 && (
-        <Dropdown
-          size="small"
-          className="gp-check-quickadd-comp"
-          aria-label="Component"
-          placeholder="Component"
-          value={pickedComp ? (pickedComp.code ?? pickedComp.name) : ""}
-          selectedOptions={[componentId]}
-          onOptionSelect={(_, d) => setComponentId(d.optionValue ?? "")}
-        >
-          <Option value="">No component</Option>
-          {components.map((c) => (
-            <Option key={c.id} value={c.id} text={c.code ? `${c.code} · ${c.name}` : c.name}>
-              {c.code ? `${c.code} · ${c.name}` : c.name}
-            </Option>
-          ))}
-        </Dropdown>
-      )}
       <Input size="small" type="date" className="gp-check-form-due" aria-label="Due date"
         value={due} onChange={(_, d) => setDue(d.value)} />
-      <Tooltip content="Include the 4 standard DD handoff success criteria" relationship="description">
-        <Checkbox size="medium" checked={withDd} onChange={(_, d) => setWithDd(!!d.checked)} label="DD criteria" />
-      </Tooltip>
       <Button size="small" appearance="primary" type="submit" disabled={!name.trim()}>Add</Button>
       <Button size="small" appearance="subtle" onClick={onCancel}>Cancel</Button>
     </form>

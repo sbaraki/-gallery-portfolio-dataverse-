@@ -21,6 +21,7 @@ import { ItemLink, Person } from "./bits.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { AddPhaseForm, combine, ConfirmDialog, GateForm, SaveTemplateDialog } from "./setupForms.tsx";
 import { Requirements } from "./Requirements.tsx";
+import { ComponentsSection } from "./ComponentsTab.tsx";
 import { useLiveGrid } from "./LiveGrid.tsx";
 
 type Confirm = { title: string; body?: string; action: string; run(): void };
@@ -173,6 +174,13 @@ export function PlanTab({ ctx, project, programme, alerts, onAddPhase, onEditGat
             onAddGate={(pl) => run(`Gate added to ${pl.phase.name}`, addGate(pl.phase, data, tempId, PHASE_FORUM(programme)), "customizer")} />
         )}
       </section>
+
+      <ComponentsSection
+        ctx={ctx}
+        project={project}
+        activeComponentId={componentFilter}
+        onSelectComponent={(id) => onComponentFilter?.(id)}
+      />
 
       {adding && <AddPhaseForm ctx={ctx} project={project} onCancel={() => setAdding(false)} />}
       {savingTemplate && <SaveTemplateDialog ctx={ctx} project={project} onCancel={() => setSavingTemplate(false)} />}

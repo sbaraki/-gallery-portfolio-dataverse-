@@ -191,7 +191,7 @@ body { background: var(--gp-page, #fafafa); }
 /* ----------------------------------------------------------------- layout */
 /* Clip at the screen edge: Fluent's inline drawer keeps its 592px "medium" footprint for layout even when narrowed to
    420px, which otherwise adds a page-wide horizontal scrollbar under the roadmap. Content scrolls inside its own panes. */
-.gp-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.gp-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* Portfolio, project and settings pages sit on a darker canvas so their white panels read as panels. */
 
 .gp-main { flex: 1; display: flex; min-height: 0; overflow: clip; }
@@ -4539,152 +4539,39 @@ button.gp-req-raidlink.is-closed {
   gap: 6px;
 }
 
-/* Gate View (Executive / Manager view) */
-.gp-gate-view {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.gp-gv-framing {
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--gp-brand-soft);
-  border: 1px solid color-mix(in srgb, var(--gp-brand) 24%, transparent);
-  font-size: 12.5px;
-  line-height: 1.45;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.gp-gv-conf-mix {
-  font-size: 12px;
-  color: var(--gp-muted);
-}
-.gp-gv-ready-card {
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--gp-line);
+.gp-project-page {
+  --gp-modal-x: 28px;
+  position: absolute;
+  inset: 0;
+  z-index: 10;
   background: var(--gp-surface);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-.gp-gv-ready-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.gp-gv-ready-title {
-  font-weight: 600;
-  font-size: 13px;
-}
-.gp-gv-ready-stat {
-  font-size: 12px;
-  color: var(--gp-muted);
-}
-.gp-gv-bar {
-  height: 8px;
-  border-radius: 999px;
-  background: var(--gp-canvas);
-  border: 1px solid var(--gp-line-soft);
   overflow: hidden;
 }
-.gp-gv-bar-fill {
-  height: 100%;
-  background: #0e6b2d;
-  border-radius: 999px;
-  transition: width 180ms ease;
+.gp-project-page .gp-pm-left-scroll > .gp-project-tab {
+  max-width: 1240px;
+  width: 100%;
+  margin: 0 auto;
 }
-.gp-gv-fy-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 10px;
-}
-.gp-gv-fy-card {
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--gp-line);
-  background: var(--gp-surface);
-}
-.gp-gv-fy-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-.gp-gv-fy-head h4 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-}
-.gp-gv-fy-metrics {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px 12px;
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-.gp-gv-fy-metrics dt {
-  font-size: 11px;
-  color: var(--gp-muted);
-}
-.gp-gv-fy-metrics dd {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-.gp-gv-exceptions h4 {
-  margin: 0 0 8px;
-  font-size: 13px;
-  font-weight: 600;
-}
-.gp-gv-exc-detail {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-}
-.gp-gv-open-list {
-  margin: 2px 0 0;
-  padding-left: 16px;
-  font-size: 12px;
+@media (max-width: 680px) {
+  .gp-project-page { --gp-modal-x: 16px; }
 }
 
-/* Spending 4-layer FY variance strip */
+.gp-comp-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--gp-line);
+}
+.gp-comp-pill.is-btn {
+  cursor: pointer;
+  font-family: inherit;
+}
+.gp-comp-pill.is-btn.is-active {
+  background: var(--gp-brand);
+  color: #fff;
+  border-color: var(--gp-brand);
+}
 .gp-spend-fy-bar {
   margin: 0 0 10px;
 }
-.gp-variance-strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 8px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--gp-line-soft);
-}
-.gp-var-item {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  background: var(--gp-canvas);
-}
-.gp-var-label {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--gp-text);
-}
-.gp-var-hint {
-  font-size: 10.5px;
-  color: var(--gp-muted);
-}
-.gp-var-val {
-  margin-top: 2px;
-  font-size: 13.5px;
-  font-variant-numeric: tabular-nums;
-}
-.gp-var-val.is-bad { color: #b42318; }
-.gp-var-val.is-warn { color: #8a5700; }

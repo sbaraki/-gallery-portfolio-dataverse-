@@ -425,23 +425,18 @@ export function SpendingTab({
         ))}
       </div>
 
-      <section className="gp-sb-budget gp-kpi-strip" aria-label="Four-layer budget summary">
-        <dl className="gp-kpi-grid gp-four-layer-grid">
+      <section className="gp-sb-budget gp-kpi-strip" aria-label="Budget summary">
+        <dl className="gp-kpi-grid">
           <div className="gp-kpi">
             <dt>Budget</dt>
             <dd>{layers.budget !== undefined && layers.budget > 0 ? money(layers.budget) : "—"}</dd>
           </div>
           <div className="gp-kpi">
-            <dt>Component estimates</dt>
-            <dd>
-              {money(layers.estimate)}
-              {layers.componentCount > 0 && (
-                <span className="gp-kpi-sub">{layers.componentCount} {layers.componentCount === 1 ? "component" : "components"} · planning</span>
-              )}
-            </dd>
+            <dt>Estimates</dt>
+            <dd>{layers.estimate > 0 ? money(layers.estimate) : "—"}</dd>
           </div>
           <div className="gp-kpi">
-            <dt>Committed (EO approved)</dt>
+            <dt>Committed</dt>
             <dd>
               {money(layers.committed)}
               {layers.pending > 0 && <span className="gp-kpi-sub">+{money(layers.pending)} pending</span>}
@@ -455,29 +450,6 @@ export function SpendingTab({
             </dd>
           </div>
         </dl>
-        <div className="gp-variance-strip" aria-label="Key spending variances">
-          <div className="gp-var-item">
-            <span className="gp-var-label">Budget vs. Estimate</span>
-            <span className="gp-var-hint">Scope affordability</span>
-            <strong className={"gp-var-val" + (layers.budgetVsEstimate !== undefined && layers.budgetVsEstimate < 0 ? " is-bad" : "")}>
-              {fmtSigned(layers.budgetVsEstimate)}
-            </strong>
-          </div>
-          <div className="gp-var-item">
-            <span className="gp-var-label">Estimate vs. Committed</span>
-            <span className="gp-var-hint">Unapproved exposure</span>
-            <strong className={"gp-var-val" + (layers.estimateVsCommitted > 0 ? " is-warn" : "")}>
-              {fmtSigned(layers.estimateVsCommitted)}
-            </strong>
-          </div>
-          <div className="gp-var-item">
-            <span className="gp-var-label">Committed vs. Spent</span>
-            <span className="gp-var-hint">FY-end burn risk</span>
-            <strong className={"gp-var-val" + (layers.committedVsSpent < 0 ? " is-bad" : "")}>
-              {fmtSigned(layers.committedVsSpent)}
-            </strong>
-          </div>
-        </div>
         {b.budget > 0 && year === undefined && (
           <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
         )}

@@ -458,17 +458,17 @@ export function App({ source }: { source: Source }) {
       <main className="gp-body">
         <RoadmapScreen ctx={ctx} route={route} active
           railOpen={!!overlayRecord} workOpen={workOpen} onToggleWork={toggleWork} editingDates={editingDates} />
+        {overlayRecord && (
+          <ErrorBoundary scope="modal" resetKey={`${overlayRecord.type}:${overlayRecord.id}`} recoverLabel="Back to Roadmap"
+            onRecover={closeModal}>
+            <OpenRecord key={`${overlayRecord.type}:${overlayRecord.id}`} ctx={ctx} open={overlayRecord}
+              onClose={closeModal}
+              onBackToProject={backToProject} fromMyWork={fromMyWork || routeWork} onReturnMyWork={returnToMyWork} />
+          </ErrorBoundary>
+        )}
       </main>
       {workOpen && !overlayRecord && (
         <MyWorkSidebar ctx={ctx} projectIds={shownProjectIds} onClose={() => toggleWork(false)} />
-      )}
-      {overlayRecord && (
-        <ErrorBoundary scope="modal" resetKey={`${overlayRecord.type}:${overlayRecord.id}`} recoverLabel="Close modal"
-          onRecover={closeModal}>
-          <OpenRecord key={`${overlayRecord.type}:${overlayRecord.id}`} ctx={ctx} open={overlayRecord}
-            onClose={closeModal}
-            onBackToProject={backToProject} fromMyWork={fromMyWork || routeWork} onReturnMyWork={returnToMyWork} />
-        </ErrorBoundary>
       )}
       {creating && (
         <NewProjectForm ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
