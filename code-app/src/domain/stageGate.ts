@@ -631,7 +631,6 @@ export function recordDecision(plan: PhasePlan, programme: Programme, input: Dec
   if (input.today && input.date > input.today) return { ok: false, reason: "A decision can't be dated in the future." };
   const validDecisions: number[] = [GateDecisionValue.Approved, GateDecisionValue.Conditional, GateDecisionValue.Hold, GateDecisionValue.Recycle];
   if (!validDecisions.includes(input.decision)) return { ok: false, reason: "Choose a valid decision." };
-  const a = plan.assessment!;
   const passesNow = input.decision === GateDecisionValue.Approved || input.decision === GateDecisionValue.Conditional;
   if (!passesNow && isGateOpen(gate)) {
     const later = programme.phases.slice(plan.index + 1).find((x) =>
@@ -640,11 +639,6 @@ export function recordDecision(plan: PhasePlan, programme: Programme, input: Dec
   }
   const needsWhy = input.decision !== GateDecisionValue.Approved;
   if (needsWhy && !input.rationale?.trim()) return { ok: false, reason: "Add a reason." };
-  if (input.decision === GateDecisionValue.Approved && a.blockers.length) {
-    // Say "not met" and "pending" apart: a pending criterion hasn't failed, it just isn't settled yet.
-    const counts = [a.notMet ? `${a.notMet} incomplete` : "", a.pending ? `${a.pending} open` : ""].filter(Boolean).join(", ");
-    return { ok: false, reason: `${counts}: ${a.blockers.map((b) => b.name).join("; ")}.` };
-  }
   if (!input.by.trim()) return { ok: false, reason: "Add who decided." };
   const status = input.decision === GateDecisionValue.Approved || input.decision === GateDecisionValue.Conditional ? GateStatus.Passed
     : input.decision === GateDecisionValue.Recycle ? GateStatus.Failed : GateStatus.InReview;

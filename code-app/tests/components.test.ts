@@ -194,21 +194,21 @@ test("deliverables stay editable across passed gates and sync deliverableStatus 
   assert.equal(rem.removes?.length, 2);
 });
 
-test("subtasks respect phase gate freeze and feed phase gate readiness", () => {
+test("subtasks stay editable independent of gate decisions while providing phase context", () => {
   const del: GateCriterion = { id: "d1", name: "Glass custom bonnet", gateId: "gt1", deliverableStatus: DeliverableStatus.InDesign };
   const passedGate: Gate = { id: "gt1", name: "Refinement gate", projectId: "p1", phaseId: "ph1", status: GateStatus.Passed, decision: GateDecisionValue.Approved };
   const openGate: Gate = { id: "gt2", name: "Final gate", projectId: "p1", phaseId: "ph2", status: GateStatus.Upcoming };
   const gateByPhase = new Map<string, Gate>([["ph1", passedGate], ["ph2", openGate]]);
 
-  const lockedSub = { id: "s1", name: "Refinement spec", requirementId: "d1", phaseId: "ph1", status: CheckStatus.Met };
-  const openSub = { id: "s2", name: "Final drawings", requirementId: "d1", phaseId: "ph2", status: CheckStatus.Open };
-  assert.equal(isSubtaskFrozen(lockedSub, gateByPhase), true);
-  assert.equal(isSubtaskFrozen(openSub, gateByPhase), false);
-  assert.equal(toggleSubtask(lockedSub, gateByPhase).ok, false);
-  assert.equal(toggleSubtask(openSub, gateByPhase).ok, true);
-  assert.equal(addSubtask(del, [], { name: "Late task", phaseId: "ph1" }, (p) => p, gateByPhase).ok, false);
+  const sub1 = { id: "s1", name: "Refinement spec", requirementId: "d1", phaseId: "ph1", status: CheckStatus.Met };
+  const sub2 = { id: "s2", name: "Final drawings", requirementId: "d1", phaseId: "ph2", status: CheckStatus.Open };
+  assert.equal(isSubtaskFrozen(sub1, gateByPhase), false);
+  assert.equal(isSubtaskFrozen(sub2, gateByPhase), false);
+  assert.equal(toggleSubtask(sub1, gateByPhase).ok, true);
+  assert.equal(toggleSubtask(sub2, gateByPhase).ok, true);
+  assert.equal(addSubtask(del, [], { name: "Follow-up task", phaseId: "ph1" }, (p) => p, gateByPhase).ok, true);
   assert.equal(addSubtask(del, [], { name: "Open task", phaseId: "ph2" }, (p) => p, gateByPhase).ok, true);
-  assert.equal(updateSubtask(openSub, { assignee: "Marcus Vance", due: "2027-01-10" }, gateByPhase).ok, true);
+  assert.equal(updateSubtask(sub2, { assignee: "Marcus Vance", due: "2027-01-10" }, gateByPhase).ok, true);
 
   const ix = indexPortfolio({
     phases: [
@@ -218,7 +218,7 @@ test("subtasks respect phase gate freeze and feed phase gate readiness", () => {
     gates: [passedGate, openGate],
     gateCriteria: [del],
     gateDecisions: [],
-    acceptanceCriteria: [lockedSub, openSub]
+    acceptanceCriteria: [sub1, sub2]
   });
   const prog = planProject(project, ix, "2026-12-15");
   assert.equal(prog.phases[0].assessment?.total, 1);

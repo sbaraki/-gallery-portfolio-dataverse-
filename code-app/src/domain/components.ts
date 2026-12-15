@@ -5,7 +5,7 @@
  */
 import {
   CheckStatus, CriterionStatus, DELIVERABLE_STATUS_LABEL, DeliverableStatus,
-  deliverableStatusOf, ExpenseStatus, GateDecisionValue, GateStatus
+  deliverableStatusOf, ExpenseStatus, GateStatus
 } from "./choices.ts";
 import { fiscalLabel, isFiscalYear, isISODay } from "./dates.ts";
 import {
@@ -110,20 +110,12 @@ export function effectiveDueOf(
   return { date: deliverable.due, source: "target" };
 }
 
-/** Whether a phase-tagged subtask is locked because its tagged phase's gate has been decided. */
+/** Gates are independent management decisions: subtasks are never frozen by gate decisions. */
 export function isSubtaskFrozen(
-  subtask: Pick<AcceptanceCriterion, "phaseId" | "status">,
-  gateByPhase?: ReadonlyMap<string, Gate>
+  _subtask: Pick<AcceptanceCriterion, "phaseId" | "status">,
+  _gateByPhase?: ReadonlyMap<string, Gate>
 ): boolean {
-  if (!subtask.phaseId || !gateByPhase) return false;
-  const g = gateByPhase.get(subtask.phaseId);
-  if (!g) return false;
-  const decided = g.status === GateStatus.Passed || g.status === GateStatus.Failed;
-  if (!decided) return false;
-  // Conditional pass leaves still-open subtasks workable until completed.
-  const conditional = g.status === GateStatus.Passed && g.decision === GateDecisionValue.Conditional;
-  if (conditional && !isSubtaskDone(subtask)) return false;
-  return true;
+  return false;
 }
 
 /** Move a Scope deliverable to a lifecycle status (Scoping / In Design / In Production / Complete). Never frozen by gates. */
@@ -308,19 +300,13 @@ export function addSubtask(
   existingSubtasks: readonly AcceptanceCriterion[],
   input: SubtaskInput,
   newId: NewId,
-  gateByPhase?: ReadonlyMap<string, Gate>
+  _gateByPhase?: ReadonlyMap<string, Gate>
 ): Outcome {
   const n = input.name.trim();
   if (!n) return no("Describe the subtask.");
   const due = input.due?.trim() || undefined;
   if (due && !isISODay(due)) return no("Pick a valid due date.");
   const phaseId = input.phaseId?.trim() || undefined;
-  if (phaseId && gateByPhase) {
-    const g = gateByPhase.get(phaseId);
-    if (g && (g.status === GateStatus.Passed || g.status === GateStatus.Failed)) {
-      return no(`${gateName(g)} has already been decided — pick an open phase or leave Phase blank.`);
-    }
-  }
   const assignee = input.assignee?.trim() || undefined;
   const sequence = Math.max(0, ...existingSubtasks.map((s) => s.sequence ?? 0)) + 1;
   return ok([], [`Subtask added to ${deliverable.name}.`], [{
@@ -338,12 +324,8 @@ export function addSubtask(
   }]);
 }
 
-/** Toggle a subtask's checkbox (Open <-> Met). Respects decided-gate freeze when tagged to a decided phase. */
-export function toggleSubtask(subtask: AcceptanceCriterion, gateByPhase?: ReadonlyMap<string, Gate>): Outcome {
-  if (isSubtaskFrozen(subtask, gateByPhase)) {
-    const g = subtask.phaseId ? gateByPhase?.get(subtask.phaseId) : undefined;
-    return no(`${g ? gateName(g) : "That phase's gate"} has been decided: its subtasks are locked as the gate record.`);
-  }
+/** Toggle a subtask's checkbox (Open <-> Met). Independent of gate decisions. */
+export function toggleSubtask(subtask: AcceptanceCriterion, _gateByPhase?: ReadonlyMap<string, Gate>): Outcome {
   const next = isSubtaskDone(subtask) ? CheckStatus.Open : CheckStatus.Met;
   return ok(
     [{ collection: "acceptanceCriteria", id: subtask.id, set: { status: next }, prev: { status: subtask.status } }],
@@ -351,16 +333,12 @@ export function toggleSubtask(subtask: AcceptanceCriterion, gateByPhase?: Readon
   );
 }
 
-/** Update a subtask's Task, Assignee, Due Date, or optional Phase tag. */
+/** Update a subtask's Task, Assignee, Due Date, or optional Phase tag. Independent of gate decisions. */
 export function updateSubtask(
   subtask: AcceptanceCriterion,
   input: Partial<SubtaskInput>,
-  gateByPhase?: ReadonlyMap<string, Gate>
+  _gateByPhase?: ReadonlyMap<string, Gate>
 ): Outcome {
-  if (isSubtaskFrozen(subtask, gateByPhase)) {
-    const g = subtask.phaseId ? gateByPhase?.get(subtask.phaseId) : undefined;
-    return no(`${g ? gateName(g) : "That phase's gate"} has been decided: its subtasks are locked as the gate record.`);
-  }
   const set: Partial<AcceptanceCriterion> = {};
   const prev: Partial<AcceptanceCriterion> = {};
   if ("name" in input) {
@@ -379,24 +357,14 @@ export function updateSubtask(
   }
   if ("phaseId" in input) {
     const p = input.phaseId?.trim() || undefined;
-    if (p && p !== subtask.phaseId && gateByPhase) {
-      const g = gateByPhase.get(p);
-      if (g && (g.status === GateStatus.Passed || g.status === GateStatus.Failed)) {
-        return no(`${gateName(g)} has already been decided — pick an open phase or leave Phase blank.`);
-      }
-    }
     if (p !== (subtask.phaseId || undefined)) { set.phaseId = p; prev.phaseId = subtask.phaseId; }
   }
   if (!Object.keys(set).length) return ok([], []);
   return ok([{ collection: "acceptanceCriteria", id: subtask.id, set, prev }], ["Subtask saved."]);
 }
 
-/** Remove a subtask. */
-export function removeSubtask(subtask: AcceptanceCriterion, gateByPhase?: ReadonlyMap<string, Gate>): Outcome {
-  if (isSubtaskFrozen(subtask, gateByPhase)) {
-    const g = subtask.phaseId ? gateByPhase?.get(subtask.phaseId) : undefined;
-    return no(`${g ? gateName(g) : "That phase's gate"} has been decided: its subtasks are locked as the gate record.`);
-  }
+/** Remove a subtask. Independent of gate decisions. */
+export function removeSubtask(subtask: AcceptanceCriterion, _gateByPhase?: ReadonlyMap<string, Gate>): Outcome {
   return ok([], [`Removed "${subtask.name}".`], [], [{ collection: "acceptanceCriteria", id: subtask.id }]);
 }
 

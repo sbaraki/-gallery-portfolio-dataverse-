@@ -1,11 +1,11 @@
 /** Unified Stage inspector body (Phase + closing Gate in one calm, distilled view).
  *  Compact status strip, crisp 2–3 cell metadata bar, requirements, phase milestones, and decisions trail.
  *  Routine edits swap in-place inside the docked rail; Record decision stays a single-layer centered decision dialog. */
-import { Button, Checkbox, Tooltip } from "@fluentui/react-components";
+import { Button, Checkbox } from "@fluentui/react-components";
 import { CheckmarkCircle16Filled, Circle16Regular, Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { DECIDED_LABEL, GateDecisionValue } from "../domain/choices.ts";
-import { isSubtaskDone, isSubtaskFrozen, toggleSubtask } from "../domain/components.ts";
+import { isSubtaskDone, toggleSubtask } from "../domain/components.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { gateTiming, sortCriteria, sortDecisions, type GateAssessment } from "../domain/stageGate.ts";
 import { gateTitle, ShowAll, useShowAll } from "./bits.tsx";
@@ -54,24 +54,49 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
     <div className={"gp-details gp-gate" + (canEdit ? " has-foot" : "")}>
       <StageStrip a={a} when={a.state === "hold" ? t.short : t.phrase} locked={plan.locked ? gateTitle(plan.waitsOn) : undefined} reason={reason} conditionsMet={conditionsMet} />
 
-      <section className="gp-sec gp-gate-req" aria-labelledby="gp-sec-req">
+      <section className="gp-sec" aria-labelledby="gp-sec-dec">
+        <h3 id="gp-sec-dec">Decisions</h3>
+        {trail.length > 0 ? (
+          <>
+            <ol className="gp-trail gp-trail-pills">
+              {(showAllDecisions ? trail : trail.slice(0, 1)).map((d, i) => (
+                <li key={d.id}>
+                  <span className="gp-trail-head">
+                    <span className={"gp-pill " + decisionPill(d.decision)}>{DECIDED_LABEL[d.decision ?? 0] ?? "Decision"}</span>
+                    <span className="gp-muted">{fmtDay(d.date, true)}{d.by ? ` · ${d.by}` : ""}</span>
+                  </span>
+                  {d.rationale && !(i === 0 && reason) && <span className="gp-trail-why">{d.rationale}</span>}
+                </li>
+              ))}
+            </ol>
+            <ShowAll more={trail.length - 1} total={trail.length} onShow={showAllDecisionsFn} />
+          </>
+        ) : (
+          <p className="gp-muted">No decision recorded yet.</p>
+        )}
+      </section>
+
+      <section className="gp-sec gp-sec-rule gp-gate-req" aria-labelledby="gp-sec-req">
         <h3 id="gp-sec-req">
-          {phaseSubtasks.length > 0 ? "Phase subtasks" : "Gate checklist"}
-          {a.notMet > 0 && <span className="gp-count is-bad">{a.notMet} incomplete</span>}
+          Scope context
+          {phaseSubtasks.length > 0 && (
+            <span className="gp-tab-head-count">
+              {phaseSubtasks.filter(isSubtaskDone).length}/{phaseSubtasks.length}
+            </span>
+          )}
         </h3>
         {g.criteriaNote && !phaseSubtasks.length && !legacyCriteria.length && <p className="gp-muted gp-small">{g.criteriaNote}</p>}
         {phaseSubtasks.length > 0 ? (
           <ul className="gp-req-list">
             {phaseSubtasks.map((sub) => {
               const done = isSubtaskDone(sub);
-              const frozen = isSubtaskFrozen(sub, ix.gateByPhase);
               const parent = deliverableById.get(sub.requirementId);
               const late = !done && !!sub.due && sub.due < today;
               return (
                 <li key={sub.id} className={"gp-req " + (done ? "is-met" : "is-open")}>
                   <div className="gp-req-row">
                     <div className="gp-req-lead">
-                      {canWork && !frozen ? (
+                      {canWork ? (
                         <Checkbox
                           className="gp-req-check"
                           checked={done}
@@ -83,11 +108,9 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
                           )}
                         />
                       ) : (
-                        <Tooltip content={frozen ? "Locked — gate decided" : (done ? "Complete" : "Open")} relationship="label">
-                          <span className={"gp-req-glyph " + (done ? "is-met" : "is-open")} aria-hidden="true">
-                            {done ? <CheckmarkCircle16Filled /> : <Circle16Regular />}
-                          </span>
-                        </Tooltip>
+                        <span className={"gp-req-glyph " + (done ? "is-met" : "is-open")} aria-hidden="true">
+                          {done ? <CheckmarkCircle16Filled /> : <Circle16Regular />}
+                        </span>
                       )}
                     </div>
                     <div className="gp-req-body">
@@ -118,33 +141,15 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
         ) : legacyCriteria.length > 0 ? (
           <Requirements ctx={ctx} gate={g} criteria={legacyCriteria} admin={canEdit} run={run} onSelect={onSelect} highlightId={selection.item} />
         ) : (
-          <p className="gp-reqs-empty">No subtasks tagged to this phase yet. Tag subtasks in Scope to track readiness here.</p>
+          <p className="gp-reqs-empty">No subtasks tagged to this phase yet. Tag subtasks in Scope to see them here for context.</p>
         )}
       </section>
-
-      {trail.length > 0 && (
-        <section className="gp-sec gp-sec-rule" aria-labelledby="gp-sec-dec">
-          <h3 id="gp-sec-dec">Decisions</h3>
-          <ol className="gp-trail gp-trail-pills">
-            {(showAllDecisions ? trail : trail.slice(0, 1)).map((d, i) => (
-              <li key={d.id}>
-                <span className="gp-trail-head">
-                  <span className={"gp-pill " + decisionPill(d.decision)}>{DECIDED_LABEL[d.decision ?? 0] ?? "Decision"}</span>
-                  <span className="gp-muted">{fmtDay(d.date, true)}{d.by ? ` · ${d.by}` : ""}</span>
-                </span>
-                {d.rationale && !(i === 0 && reason) && <span className="gp-trail-why">{d.rationale}</span>}
-              </li>
-            ))}
-          </ol>
-          <ShowAll more={trail.length - 1} total={trail.length} onShow={showAllDecisionsFn} />
-        </section>
-      )}
 
       {canEdit && (
         <div className="gp-panel-foot">
           {!plan.locked && (
             <Button appearance="primary" onClick={() => onDecide(plan, programme)}>
-              {a.open ? "Change decision" : "Close gate"}
+              {a.open ? "Change decision" : "Record decision"}
             </Button>
           )}
           {canSchedule && <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</Button>}

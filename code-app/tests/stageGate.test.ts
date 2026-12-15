@@ -205,8 +205,8 @@ test("decisions: rules for approve, conditional, hold; the trail gains an entry"
   const p = plan("prj-408");
   const impl = p.phases[3];
   const id = () => "new-1";
-  const approve = recordDecision(impl, p, { decision: GateDecisionValue.Approved, date: TODAY, by: "Committee" }, id);
-  assert.equal(approve.ok, false, "blocked criteria refuse an approval");
+  const approve = recordDecision(impl, p, { decision: GateDecisionValue.Approved, date: TODAY, by: "Committee", rationale: "Approved by management" }, id);
+  assert.equal(approve.ok, true, "management gate approval is independent of open scope subtasks");
   const noWhy = recordDecision(impl, p, { decision: GateDecisionValue.Conditional, date: TODAY, by: "Committee" }, id);
   assert.equal(noWhy.ok, false);
   const cond = recordDecision(impl, p, { decision: GateDecisionValue.Conditional, date: TODAY, by: "Committee", rationale: "Manual by Dec 15" }, id);
@@ -265,31 +265,14 @@ test("decisions: never dated in the future; a passed gate isn't un-passed under 
     "the latest decided gate can be reopened");
 });
 
-test("decisions: a refused approval says not met and pending apart", () => {
-  const pBase = plan("prj-408");
-  const implPhaseId = pBase.phases[3].phase.id;
-  // Mark one open subtask on Implementation as NotMet so we deterministically test both counts apart
-  let marked = false;
-  const modified = {
-    ...data,
-    acceptanceCriteria: data.acceptanceCriteria.map((s) => {
-      if (!marked && s.phaseId === implPhaseId && s.status !== CheckStatus.Met) {
-        marked = true;
-        return { ...s, status: CheckStatus.NotMet };
-      }
-      return s;
-    })
-  };
-  const p = planProject(modified.projects.find((x) => x.id === "prj-408")!, indexPortfolio(modified), TODAY);
+test("decisions: management approval succeeds independently even when scope subtasks are open", () => {
+  const p = plan("prj-408");
   const impl = p.phases[3];
-  const a = impl.assessment!;
-  const out = recordDecision(impl, p, { decision: GateDecisionValue.Approved, date: TODAY, by: "Committee" }, () => "n");
-  assert.equal(out.ok, false);
-  const reason = (out as { reason: string }).reason;
-  assert.match(reason, /1 incomplete, 3 open/);
-  if (a.pending) assert.match(reason, new RegExp(`${a.pending} open`));
-  if (a.notMet) assert.match(reason, new RegExp(`${a.notMet} incomplete`));
-  if (!a.notMet) assert.doesNotMatch(reason, /incomplete/);
+  const out = recordDecision(impl, p, { decision: GateDecisionValue.Approved, date: TODAY, by: "Committee", rationale: "Management green-light" }, () => "n");
+  assert.equal(out.ok, true);
+  if (out.ok) {
+    assert.equal(out.creates[0].record.rationale, "Management green-light");
+  }
 });
 
 test("decisions: the preview says what was decided and what it unlocks, nothing about opening risk", () => {

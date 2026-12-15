@@ -28,7 +28,7 @@ export function DecisionDialog({ plan, programme, today, defaultBy, suggestions,
   const a = plan.assessment!;
   const changing = a.open || a.state === "hold" || a.state === "failed";
   // With criteria still open or when changing an existing decision, there is no safe default: the committee chooses.
-  const [decision, setDecision] = useState<number | undefined>(a.blockers.length || changing ? undefined : GateDecisionValue.Approved);
+  const [decision, setDecision] = useState<number | undefined>(changing ? undefined : GateDecisionValue.Approved);
   const [date, setDate] = useState<ISODay>(today);
   const [by, setBy] = useState(defaultBy);
   const [rationale, setRationale] = useState("");
@@ -83,8 +83,7 @@ export function DecisionDialog({ plan, programme, today, defaultBy, suggestions,
       <div className="gp-dialog-sub gp-dialog-crit">
         {a.total > 0 && <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />}
         <span>
-          {a.total ? `${a.met + a.waived} of ${a.total} complete` : "No requirements"}
-          {a.blockers.length > 0 && <> · <b className="gp-dialog-open">{a.blockers.length} open</b></>}
+          {a.total ? `Scope context: ${a.met + a.waived} of ${a.total} phase subtasks complete` : "No subtasks tagged to this phase"}
           {changing && <> · Currently {GATE_STATE_LABEL[a.state].toLowerCase()}</>}
         </span>
       </div>
@@ -108,11 +107,9 @@ export function DecisionDialog({ plan, programme, today, defaultBy, suggestions,
         </datalist>
       </div>
       {decision !== undefined && (
-        <Field label={needsWhy ? "Reason" : "Notes"} required={needsWhy}
+        <Field label={needsWhy ? "Rationale" : "Rationale (optional)"} required={needsWhy}
           validationMessage={tried && missingWhy ? "Required" : undefined}>
-          {needsWhy
-            ? <Textarea ref={whyRef} value={rationale} onChange={(_, d) => setRationale(d.value)} resize="vertical" rows={3} />
-            : <Input value={rationale} onChange={(_, d) => setRationale(d.value)} />}
+          <Textarea ref={whyRef} value={rationale} onChange={(_, d) => setRationale(d.value)} resize="vertical" rows={3} />
         </Field>
       )}
       {preview && (preview.ok ? (

@@ -137,7 +137,7 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
     if (!parent || !g || !pr) continue;
     const pl = sub.phaseId ? planByPhase.get(sub.phaseId) : undefined;
     const targetGate = pl?.gate ?? g;
-    const done = isSubtaskDone(sub) || (pl?.gate ? decided(pl.gate.id) : false);
+    const done = isSubtaskDone(sub);
     const state: AssignmentState = done ? "done" : "todo";
     const due = sub.due ?? pl?.gate?.due;
     out.push({

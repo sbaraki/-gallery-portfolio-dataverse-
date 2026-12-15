@@ -408,13 +408,6 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today }: DetailsProps) 
     [data.phases, projectId]
   );
   const phaseById = useMemo(() => new Map(projectPhases.map((p) => [p.id, p])), [projectPhases]);
-  const openPhasesForTag = useMemo(
-    () => projectPhases.filter((p) => {
-      const g = ix.gateByPhase.get(p.id);
-      return !g || (g.status !== 100000002 && g.status !== 100000003);
-    }),
-    [projectPhases, ix.gateByPhase]
-  );
 
   if (!r || !gate || !projectId) return <p className="gp-muted">Deliverable not found.</p>;
 
@@ -636,7 +629,7 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today }: DetailsProps) 
                           onOptionSelect={(_, d) => setEditSubPhaseId(d.optionValue ?? "")}
                         >
                           <Option value="">No phase tag</Option>
-                          {openPhasesForTag.map((p) => <Option key={p.id} value={p.id}>{p.name}</Option>)}
+                          {projectPhases.map((p) => <Option key={p.id} value={p.id}>{p.name}</Option>)}
                         </Dropdown>
                       </div>
                       <div className="gp-subtask-form-acts">
@@ -738,7 +731,7 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today }: DetailsProps) 
                   onChange={(_, d) => setNewDue(d.value)}
                   aria-label="New subtask due date"
                 />
-                {openPhasesForTag.length > 0 && (
+                {projectPhases.length > 0 && (
                   <Dropdown
                     size="small"
                     placeholder="Phase (optional)"
@@ -747,7 +740,7 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today }: DetailsProps) 
                     onOptionSelect={(_, d) => setNewPhaseId(d.optionValue ?? "")}
                   >
                     <Option value="">No phase tag</Option>
-                    {openPhasesForTag.map((p) => <Option key={p.id} value={p.id}>{p.name}</Option>)}
+                    {projectPhases.map((p) => <Option key={p.id} value={p.id}>{p.name}</Option>)}
                   </Dropdown>
                 )}
                 <Button size="small" appearance="primary" type="submit" icon={<Add16Regular />}>Add</Button>

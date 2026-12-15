@@ -192,7 +192,7 @@ async function main() {
     await gateModal.waitFor({ state: "visible", timeout: 10000 });
     const gateSheet = gateModal.locator(".gp-details-sheet");
     await gateSheet.waitFor({ state: "visible", timeout: 10000 });
-    check(/Phase subtasks|Gate checklist/.test(await gateSheet.innerText()), "clicking Next gates item opens Gate inside the Details Sheet");
+    check(/Scope context|Decisions/.test(await gateSheet.innerText()), "clicking Next gates item opens Gate inside the Details Sheet");
     await page.keyboard.press("Escape");
     await gateSheet.waitFor({ state: "hidden", timeout: 5000 });
     check(await gateModal.isVisible(), "1st Escape closes Details Sheet while keeping Project Modal open");
@@ -284,7 +284,7 @@ async function main() {
     const gateDeep = gateDeepModal.locator(".gp-details-sheet");
     await gateDeep.waitFor({ state: "visible", timeout: 20000 });
     const gateText = await gateDeep.innerText();
-    check(/Phase subtasks|Gate checklist/.test(gateText), "gate deep link shows its phase subtasks / gate checklist");
+    check(/Scope context/.test(gateText), "gate deep link shows Scope context");
     check(/Decisions/.test(gateText), "gate deep link shows the decision trail");
 
     await page.goto(`${BASE}/?request=ex-408m-case`, { waitUntil: "networkidle" });
