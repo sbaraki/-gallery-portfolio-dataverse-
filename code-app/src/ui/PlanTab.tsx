@@ -272,7 +272,7 @@ export function PlanTab({
                     <th>Item</th>
                     {showPhaseCol && <th className="gp-col-md">Phase</th>}
                     <th className="gp-col-lg">Owner</th>
-                    <th className="gp-col-md">Route</th>
+                    <th className="gp-col-md">Build plan</th>
                     <th className="gp-col-md">FY</th>
                     <th className="gp-col-num">Estimate</th>
                     <th className="gp-col-date">Due</th>

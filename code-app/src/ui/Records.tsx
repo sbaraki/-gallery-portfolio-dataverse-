@@ -418,8 +418,10 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           )}
           {typeof sheetForm !== "string" && sheetForm.type === "new-workplan" && (
             <WorkplanItemForm
+              project={project}
               projectId={project.id}
               projectMembers={data.projectMembers}
+              gates={data.gates}
               openPhases={programme.phases.filter((pl): pl is PhasePlan & { gate: Gate } => !!pl.gate && !(pl.assessment?.open || pl.assessment?.state === "failed"))}
               defaultPhaseId={sheetForm.defaultPhaseId}
               allCriteria={data.gateCriteria}

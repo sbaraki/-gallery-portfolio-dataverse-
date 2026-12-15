@@ -10,7 +10,7 @@ import {
 } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BUILD_ROUTE_LABEL, BUILD_ROUTE_ORDER, CommentTarget, CRITERION_LABEL, CriterionStatus, RAID_TYPE_LABEL, RaidType } from "../domain/choices.ts";
-import { appendDdHandoffCriteria, applyDdHandoffCriteria, DD_HANDOFF_CRITERIA, isWorkplanItemOpen } from "../domain/components.ts";
+import { isWorkplanItemOpen, nextWorkplanCode } from "../domain/components.ts";
 import { fiscalLabel, fmtDay } from "../domain/dates.ts";
 import { fiscalYearChoices, isOpenRaid, isRaidAlert, itemUpdates } from "../domain/project.ts";
 import {
@@ -54,11 +54,14 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder
   }, [criteria, openOnly]);
 
   const add = (draft: ItemDraft) => {
+    const project = ctx.data.projects.find((p) => p.id === gate.projectId);
+    const projectGateIds = new Set(ctx.data.gates.filter((g) => g.projectId === gate.projectId).map((g) => g.id));
+    const projectCriteria = ctx.data.gateCriteria.filter((c) => projectGateIds.has(c.gateId));
     const out = addCriterion(gate, criteria, draft.name, tempId, {
       due: (draft.due || undefined) as ISODay | undefined,
       category: draft.category || undefined,
       description: draft.description || undefined,
-      code: draft.code || undefined,
+      code: draft.code || nextWorkplanCode(project, projectCriteria),
       buildRoute: draft.buildRoute,
       estimate: draft.estimate,
       targetFy: draft.targetFy
@@ -243,32 +246,30 @@ export function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, toda
             </PopoverSurface>
           </Popover>
         </div>
-        <Input size="small" type="date" className="gp-check-form-due" aria-label="Due date"
+        <Input size="small" type="date" className="gp-check-form-due" aria-label="Due"
           value={draft.due} onChange={(_, d) => setDraft({ ...draft, due: d.value })} />
       </div>
       <div className="gp-check-form-grid">
-        <Input size="small" placeholder="ID (e.g. CR-01)" aria-label="ID"
-          value={draft.code ?? ""} onChange={(_, d) => setDraft({ ...draft, code: d.value })} />
         <Dropdown
           size="small"
-          aria-label="Build route"
-          placeholder="Build route"
+          aria-label="Build plan"
+          placeholder="Build plan"
           value={draft.buildRoute !== undefined ? (BUILD_ROUTE_LABEL[draft.buildRoute] ?? "") : ""}
           selectedOptions={draft.buildRoute !== undefined ? [String(draft.buildRoute)] : [""]}
           onOptionSelect={(_, d) => setDraft({ ...draft, buildRoute: d.optionValue ? Number(d.optionValue) : undefined })}
         >
-          <Option value="">No build route</Option>
+          <Option value="">No build plan</Option>
           {BUILD_ROUTE_ORDER.map((v) => <Option key={v} value={String(v)} text={BUILD_ROUTE_LABEL[v]}>{BUILD_ROUTE_LABEL[v]}</Option>)}
         </Dropdown>
         <Dropdown
           size="small"
-          aria-label="Target FY"
-          placeholder="Target FY"
+          aria-label="FY"
+          placeholder="FY"
           value={draft.targetFy !== undefined ? fiscalLabel(draft.targetFy) : ""}
           selectedOptions={draft.targetFy !== undefined ? [String(draft.targetFy)] : [""]}
           onOptionSelect={(_, d) => setDraft({ ...draft, targetFy: d.optionValue ? Number(d.optionValue) : undefined })}
         >
-          <Option value="">No target FY</Option>
+          <Option value="">No FY</Option>
           {fyChoices.map((y) => <Option key={y} value={String(y)} text={fiscalLabel(y)}>{fiscalLabel(y)}</Option>)}
         </Dropdown>
         <Input size="small" inputMode="decimal" contentBefore="$" placeholder="Estimate" aria-label="Estimate"
@@ -277,15 +278,6 @@ export function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, toda
       <div className="gp-sc-builder">
         <div className="gp-sc-form-head">
           <span className="gp-sc-form-label">Success criteria</span>
-          <Button
-            size="small"
-            appearance="subtle"
-            type="button"
-            className="gp-sc-dd-btn"
-            onClick={() => setCriteria((prev) => appendDdHandoffCriteria(prev))}
-          >
-            + Success criteria
-          </Button>
         </div>
         {criteria.length > 0 && (
           <ul className="gp-sc-edit-list">
@@ -402,10 +394,6 @@ export function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, 
     : undefined;
   const late = !settled && !!r.due && r.due < ctx.today;
 
-  const hasAllDdCriteria = DD_HANDOFF_CRITERIA.every((t) =>
-    successCriteria.some((s) => s.text.trim().toLowerCase() === t.toLowerCase())
-  );
-
   if (editing) {
     return (
       <li className="gp-req is-editing">
@@ -504,13 +492,6 @@ export function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, 
                 {editable && (
                   <MoreMenu what={r.name}>
                     <MenuItem icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</MenuItem>
-                    {!hasAllDdCriteria && (
-                      <MenuItem icon={<TaskListLtrRegular />} onClick={() => {
-                        const out = applyDdHandoffCriteria(gate, r);
-                        run(`Success criteria added to ${r.name}`, out);
-                        if (out.ok) setShowCriteria(true);
-                      }}>Success criteria</MenuItem>
-                    )}
                     {reorder && !first && <MenuItem icon={<ArrowUp16Regular />} onClick={() => run(`${r.name} moved up`, moveCriterion(gate, all, r.id, -1))}>Move up</MenuItem>}
                     {reorder && !last && <MenuItem icon={<ArrowDown16Regular />} onClick={() => run(`${r.name} moved down`, moveCriterion(gate, all, r.id, 1))}>Move down</MenuItem>}
                     {act.mark && status !== CriterionStatus.NotMet && (
@@ -616,15 +597,6 @@ export function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, 
                     {criteriaDone}/{successCriteria.length}
                   </span>
                 </span>
-                {editable && !hasAllDdCriteria && (
-                  <button
-                    type="button"
-                    className="gp-link-btn gp-sc-dd-inline"
-                    onClick={() => run(`Success criteria added to ${r.name}`, applyDdHandoffCriteria(gate, r))}
-                  >
-                    + Success criteria
-                  </button>
-                )}
               </div>
               <ul className="gp-sc-list">
                 {successCriteria.map((item, idx) => (

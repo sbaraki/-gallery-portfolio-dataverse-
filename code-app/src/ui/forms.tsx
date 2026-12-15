@@ -7,7 +7,7 @@ import { Add16Regular, Dismiss12Regular, Send16Regular } from "@fluentui/react-i
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { teamUsers } from "../domain/access.ts";
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, BUILD_ROUTE_LABEL, BUILD_ROUTE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
-import { appendDdHandoffCriteria } from "../domain/components.ts";
+import { nextWorkplanCode } from "../domain/components.ts";
 import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, setSourceOfFunds, stageOf } from "../domain/project.ts";
 import { formatLabel, formatSuccessCriteriaItems, LABEL_TONES, parseLabel, parseSuccessCriteriaItems, type LabelTone, type SuccessCriterionItem } from "../domain/requirements.ts";
 import { addCriterion, updateCriterionDetails } from "../domain/setup.ts";
@@ -655,13 +655,15 @@ export function ExpenseLineForm({ expense, expenses, line, today, committed, spe
 
 /** Create or edit a Workplan item inside DetailsSheet using the exact same FormModal pattern as RaidForm & ExpenseForm. */
 export function WorkplanItemForm({
-  item, gate, openPhases, defaultPhaseId, allCriteria, projectId, projectMembers, today, users, me, onCancel, onSave, inline
+  item, gate, openPhases, defaultPhaseId, allCriteria, gates, project, projectId, projectMembers, today, users, me, onCancel, onSave, inline
 }: {
   item?: GateCriterion;
   gate?: Gate;
   openPhases?: (PhasePlan & { gate: Gate })[];
   defaultPhaseId?: string;
   allCriteria: GateCriterion[];
+  gates?: readonly Gate[];
+  project?: Project;
   projectId: string;
   projectMembers?: ProjectMember[];
   today: ISODay;
@@ -678,6 +680,16 @@ export function WorkplanItemForm({
     () => (targetGate ? allCriteria.filter((c) => c.gateId === targetGate.id) : []),
     [allCriteria, targetGate]
   );
+  const autoCode = useMemo(() => {
+    if (item) return item.code;
+    const projectGateIds = new Set(
+      (gates ?? []).filter((g) => g.projectId === projectId).map((g) => g.id)
+    );
+    const projectCriteria = projectGateIds.size > 0
+      ? allCriteria.filter((c) => projectGateIds.has(c.gateId))
+      : existingInGate;
+    return nextWorkplanCode(project, projectCriteria);
+  }, [item, gates, projectId, allCriteria, existingInGate, project]);
 
   const [name, setName] = useState(item?.name ?? "");
   const [assignee, setAssignee] = useState(item?.assignee ?? "");
@@ -685,7 +697,6 @@ export function WorkplanItemForm({
   const [catText, setCatText] = useState(initLabel.text);
   const [labelTone, setLabelTone] = useState<LabelTone | undefined>(initLabel.tone);
   const [swatchOpen, setSwatchOpen] = useState(false);
-  const [code, setCode] = useState(item?.code ?? "");
   const [buildRoute, setBuildRoute] = useState<number | undefined>(item?.buildRoute);
   const [targetFy, setTargetFy] = useState<number | undefined>(item?.targetFy);
   const [estimateRaw, setEstimateRaw] = useState(item?.estimate !== undefined ? String(item.estimate) : "");
@@ -730,7 +741,6 @@ export function WorkplanItemForm({
     || assignee !== (item?.assignee ?? "")
     || due !== (item?.due ?? "")
     || (category ?? "") !== (item?.category ?? "")
-    || code !== (item?.code ?? "")
     || buildRoute !== item?.buildRoute
     || targetFy !== item?.targetFy
     || estimateRaw !== (item?.estimate !== undefined ? String(item.estimate) : "")
@@ -745,14 +755,14 @@ export function WorkplanItemForm({
       category: category || undefined,
       description: description || undefined,
       assignee: assignee.trim() || undefined,
-      code: code.trim() || undefined,
+      code: autoCode,
       buildRoute,
       estimate: parsedEst,
       targetFy
     };
     if (!item) return addCriterion(targetGate, existingInGate, name, tempId, fields);
     return updateCriterionDetails(targetGate, item, existingInGate, { name, ...fields });
-  }, [targetGate, badEstimate, due, category, description, assignee, code, buildRoute, parsedEst, targetFy, item, existingInGate, name]);
+  }, [targetGate, badEstimate, due, category, description, assignee, autoCode, buildRoute, parsedEst, targetFy, item, existingInGate, name]);
 
   return (
     <FormModal
@@ -788,58 +798,53 @@ export function WorkplanItemForm({
       )}
       <div className="gp-two">
         <AssigneeField users={ownerOptions} me={me} value={assignee} onChange={setAssignee} label="Owner" required={false} />
-        <Field label="Due date">
+        <Field label="Due">
           <Input type="date" value={due} onChange={(_, d) => setDue(d.value)} />
         </Field>
       </div>
-      <div className="gp-two">
-        <Field label="Label">
-          <div className="gp-check-form-catwrap">
-            <Input className="gp-check-form-cat" value={catText} onChange={(_, d) => setCatText(d.value)} />
-            <Popover open={swatchOpen} onOpenChange={(_, d) => setSwatchOpen(d.open)} positioning="below-end">
-              <PopoverTrigger disableButtonEnhancement>
-                <Tooltip content={activeSwatch ? `Label colour: ${activeSwatch.label}` : "Label colour"} relationship="label">
-                  <button
-                    type="button"
-                    className={"gp-swatch-btn" + (activeSwatch ? " has-tone" : "")}
-                    aria-label="Choose label colour"
-                    style={activeSwatch ? { "--gp-swatch": activeSwatch.swatch } as React.CSSProperties : undefined}
-                  >
-                    <span className="gp-swatch-dot" aria-hidden="true" />
-                  </button>
-                </Tooltip>
-              </PopoverTrigger>
-              <PopoverSurface className="gp-swatch-pop" aria-label="Label colour swatches">
+      <Field label="Label">
+        <div className="gp-check-form-catwrap">
+          <Input className="gp-check-form-cat" value={catText} onChange={(_, d) => setCatText(d.value)} />
+          <Popover open={swatchOpen} onOpenChange={(_, d) => setSwatchOpen(d.open)} positioning="below-end">
+            <PopoverTrigger disableButtonEnhancement>
+              <Tooltip content={activeSwatch ? `Label colour: ${activeSwatch.label}` : "Label colour"} relationship="label">
                 <button
                   type="button"
-                  className={"gp-swatch-opt is-none" + (!labelTone ? " is-selected" : "")}
-                  aria-label="Default (neutral)"
-                  title="Default"
-                  onClick={() => { setLabelTone(undefined); setSwatchOpen(false); }}
+                  className={"gp-swatch-btn" + (activeSwatch ? " has-tone" : "")}
+                  aria-label="Choose label colour"
+                  style={activeSwatch ? { "--gp-swatch": activeSwatch.swatch } as React.CSSProperties : undefined}
+                >
+                  <span className="gp-swatch-dot" aria-hidden="true" />
+                </button>
+              </Tooltip>
+            </PopoverTrigger>
+            <PopoverSurface className="gp-swatch-pop" aria-label="Label colour swatches">
+              <button
+                type="button"
+                className={"gp-swatch-opt is-none" + (!labelTone ? " is-selected" : "")}
+                aria-label="Default (neutral)"
+                title="Default"
+                onClick={() => { setLabelTone(undefined); setSwatchOpen(false); }}
+              />
+              {LABEL_TONES.map((t) => (
+                <button
+                  key={t.tone}
+                  type="button"
+                  className={"gp-swatch-opt" + (labelTone === t.tone ? " is-selected" : "")}
+                  aria-label={t.label}
+                  title={t.label}
+                  style={{ "--gp-swatch": t.swatch } as React.CSSProperties}
+                  onClick={() => { setLabelTone(t.tone); setSwatchOpen(false); }}
                 />
-                {LABEL_TONES.map((t) => (
-                  <button
-                    key={t.tone}
-                    type="button"
-                    className={"gp-swatch-opt" + (labelTone === t.tone ? " is-selected" : "")}
-                    aria-label={t.label}
-                    title={t.label}
-                    style={{ "--gp-swatch": t.swatch } as React.CSSProperties}
-                    onClick={() => { setLabelTone(t.tone); setSwatchOpen(false); }}
-                  />
-                ))}
-              </PopoverSurface>
-            </Popover>
-          </div>
-        </Field>
-        <Field label="ID">
-          <Input placeholder="e.g. CR-01" value={code} onChange={(_, d) => setCode(d.value)} />
-        </Field>
-      </div>
+              ))}
+            </PopoverSurface>
+          </Popover>
+        </div>
+      </Field>
       <div className="gp-form-sec">
         <div className="gp-form-sec-title" role="heading" aria-level={inline ? 4 : 3}>Delivery &amp; estimate</div>
         <div className="gp-three">
-          <Field label="Build route">
+          <Field label="Build plan">
             <Dropdown
               value={buildRoute !== undefined ? (BUILD_ROUTE_LABEL[buildRoute] ?? "") : ""}
               placeholder="None"
@@ -850,7 +855,7 @@ export function WorkplanItemForm({
               {BUILD_ROUTE_ORDER.map((v) => <Option key={v} value={String(v)} text={BUILD_ROUTE_LABEL[v]}>{BUILD_ROUTE_LABEL[v]}</Option>)}
             </Dropdown>
           </Field>
-          <Field label="Target FY">
+          <Field label="FY">
             <Dropdown
               value={targetFy !== undefined ? fiscalLabel(targetFy) : ""}
               placeholder="None"
@@ -873,15 +878,6 @@ export function WorkplanItemForm({
       <div className="gp-sc-builder">
         <div className="gp-sc-form-head">
           <span className="gp-sc-form-label">Success criteria</span>
-          <Button
-            size="small"
-            appearance="subtle"
-            type="button"
-            className="gp-sc-dd-btn"
-            onClick={() => setCriteria((prev) => appendDdHandoffCriteria(prev))}
-          >
-            + Success criteria
-          </Button>
         </div>
         {criteria.length > 0 && (
           <ul className="gp-sc-edit-list">

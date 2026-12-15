@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { BuildRoute, CriterionStatus, ExpenseStatus, GateStatus, PhaseType } from "../src/domain/choices.ts";
 import {
   DD_HANDOFF_CRITERIA, appendDdHandoffCriteria, applyDdHandoffCriteria,
-  fourLayerSummary, isWorkplanItemOpen, spendingFiscalYears
+  fourLayerSummary, isWorkplanItemOpen, nextWorkplanCode, spendingFiscalYears
 } from "../src/domain/components.ts";
 import { fiscalPlanOf } from "../src/domain/project.ts";
 import { parseSuccessCriteriaItems } from "../src/domain/requirements.ts";
@@ -115,4 +115,16 @@ test("fourLayerSummary sums Workplan estimates live by FY alongside Budget, Comm
   assert.equal(fy27.pending, 25000);
 
   assert.deepEqual(spendingFiscalYears(fp, gates, items, "p1"), [2026, 2027]);
+});
+
+test("nextWorkplanCode auto-generates sequential IDs from project code or name", () => {
+  const coded: Project = { ...project, code: "VIS" };
+  assert.equal(nextWorkplanCode(coded, []), "VIS-01");
+  assert.equal(nextWorkplanCode(coded, [
+    { id: "1", name: "A", gateId: "gt3", code: "VIS-01" },
+    { id: "2", name: "B", gateId: "gt3", code: "VIS-04" },
+    { id: "3", name: "C", gateId: "gt3", code: "OTHER-99" }
+  ]), "VIS-05");
+  assert.equal(nextWorkplanCode(project, []), "TES-01");
+  assert.equal(nextWorkplanCode(undefined, []), "WP-01");
 });

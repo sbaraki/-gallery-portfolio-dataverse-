@@ -79,7 +79,6 @@ export function UpdatesSection({
             }}
           />
           <div className="gp-update-compose-foot">
-            <span className="gp-muted">Ctrl+Enter to log</span>
             <Button size="small" appearance="secondary" disabled={!updateDraft.trim()} onClick={logUpdate}>
               Log update
             </Button>

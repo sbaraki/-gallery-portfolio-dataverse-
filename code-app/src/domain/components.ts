@@ -64,6 +64,21 @@ export function isWorkplanItemOpen(c: GateCriterion): boolean {
   return sc.length > 0 && sc.some((item) => !item.done);
 }
 
+/** Auto-generate the next short Workplan item ID from project info (e.g. VIS-01, VIS-02). */
+export function nextWorkplanCode(project: Project | undefined, projectCriteria: readonly GateCriterion[]): string {
+  const rawPrefix = project?.code?.trim()
+    || project?.name?.replace(/[^A-Za-z0-9]/g, "").slice(0, 3)
+    || "WP";
+  const prefix = rawPrefix.replace(/[^A-Za-z0-9]/g, "").toUpperCase() || "WP";
+  const re = new RegExp(`^${prefix}-(\\d+)$`, "i");
+  let max = 0;
+  for (const c of projectCriteria) {
+    const m = c.code?.trim().match(re);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `${prefix}-${String(max + 1).padStart(2, "0")}`;
+}
+
 /* ------------------------------------------ 4-layer FY financial rollups */
 
 export interface FourLayerMoney {

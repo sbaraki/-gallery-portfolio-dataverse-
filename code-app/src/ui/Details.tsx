@@ -9,7 +9,6 @@ import { tempId } from "../data/store.ts";
 import {
   BUILD_ROUTE_LABEL, CommentTarget, CRITERION_LABEL, CriterionStatus, PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
-import { applyDdHandoffCriteria, DD_HANDOFF_CRITERIA } from "../domain/components.ts";
 import { daysBetween, fiscalLabel, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
 import {
   closeRaid, isOpenRaid, isOverdueRaid, isRaidAlert, projectChecklistOptions,
@@ -418,6 +417,8 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
       <WorkplanItemForm
         item={r}
         gate={gate}
+        gates={data.gates}
+        project={data.projects.find((p) => p.id === gate.projectId)}
         allCriteria={data.gateCriteria}
         projectId={gate.projectId}
         projectMembers={data.projectMembers}
@@ -437,9 +438,6 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
   const canCheckCriteria = act.mark || act.link;
   const late = !settled && !!r.due && r.due < today;
   const reviewNote = status === CriterionStatus.NotMet || status === CriterionStatus.Waived ? r.evidence : undefined;
-  const hasAllDdCriteria = DD_HANDOFF_CRITERIA.every((t) =>
-    successCriteria.some((s) => s.text.trim().toLowerCase() === t.toLowerCase())
-  );
   const band = status === CriterionStatus.Met || status === CriterionStatus.Waived ? "is-passed"
     : status === CriterionStatus.NotMet || late ? "is-hold" : "is-quiet";
   const when = !r.due ? undefined : !settled ? relDays(daysBetween(today, r.due)) : fmtDay(r.due, true);
@@ -484,6 +482,7 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
       </div>
 
       <dl className="gp-meta-grid">
+        <div><dt>ID</dt><dd>{r.code ? <span className="gp-comp-pill">{r.code}</span> : <span className="gp-muted">—</span>}</dd></div>
         <div><dt>Phase</dt><dd>{phase?.name ?? gateName(gate)}</dd></div>
         <div>
           <dt>Owner</dt>
@@ -498,10 +497,18 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
             />
           </dd>
         </div>
-        {r.due && <div><dt>Due</dt><dd className={late ? "gp-cell-bad" : undefined}>{fmtDay(r.due)}</dd></div>}
-        {r.buildRoute !== undefined && <div><dt>Route</dt><dd>{BUILD_ROUTE_LABEL[r.buildRoute]}</dd></div>}
-        {r.targetFy !== undefined && <div><dt>Target FY</dt><dd>{fiscalLabel(r.targetFy)}</dd></div>}
-        {r.estimate !== undefined && <div><dt>Estimate</dt><dd className="gp-num">{money(r.estimate)}</dd></div>}
+        <div><dt>Due</dt><dd className={late ? "gp-cell-bad" : undefined}>{r.due ? fmtDay(r.due) : <span className="gp-muted">—</span>}</dd></div>
+        <div>
+          <dt>Label</dt>
+          <dd>
+            {label.text
+              ? <span className={"gp-req-cat" + (label.tone ? ` is-tone-${label.tone}` : "")}>{label.text}</span>
+              : <span className="gp-muted">—</span>}
+          </dd>
+        </div>
+        <div><dt>Build plan</dt><dd>{r.buildRoute !== undefined ? BUILD_ROUTE_LABEL[r.buildRoute] : <span className="gp-muted">—</span>}</dd></div>
+        <div><dt>FY</dt><dd>{r.targetFy !== undefined ? fiscalLabel(r.targetFy) : <span className="gp-muted">—</span>}</dd></div>
+        <div><dt>Estimate</dt><dd className="gp-num">{r.estimate !== undefined ? money(r.estimate) : <span className="gp-muted">—</span>}</dd></div>
       </dl>
 
       <section className="gp-sec">
@@ -516,23 +523,13 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
         {!r.documentUrl && !act.link && <p className="gp-muted">None</p>}
       </section>
 
-      {(successCriteria.length > 0 || editable) && (
-        <section className="gp-sec">
-          <div className="gp-sc-head">
-            <h3>
-              Success criteria
-              {successCriteria.length > 0 && <span className="gp-tab-head-count">{criteriaDone}/{successCriteria.length}</span>}
-            </h3>
-            {editable && !hasAllDdCriteria && (
-              <button
-                type="button"
-                className="gp-link-btn gp-sc-dd-inline"
-                onClick={() => run(`Success criteria added to ${r.name}`, applyDdHandoffCriteria(gate, r))}
-              >
-                + Success criteria
-              </button>
-            )}
-          </div>
+      <section className="gp-sec">
+        <div className="gp-sc-head">
+          <h3>
+            Success criteria
+            {successCriteria.length > 0 && <span className="gp-tab-head-count">{criteriaDone}/{successCriteria.length}</span>}
+          </h3>
+        </div>
           {successCriteria.length > 0 ? (
             <ul className="gp-sc-list">
               {successCriteria.map((sc, idx) => (
@@ -568,8 +565,7 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
           ) : (
             <p className="gp-muted">None yet.</p>
           )}
-        </section>
-      )}
+      </section>
 
       <UpdatesSection
         ctx={ctx}

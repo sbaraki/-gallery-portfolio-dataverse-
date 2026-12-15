@@ -4097,7 +4097,7 @@ button.gp-req-raidlink.is-closed {
 .gp-update-compose-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
 }
 .gp-update-compose-foot .gp-muted {
