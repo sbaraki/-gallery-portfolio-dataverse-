@@ -668,7 +668,7 @@ export function addCriterion(
   existing: GateCriterion[],
   name: string,
   newId: NewId,
-  extra?: { due?: ISODay; category?: string; description?: string; code?: string; buildRoute?: number; estimate?: number; targetFy?: number }
+  extra?: { due?: ISODay; category?: string; description?: string; assignee?: string; code?: string; buildRoute?: number; estimate?: number; targetFy?: number }
 ): Outcome {
   if (decided(gate)) return no(frozen(gate));
   const n = name.trim();
@@ -678,6 +678,7 @@ export function addCriterion(
   if (due && !isISODay(due)) return no("Pick a valid due date.");
   const category = extra?.category?.trim().slice(0, 60) || undefined;
   const description = extra?.description?.trim() || undefined;
+  const assignee = extra?.assignee?.trim() || undefined;
   const code = extra?.code?.trim().toUpperCase().slice(0, 20) || undefined;
   const buildRoute = extra?.buildRoute;
   if (extra?.estimate !== undefined && (!Number.isFinite(extra.estimate) || extra.estimate < 0)) return no("Estimate must be zero or positive.");
@@ -691,23 +692,24 @@ export function addCriterion(
       ...(due ? { due } : {}),
       ...(category ? { category } : {}),
       ...(description ? { description } : {}),
+      ...(assignee ? { assignee } : {}),
       ...(code ? { code } : {}),
       ...(buildRoute !== undefined ? { buildRoute } : {}),
       ...(estimate !== undefined ? { estimate } : {}),
       ...(targetFy !== undefined ? { targetFy } : {})
     }
-  }], [`Checklist item added to ${gateName(gate)}.`]);
+  }], [`Item added to ${gateName(gate)}.`]);
 }
 
 export function updateCriterionDetails(
   gate: Gate,
   c: GateCriterion,
   existing: GateCriterion[],
-  input: { name: string; due?: ISODay; category?: string; description?: string; code?: string; buildRoute?: number; estimate?: number; targetFy?: number }
+  input: { name: string; due?: ISODay; category?: string; description?: string; assignee?: string; code?: string; buildRoute?: number; estimate?: number; targetFy?: number }
 ): Outcome {
   if (decided(gate)) return no(frozen(gate));
   const n = input.name.trim();
-  if (!n) return no("A checklist item needs wording.");
+  if (!n) return no("An item needs a title.");
   if (existing.some((x) => x.id !== c.id && x.name.trim().toLowerCase() === n.toLowerCase())) return no(`${gateName(gate)} already has that item.`);
   const due = input.due?.trim() || undefined;
   if (due && !isISODay(due)) return no("Pick a valid due date.");
@@ -720,6 +722,10 @@ export function updateCriterionDetails(
   if (due !== (c.due || undefined)) { set.due = due; prev.due = c.due; }
   if (category !== (c.category || undefined)) { set.category = category; prev.category = c.category; }
   if (description !== (c.description || undefined)) { set.description = description; prev.description = c.description; }
+  if ("assignee" in input) {
+    const assignee = input.assignee?.trim() || undefined;
+    if (assignee !== (c.assignee || undefined)) { set.assignee = assignee; prev.assignee = c.assignee; }
+  }
   if ("code" in input) {
     const code = input.code?.trim().toUpperCase().slice(0, 20) || undefined;
     if (code !== (c.code || undefined)) { set.code = code; prev.code = c.code; }
@@ -731,7 +737,7 @@ export function updateCriterionDetails(
   }
   if ("targetFy" in input && input.targetFy !== c.targetFy) { set.targetFy = input.targetFy; prev.targetFy = c.targetFy; }
   if (!Object.keys(set).length) return ok([], [], []);
-  return ok([{ collection: "gateCriteria", id: c.id, set, prev }], [], ["Checklist item saved."]);
+  return ok([{ collection: "gateCriteria", id: c.id, set, prev }], [], ["Item saved."]);
 }
 
 export function renameCriterion(gate: Gate, c: GateCriterion, existing: GateCriterion[], name: string): Outcome {

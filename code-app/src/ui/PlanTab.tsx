@@ -1,40 +1,38 @@
 /** A project's Workplan: one unified ledger table matching Spending and Log.
- *  Clicking any row opens its details, Success criteria, Edit form, and Updates in the shared right-side DetailsSheet. */
+ *  - Toolbar: .gp-seg filter (All | Open | Complete), Phase menu, FindBox (at SEARCH_FROM), actions + New item (opens DetailsSheet).
+ *  - Table: full-width .gp-ledger-table with ShowAll/pageOf pagination, read-only Owner column, and DetailsSheet on click. */
 import {
-  Button, Checkbox, Dropdown, Input, Menu, MenuDivider, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger,
-  MessageBar, MessageBarBody, Option, Tooltip
+  Button, Checkbox, Menu, MenuDivider, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger,
+  MessageBar, MessageBarBody, Tooltip
 } from "@fluentui/react-components";
 import {
   Add16Regular, CheckmarkCircle16Filled, ChevronDown16Regular, Circle16Regular, Clock12Regular,
   Comment16Regular, DismissCircle16Filled, Document16Regular, MoreHorizontal16Regular, Person16Regular,
   SubtractCircle16Filled, TaskListLtrRegular
 } from "@fluentui/react-icons";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   BUILD_ROUTE_LABEL, CommentTarget, CRITERION_LABEL, CriterionStatus
 } from "../domain/choices.ts";
 import { isWorkplanItemOpen } from "../domain/components.ts";
 import { fiscalLabel, fmtDay } from "../domain/dates.ts";
-import { matchesSearch } from "../domain/list.ts";
+import { matchesSearch, pageOf, SEARCH_FROM, TABLE_PAGE } from "../domain/list.ts";
 import { itemUpdates } from "../domain/project.ts";
 import {
   isSettled, markRequirement, parseLabel, parseSuccessCriteriaItems,
   requirementActions, statusOf, type Actor
 } from "../domain/requirements.ts";
-import {
-  addCriterion, assignableNames, assignCriterion, clearBaseline, hasBaseline, setBaseline
-} from "../domain/setup.ts";
-import { gateName, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
-import { tempId } from "../data/store.ts";
-import type { Gate, GateRequirement, ISODay, Project, User } from "../domain/types.ts";
+import { clearBaseline, hasBaseline, setBaseline } from "../domain/setup.ts";
+import { sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import type { Gate, GateRequirement, Project, User } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
-import { FindBox, ItemLink, money, Person } from "./bits.tsx";
+import { FindBox, ItemLink, money, Person, ShowAll, useShowAll } from "./bits.tsx";
 import { inspectorOfRoute } from "./route.ts";
-import { AddPhaseForm, ConfirmDialog, GateForm, SaveTemplateDialog } from "./setupForms.tsx";
+import { AddPhaseForm, ConfirmDialog, SaveTemplateDialog } from "./setupForms.tsx";
 import { myName } from "./Requirements.tsx";
 
 type Confirm = { title: string; body?: string; action: string; run(): void };
-type StatusFilter = "open" | "done" | "all";
+export type WorkplanStatusFilter = "open" | "done" | "all";
 export type Run = (label: string, o: Outcome, need?: "customizer" | "admin" | "member") => void;
 
 /** Apply a rules outcome through the shell, or explain the refusal. Shared by Workplan and the record modals. */
@@ -80,26 +78,36 @@ interface WorkplanRowData {
   item: GateRequirement;
   gate: Gate;
   phase: PhasePlan;
-  decided: boolean;
 }
 
-export function PlanTab({ ctx, project, programme, alerts, onAddPhase, onEditGate: _onEditGate }: {
+export function PlanTab({
+  ctx, project, programme, alerts,
+  filter: propFilter, onFilter, phaseFilter: propPhase, onPhaseFilter, search: propSearch, onSearch,
+  onAddPhase, onNewItem
+}: {
   ctx: Ctx; project: Project; programme: Programme; alerts?: ReactNode;
-  onAddPhase?(): void; onEditGate?(gate: Gate): void;
+  filter?: WorkplanStatusFilter; onFilter?(f: WorkplanStatusFilter): void;
+  phaseFilter?: string; onPhaseFilter?(p: string): void;
+  search?: string; onSearch?(s: string): void;
+  onAddPhase?(): void; onNewItem?(defaultPhaseId?: string): void;
 }) {
   const { data } = ctx;
   const admin = ctx.can("admin");
   const canSchedule = ctx.can("customizer");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [phaseFilter, setPhaseFilter] = useState<string>("");
-  const [search, setSearch] = useState("");
-  const [addingItem, setAddingItem] = useState(false);
+  const [localFilter, setLocalFilter] = useState<WorkplanStatusFilter>("all");
+  const statusFilter = onFilter ? (propFilter ?? "all") : localFilter;
+  const setStatusFilter = onFilter ?? setLocalFilter;
+  const [localPhase, setLocalPhase] = useState("");
+  const phaseFilter = onPhaseFilter ? (propPhase ?? "") : localPhase;
+  const setPhaseFilter = onPhaseFilter ?? setLocalPhase;
+  const [localSearch, setLocalSearch] = useState("");
+  const search = onSearch ? (propSearch ?? "") : localSearch;
+  const setSearch = onSearch ?? setLocalSearch;
+
   const [addingPhase, setAddingPhase] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
-  const [editGate, setEditGate] = useState<Gate>();
   const [confirm, setConfirm] = useState<Confirm>();
   const phases = programme.phases;
-  const team = useMemo(() => assignableNames(data, project.id), [data, project.id]);
   const run = runner(ctx);
 
   const activeInsp = inspectorOfRoute(ctx.route);
@@ -120,8 +128,7 @@ export function PlanTab({ ctx, project, programme, alerts, onAddPhase, onEditGat
     for (const pl of gatedPhases) {
       const g = pl.gate;
       const list = sortCriteria(data.gateCriteria.filter((c) => c.gateId === g.id));
-      const decided = !!(pl.assessment?.open || pl.assessment?.state === "failed");
-      for (const item of list) out.push({ item, gate: g, phase: pl, decided });
+      for (const item of list) out.push({ item, gate: g, phase: pl });
     }
     return out;
   }, [gatedPhases, data.gateCriteria]);
@@ -154,6 +161,9 @@ export function PlanTab({ ctx, project, programme, alerts, onAddPhase, onEditGat
     });
   }, [phaseScopedRows, statusFilter, search]);
 
+  const [showAll, onShowAll] = useShowAll(statusFilter, phaseFilter, search);
+  const { shown, more } = pageOf(visibleRows, showAll, TABLE_PAGE);
+
   const visibleOpenCount = useMemo(() => visibleRows.filter((r) => isWorkplanItemOpen(r.item)).length, [visibleRows]);
   const visibleEstimateTotal = useMemo(
     () => visibleRows.reduce((s, r) => s + (r.item.estimate ?? 0), 0),
@@ -174,7 +184,7 @@ export function PlanTab({ ctx, project, programme, alerts, onAddPhase, onEditGat
     setConfirm({ title: "Remove baseline?", action: "Remove baseline", run: () => run("Baseline removed", out, "customizer") });
   };
 
-  const canAddItem = admin && openGatedPhases.length > 0;
+  const canAddItem = admin && openGatedPhases.length > 0 && !!onNewItem;
   const defaultAddPhaseId = (phaseFilter && openGatedPhases.some((p) => p.phase.id === phaseFilter))
     ? phaseFilter
     : openGatedPhases[0]?.phase.id;
@@ -214,8 +224,8 @@ export function PlanTab({ ctx, project, programme, alerts, onAddPhase, onEditGat
             </Menu>
           )}
 
-          {(allRows.length > 5 || search) && (
-            <FindBox label="Find item" value={search} onChange={setSearch} />
+          {(allRows.length > SEARCH_FROM || search) && (
+            <FindBox label="Find" value={search} onChange={setSearch} />
           )}
 
           <div className="gp-tab-head-acts gp-tab-filters-end">
@@ -237,8 +247,8 @@ export function PlanTab({ ctx, project, programme, alerts, onAddPhase, onEditGat
             {canSchedule && phases.length === 0 && (
               <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => onAddPhase ? onAddPhase() : setAddingPhase(true)}>Add phase</Button>
             )}
-            {canAddItem && !addingItem && (
-              <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => setAddingItem(true)}>Add item</Button>
+            {canAddItem && (
+              <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => onNewItem(defaultAddPhaseId)}>New item</Button>
             )}
           </div>
         </div>
@@ -250,78 +260,65 @@ export function PlanTab({ ctx, project, programme, alerts, onAddPhase, onEditGat
           </MessageBar>
         )}
 
-        {addingItem && canAddItem && defaultAddPhaseId && (
-          <WorkplanQuickAdd
-            openPhases={openGatedPhases}
-            defaultPhaseId={defaultAddPhaseId}
-            allCriteria={data.gateCriteria}
-            onSave={(gate, existing, name, due) => {
-              const out = addCriterion(gate, existing, name, tempId, { due: (due || undefined) as ISODay | undefined });
-              run(`Item added to ${gateName(gate)}`, out);
-              return out.ok;
-            }}
-            onCancel={() => setAddingItem(false)}
-          />
-        )}
-
         {!phases.length ? (
-          <div className="gp-empty"><p>No phases yet.</p></div>
-        ) : visibleRows.length > 0 ? (
-          <div className="gp-workplan-table-wrap">
-            <table className="gp-ledger-table gp-workplan-table" aria-label="Workplan">
-              <thead>
-                <tr>
-                  <th className="gp-wp-col-chk" aria-label="Complete" />
-                  <th>Item</th>
-                  {showPhaseCol && <th className="gp-col-md">Phase</th>}
-                  <th className="gp-col-lg">Owner</th>
-                  <th className="gp-col-md">Route</th>
-                  <th className="gp-col-md">FY</th>
-                  <th className="gp-col-num">Estimate</th>
-                  <th className="gp-col-date">Due</th>
-                  <th className="gp-col-act" aria-label="Actions" />
-                </tr>
-              </thead>
-              <tbody>
-                {visibleRows.map((row) => (
-                  <WorkplanTableRow
-                    key={row.item.id}
-                    ctx={ctx}
-                    row={row}
-                    admin={admin}
-                    team={team}
-                    run={run}
-                    showPhaseCol={showPhaseCol}
-                    selected={openWorkplanId === row.item.id}
-                  />
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td />
-                  <td>
-                    {visibleRows.length} {visibleRows.length === 1 ? "item" : "items"}
-                    {visibleOpenCount > 0 && <span className="gp-muted"> · {visibleOpenCount} open</span>}
-                  </td>
-                  {showPhaseCol && <td className="gp-col-md" />}
-                  <td className="gp-col-lg" />
-                  <td className="gp-col-md" />
-                  <td className="gp-col-md" />
-                  <td className="gp-col-num gp-num">{visibleEstimateTotal > 0 ? money(visibleEstimateTotal) : ""}</td>
-                  <td className="gp-col-date" />
-                  <td className="gp-col-act" />
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+          <p className="gp-empty">No phases yet.</p>
+        ) : shown.length > 0 ? (
+          <>
+            <div className="gp-workplan-table-wrap">
+              <table className="gp-ledger-table gp-workplan-table" aria-label="Workplan">
+                <thead>
+                  <tr>
+                    <th className="gp-wp-col-chk" aria-label="Complete" />
+                    <th>Item</th>
+                    {showPhaseCol && <th className="gp-col-md">Phase</th>}
+                    <th className="gp-col-lg">Owner</th>
+                    <th className="gp-col-md">Route</th>
+                    <th className="gp-col-md">FY</th>
+                    <th className="gp-col-num">Estimate</th>
+                    <th className="gp-col-date">Due</th>
+                    <th className="gp-col-act" aria-label="Actions" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((row) => (
+                    <WorkplanTableRow
+                      key={row.item.id}
+                      ctx={ctx}
+                      row={row}
+                      admin={admin}
+                      run={run}
+                      showPhaseCol={showPhaseCol}
+                      selected={openWorkplanId === row.item.id}
+                    />
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td />
+                    <td>
+                      {visibleRows.length} {visibleRows.length === 1 ? "item" : "items"}
+                      {visibleOpenCount > 0 && <span className="gp-muted"> · {visibleOpenCount} open</span>}
+                    </td>
+                    {showPhaseCol && <td className="gp-col-md" />}
+                    <td className="gp-col-lg" />
+                    <td className="gp-col-md" />
+                    <td className="gp-col-md" />
+                    <td className="gp-col-num gp-num">{visibleEstimateTotal > 0 ? money(visibleEstimateTotal) : ""}</td>
+                    <td className="gp-col-date" />
+                    <td className="gp-col-act" />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <ShowAll more={more} total={visibleRows.length} onShow={onShowAll} />
+          </>
         ) : (
-          <p className="gp-empty">{allRows.length === 0 ? "No workplan items yet." : "Nothing matches."}</p>
+          <p className="gp-empty">{search ? "Nothing matches." : allRows.length === 0 ? "Nothing here." : "Nothing matches."}</p>
         )}
       </section>
 
       {addingPhase && <AddPhaseForm ctx={ctx} project={project} onCancel={() => setAddingPhase(false)} />}
       {savingTemplate && <SaveTemplateDialog ctx={ctx} project={project} onCancel={() => setSavingTemplate(false)} />}
-      {editGate && <GateForm ctx={ctx} gate={editGate} onCancel={() => setEditGate(undefined)} />}
       {confirm && <ConfirmDialog {...confirm} onCancel={() => setConfirm(undefined)} onConfirm={() => { confirm.run(); setConfirm(undefined); }} />}
     </div>
   );
@@ -333,17 +330,15 @@ const reqClass = (status: number) =>
   status === CriterionStatus.Met ? "met" : status === CriterionStatus.NotMet ? "bad"
     : status === CriterionStatus.Waived ? "waived" : "open";
 
-function WorkplanTableRow({ ctx, row, admin, team, run, showPhaseCol, selected }: {
+function WorkplanTableRow({ ctx, row, admin, run, showPhaseCol, selected }: {
   ctx: Ctx;
   row: WorkplanRowData;
   admin: boolean;
-  team: string[];
   run: Run;
   showPhaseCol: boolean;
   selected: boolean;
 }) {
-  const { item: r, gate, phase, decided } = row;
-  const editable = admin && !decided;
+  const { item: r, gate, phase } = row;
   const member = ctx.can("member", gate.projectId);
   const status = statusOf(r);
   const settled = isSettled(r);
@@ -356,6 +351,12 @@ function WorkplanTableRow({ ctx, row, admin, team, run, showPhaseCol, selected }
   const updatesCount = itemUpdates(ctx.data.comments, CommentTarget.Requirement, r.id).length;
   const late = !settled && !!r.due && r.due < ctx.today;
   const openDetail = () => ctx.open({ type: "workplan", id: r.id });
+  const rowAriaLabel = [
+    r.code ? `${r.code} ${r.name}` : r.name,
+    phase.phase.name,
+    CRITERION_LABEL[status],
+    r.due ? `due ${fmtDay(r.due, true)}` : undefined
+  ].filter(Boolean).join(", ");
 
   return (
     <tr className={"gp-ledger-row gp-wp-row is-" + reqClass(status) + (settled ? " is-closed" : "") + (selected ? " is-selected" : "")}>
@@ -380,7 +381,7 @@ function WorkplanTableRow({ ctx, row, admin, team, run, showPhaseCol, selected }
       <td className="gp-td-main">
         <div className="gp-wp-title-line">
           {r.code && <span className="gp-comp-pill">{r.code}</span>}
-          <button type="button" className="gp-sb-rowbtn gp-ledger-title-btn" onClick={openDetail}>
+          <button type="button" className="gp-sb-rowbtn gp-ledger-title-btn" onClick={openDetail} aria-label={rowAriaLabel}>
             <span className="gp-sb-title">
               {status === CriterionStatus.NotMet && <span className="gp-ov-req-flag">Incomplete · </span>}
               {status === CriterionStatus.Waived && <span className="gp-muted">Waived · </span>}
@@ -417,14 +418,7 @@ function WorkplanTableRow({ ctx, row, admin, team, run, showPhaseCol, selected }
       )}
 
       <td className="gp-col-lg gp-wp-col-owner">
-        <AssignMenu
-          value={r.assignee}
-          team={team}
-          users={ctx.users}
-          canAssign={editable}
-          what={r.name}
-          onAssign={(whoName) => run(whoName ? `${r.name} assigned to ${whoName}` : `${r.name} unassigned`, assignCriterion(gate, r, team, whoName))}
-        />
+        {r.assignee ? <Person name={r.assignee} users={ctx.users} size={16} className="gp-muted" /> : <span className="gp-muted">—</span>}
       </td>
 
       <td className="gp-col-md gp-wp-col-route">
@@ -453,55 +447,5 @@ function WorkplanTableRow({ ctx, row, admin, team, run, showPhaseCol, selected }
         <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "workplan", id: r.id }} label={r.name} />
       </td>
     </tr>
-  );
-}
-
-/* ----------------------------------------------------- Workplan quick-add */
-
-function WorkplanQuickAdd({ openPhases, defaultPhaseId, allCriteria, onSave, onCancel }: {
-  openPhases: (PhasePlan & { gate: Gate })[];
-  defaultPhaseId: string;
-  allCriteria: GateRequirement[];
-  onSave(gate: Gate, existing: GateRequirement[], name: string, due: string): boolean;
-  onCancel(): void;
-}) {
-  const [name, setName] = useState("");
-  const [phaseId, setPhaseId] = useState(defaultPhaseId);
-  const [due, setDue] = useState("");
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const selected = openPhases.find((p) => p.phase.id === phaseId) ?? openPhases[0];
-
-  const submit = () => {
-    if (!name.trim() || !selected) return;
-    const existing = allCriteria.filter((c) => c.gateId === selected.gate.id);
-    if (onSave(selected.gate, existing, name, due)) {
-      setName("");
-      setDue("");
-      inputRef.current?.focus();
-    }
-  };
-
-  return (
-    <form className="gp-check-quickadd gp-workplan-quickadd" aria-label="New workplan item" onSubmit={(e) => { e.preventDefault(); submit(); }}
-      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}>
-      <Input ref={inputRef} size="small" autoFocus className="gp-check-quickadd-name" placeholder="Workplan item" aria-label="Workplan item"
-        value={name} onChange={(_, d) => setName(d.value)} />
-      {openPhases.length > 1 && (
-        <Dropdown
-          size="small"
-          className="gp-workplan-phase-pick"
-          aria-label="Phase"
-          value={selected?.phase.name ?? ""}
-          selectedOptions={selected ? [selected.phase.id] : []}
-          onOptionSelect={(_, d) => d.optionValue && setPhaseId(d.optionValue)}
-        >
-          {openPhases.map((p) => <Option key={p.phase.id} value={p.phase.id} text={p.phase.name}>{p.phase.name}</Option>)}
-        </Dropdown>
-      )}
-      <Input size="small" type="date" className="gp-check-form-due" aria-label="Due date"
-        value={due} onChange={(_, d) => setDue(d.value)} />
-      <Button size="small" appearance="primary" type="submit" disabled={!name.trim()}>Add</Button>
-      <Button size="small" appearance="subtle" onClick={onCancel}>Cancel</Button>
-    </form>
   );
 }

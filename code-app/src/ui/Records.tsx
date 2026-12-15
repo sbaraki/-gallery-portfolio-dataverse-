@@ -14,7 +14,7 @@ import { ItemLink, UndoLink } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { Details, detailsTitle, findPlan } from "./Details.tsx";
-import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
+import { ExpenseForm, ExpenseLineForm, RaidForm, WorkplanItemForm } from "./forms.tsx";
 import { AddPhaseForm, GateForm, ProjectDetailsForm } from "./setupForms.tsx";
 import { DetailsSheet, DiscardDialog, hasAnyDrafts, ProjectModal } from "./Modal.tsx";
 import { PhaseTrack } from "./PhaseTrack.tsx";
@@ -173,6 +173,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     | "new-raid"
     | "new-expense"
     | "new-line"
+    | { type: "new-workplan"; defaultPhaseId?: string }
     | { type: "edit-gate"; gate: Gate }
     | { type: "edit-expense"; expense: Expense }
     | { type: "edit-line"; expense: Expense; line?: ExpenseLine };
@@ -383,16 +384,19 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         : sheetForm === "new-raid" ? "New log item"
         : sheetForm === "new-expense" ? "New spending request"
         : sheetForm === "new-line" ? "New expense"
+        : sheetForm.type === "new-workplan" ? "New item"
         : sheetForm.type === "edit-gate" ? "Edit gate"
         : sheetForm.type === "edit-expense" ? "Edit request"
         : sheetForm.line ? "Edit expense" : "New expense";
       const formKey = typeof sheetForm === "string"
         ? sheetForm
-        : sheetForm.type === "edit-gate"
-          ? `edit-gate:${sheetForm.gate.id}`
-          : sheetForm.type === "edit-expense"
-            ? `edit-expense:${sheetForm.expense.id}`
-            : `edit-line:${sheetForm.expense.id}:${sheetForm.line?.id ?? "new"}`;
+        : sheetForm.type === "new-workplan"
+          ? `new-workplan:${sheetForm.defaultPhaseId ?? "any"}`
+          : sheetForm.type === "edit-gate"
+            ? `edit-gate:${sheetForm.gate.id}`
+            : sheetForm.type === "edit-expense"
+              ? `edit-expense:${sheetForm.expense.id}`
+              : `edit-line:${sheetForm.expense.id}:${sheetForm.line?.id ?? "new"}`;
       sheetNode = (
         <DetailsSheet
           crumb={
@@ -411,6 +415,21 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           )}
           {sheetForm === "new-phase" && (
             <AddPhaseForm ctx={ctx} project={project} inline onCancel={() => setSheetForm(undefined)} />
+          )}
+          {typeof sheetForm !== "string" && sheetForm.type === "new-workplan" && (
+            <WorkplanItemForm
+              projectId={project.id}
+              projectMembers={data.projectMembers}
+              openPhases={programme.phases.filter((pl): pl is PhasePlan & { gate: Gate } => !!pl.gate && !(pl.assessment?.open || pl.assessment?.state === "failed"))}
+              defaultPhaseId={sheetForm.defaultPhaseId}
+              allCriteria={data.gateCriteria}
+              today={today}
+              users={ctx.users}
+              me={ctx.user}
+              inline
+              onCancel={() => setSheetForm(undefined)}
+              onSave={(l, c, done) => ctx.apply(l, c, "admin", { onDone: (ok) => { done(ok); if (ok) setSheetForm(undefined); } })}
+            />
           )}
           {typeof sheetForm !== "string" && sheetForm.type === "edit-gate" && (
             <GateForm ctx={ctx} gate={sheetForm.gate} inline onCancel={() => setSheetForm(undefined)} />
@@ -548,6 +567,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
               setManagingTeam(true);
             }}
             onAddPhase={() => setSheetForm("new-phase")}
+            onNewWorkplan={(defaultPhaseId) => { setManagingTeam(false); setSheetForm({ type: "new-workplan", defaultPhaseId }); }}
             onEditGate={(gate) => setSheetForm({ type: "edit-gate", gate })}
             onNewRaid={(criterionId) => { setRaidCriterionId(typeof criterionId === "string" ? criterionId : undefined); setSheetForm("new-raid"); }}
             onNewExpense={() => setSheetForm("new-expense")}

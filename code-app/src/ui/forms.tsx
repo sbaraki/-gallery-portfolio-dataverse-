@@ -1,16 +1,19 @@
 /** Create/edit dialogs for RAID items and spending requests. The rules (domain/project.ts) explain refusals. */
 import {
   Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar, MessageBarBody,
-  Option, Spinner, Textarea, Tooltip
+  Option, Popover, PopoverSurface, PopoverTrigger, Spinner, Textarea, Tooltip
 } from "@fluentui/react-components";
-import { Send16Regular } from "@fluentui/react-icons";
+import { Add16Regular, Dismiss12Regular, Send16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { teamUsers } from "../domain/access.ts";
-import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
+import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, BUILD_ROUTE_LABEL, BUILD_ROUTE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
+import { appendDdHandoffCriteria } from "../domain/components.ts";
 import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, setSourceOfFunds, stageOf } from "../domain/project.ts";
+import { formatLabel, formatSuccessCriteriaItems, LABEL_TONES, parseLabel, parseSuccessCriteriaItems, type LabelTone, type SuccessCriterionItem } from "../domain/requirements.ts";
+import { addCriterion, updateCriterionDetails } from "../domain/setup.ts";
 import { fiscalYearOf, isFiscalYear } from "../domain/dates.ts";
-import type { Changes } from "../domain/stageGate.ts";
-import type { Expense, ExpenseLine, ISODay, Project, ProjectMember, RaidItem, User } from "../domain/types.ts";
+import type { Changes, PhasePlan } from "../domain/stageGate.ts";
+import type { Expense, ExpenseLine, Gate, GateCriterion, ISODay, Project, ProjectMember, RaidItem, User } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
 import { money, useReturnFocus } from "./bits.tsx";
 import type { EoApprovalExtras } from "./approval.ts";
@@ -642,6 +645,308 @@ export function ExpenseLineForm({ expense, expenses, line, today, committed, spe
         <AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Recorded by" />
       </div>
       <Field label="Notes"><Textarea value={notes} onChange={(_, d) => setNotes(d.value)} rows={2} resize="vertical" /></Field>
+      {!out.ok && tried && !saving && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
+      {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}
+    </FormModal>
+  );
+}
+
+/* --------------------------------------------------------- workplan item */
+
+/** Create or edit a Workplan item inside DetailsSheet using the exact same FormModal pattern as RaidForm & ExpenseForm. */
+export function WorkplanItemForm({
+  item, gate, openPhases, defaultPhaseId, allCriteria, projectId, projectMembers, today, users, me, onCancel, onSave, inline
+}: {
+  item?: GateCriterion;
+  gate?: Gate;
+  openPhases?: (PhasePlan & { gate: Gate })[];
+  defaultPhaseId?: string;
+  allCriteria: GateCriterion[];
+  projectId: string;
+  projectMembers?: ProjectMember[];
+  today: ISODay;
+  users: User[];
+  me?: string;
+  onCancel(): void;
+  onSave(label: string, c: Changes, done: (ok: boolean) => void): void;
+  inline?: boolean;
+}) {
+  const initLabel = parseLabel(item?.category);
+  const [phaseId, setPhaseId] = useState(() => defaultPhaseId || openPhases?.[0]?.phase.id || "");
+  const targetGate = item ? gate : (openPhases?.find((p) => p.phase.id === phaseId)?.gate ?? openPhases?.[0]?.gate);
+  const existingInGate = useMemo(
+    () => (targetGate ? allCriteria.filter((c) => c.gateId === targetGate.id) : []),
+    [allCriteria, targetGate]
+  );
+
+  const [name, setName] = useState(item?.name ?? "");
+  const [assignee, setAssignee] = useState(item?.assignee ?? "");
+  const [due, setDue] = useState(item?.due ?? "");
+  const [catText, setCatText] = useState(initLabel.text);
+  const [labelTone, setLabelTone] = useState<LabelTone | undefined>(initLabel.tone);
+  const [swatchOpen, setSwatchOpen] = useState(false);
+  const [code, setCode] = useState(item?.code ?? "");
+  const [buildRoute, setBuildRoute] = useState<number | undefined>(item?.buildRoute);
+  const [targetFy, setTargetFy] = useState<number | undefined>(item?.targetFy);
+  const [estimateRaw, setEstimateRaw] = useState(item?.estimate !== undefined ? String(item.estimate) : "");
+  const [criteria, setCriteria] = useState<SuccessCriterionItem[]>(() => parseSuccessCriteriaItems(item?.description));
+  const [pendingCriterion, setPendingCriterion] = useState("");
+  const criterionInputRef = useRef<HTMLInputElement | null>(null);
+  const [tried, setTried] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useReturnFocus();
+
+  const ownerOptions = useMemo(
+    () => (projectMembers ? teamUsers({ projectMembers }, users, projectId) : users),
+    [projectMembers, users, projectId]
+  );
+  const fyChoices = fiscalYearChoices(today, targetFy ?? 2026);
+  const activeSwatch = LABEL_TONES.find((t) => t.tone === labelTone);
+
+  const appendCriteria = (raw: string) => {
+    const parsed = parseSuccessCriteriaItems(raw);
+    if (!parsed.length) return;
+    setCriteria((prev) => [...prev, ...parsed]);
+    setPendingCriterion("");
+    criterionInputRef.current?.focus();
+  };
+  const updateCriterion = (index: number, value: string) => {
+    setCriteria((prev) => prev.map((it, i) => (i === index ? { ...it, text: value } : it)));
+  };
+  const removeCriterionAt = (index: number) => {
+    setCriteria((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const trimmedEst = estimateRaw.trim();
+  const parsedEst = trimmedEst ? Number(trimmedEst.replace(/[$,\s]/g, "")) : undefined;
+  const badEstimate = trimmedEst !== "" && (!Number.isFinite(parsedEst) || (parsedEst as number) < 0);
+
+  const extra = pendingCriterion.trim() ? parseSuccessCriteriaItems(pendingCriterion) : [];
+  const description = formatSuccessCriteriaItems([...criteria, ...extra]);
+  const category = formatLabel(catText, labelTone);
+
+  const dirty = name !== (item?.name ?? "")
+    || assignee !== (item?.assignee ?? "")
+    || due !== (item?.due ?? "")
+    || (category ?? "") !== (item?.category ?? "")
+    || code !== (item?.code ?? "")
+    || buildRoute !== item?.buildRoute
+    || targetFy !== item?.targetFy
+    || estimateRaw !== (item?.estimate !== undefined ? String(item.estimate) : "")
+    || (description ?? "") !== (item?.description ?? "")
+    || (!item && !!openPhases?.length && phaseId !== (defaultPhaseId || openPhases[0]?.phase.id || ""));
+
+  const out = useMemo(() => {
+    if (!targetGate) return { ok: false as const, reason: "Choose a phase." };
+    if (badEstimate) return { ok: false as const, reason: "Estimate must be zero or positive." };
+    const fields = {
+      due: (due || undefined) as ISODay | undefined,
+      category: category || undefined,
+      description: description || undefined,
+      assignee: assignee.trim() || undefined,
+      code: code.trim() || undefined,
+      buildRoute,
+      estimate: parsedEst,
+      targetFy
+    };
+    if (!item) return addCriterion(targetGate, existingInGate, name, tempId, fields);
+    return updateCriterionDetails(targetGate, item, existingInGate, { name, ...fields });
+  }, [targetGate, badEstimate, due, category, description, assignee, code, buildRoute, parsedEst, targetFy, item, existingInGate, name]);
+
+  return (
+    <FormModal
+      title={item ? "Edit item" : "New item"}
+      inline={inline}
+      onCancel={onCancel}
+      dirty={dirty}
+      busy={saving}
+      actions={<Button appearance="primary" type="submit" disabled={saving || !targetGate}>{item ? "Save" : "Add"}</Button>}
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTried(true);
+        if (!out.ok || !targetGate) return;
+        if (!out.patches.length && !out.creates.length) { onCancel(); return; }
+        setSaving(true);
+        setFailed(false);
+        onSave(item ? "Item saved" : "Item added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); });
+      }}
+    >
+      <Field label="Title" required>
+        <Input value={name} onChange={(_, d) => setName(d.value)} autoFocus />
+      </Field>
+      {!item && openPhases && openPhases.length > 0 && (
+        <Field label="Phase" required>
+          <Dropdown
+            value={openPhases.find((p) => p.phase.id === phaseId)?.phase.name ?? ""}
+            selectedOptions={phaseId ? [phaseId] : []}
+            onOptionSelect={(_, d) => d.optionValue && setPhaseId(d.optionValue)}
+          >
+            {openPhases.map((p) => <Option key={p.phase.id} value={p.phase.id} text={p.phase.name}>{p.phase.name}</Option>)}
+          </Dropdown>
+        </Field>
+      )}
+      <div className="gp-two">
+        <AssigneeField users={ownerOptions} me={me} value={assignee} onChange={setAssignee} label="Owner" required={false} />
+        <Field label="Due date">
+          <Input type="date" value={due} onChange={(_, d) => setDue(d.value)} />
+        </Field>
+      </div>
+      <div className="gp-two">
+        <Field label="Label">
+          <div className="gp-check-form-catwrap">
+            <Input className="gp-check-form-cat" value={catText} onChange={(_, d) => setCatText(d.value)} />
+            <Popover open={swatchOpen} onOpenChange={(_, d) => setSwatchOpen(d.open)} positioning="below-end">
+              <PopoverTrigger disableButtonEnhancement>
+                <Tooltip content={activeSwatch ? `Label colour: ${activeSwatch.label}` : "Label colour"} relationship="label">
+                  <button
+                    type="button"
+                    className={"gp-swatch-btn" + (activeSwatch ? " has-tone" : "")}
+                    aria-label="Choose label colour"
+                    style={activeSwatch ? { "--gp-swatch": activeSwatch.swatch } as React.CSSProperties : undefined}
+                  >
+                    <span className="gp-swatch-dot" aria-hidden="true" />
+                  </button>
+                </Tooltip>
+              </PopoverTrigger>
+              <PopoverSurface className="gp-swatch-pop" aria-label="Label colour swatches">
+                <button
+                  type="button"
+                  className={"gp-swatch-opt is-none" + (!labelTone ? " is-selected" : "")}
+                  aria-label="Default (neutral)"
+                  title="Default"
+                  onClick={() => { setLabelTone(undefined); setSwatchOpen(false); }}
+                />
+                {LABEL_TONES.map((t) => (
+                  <button
+                    key={t.tone}
+                    type="button"
+                    className={"gp-swatch-opt" + (labelTone === t.tone ? " is-selected" : "")}
+                    aria-label={t.label}
+                    title={t.label}
+                    style={{ "--gp-swatch": t.swatch } as React.CSSProperties}
+                    onClick={() => { setLabelTone(t.tone); setSwatchOpen(false); }}
+                  />
+                ))}
+              </PopoverSurface>
+            </Popover>
+          </div>
+        </Field>
+        <Field label="ID">
+          <Input placeholder="e.g. CR-01" value={code} onChange={(_, d) => setCode(d.value)} />
+        </Field>
+      </div>
+      <div className="gp-form-sec">
+        <div className="gp-form-sec-title" role="heading" aria-level={inline ? 4 : 3}>Delivery &amp; estimate</div>
+        <div className="gp-three">
+          <Field label="Build route">
+            <Dropdown
+              value={buildRoute !== undefined ? (BUILD_ROUTE_LABEL[buildRoute] ?? "") : ""}
+              placeholder="None"
+              selectedOptions={buildRoute !== undefined ? [String(buildRoute)] : [""]}
+              onOptionSelect={(_, d) => setBuildRoute(d.optionValue ? Number(d.optionValue) : undefined)}
+            >
+              <Option value="">None</Option>
+              {BUILD_ROUTE_ORDER.map((v) => <Option key={v} value={String(v)} text={BUILD_ROUTE_LABEL[v]}>{BUILD_ROUTE_LABEL[v]}</Option>)}
+            </Dropdown>
+          </Field>
+          <Field label="Target FY">
+            <Dropdown
+              value={targetFy !== undefined ? fiscalLabel(targetFy) : ""}
+              placeholder="None"
+              selectedOptions={targetFy !== undefined ? [String(targetFy)] : [""]}
+              onOptionSelect={(_, d) => setTargetFy(d.optionValue ? Number(d.optionValue) : undefined)}
+            >
+              <Option value="">None</Option>
+              {fyChoices.map((y) => <Option key={y} value={String(y)} text={fiscalLabel(y)}>{fiscalLabel(y)}</Option>)}
+            </Dropdown>
+          </Field>
+          <Field
+            label="Estimate"
+            validationState={badEstimate ? "warning" : undefined}
+            validationMessage={badEstimate ? "Enter a valid amount" : undefined}
+          >
+            <Input inputMode="decimal" contentBefore="$" value={estimateRaw} onChange={(_, d) => setEstimateRaw(d.value)} />
+          </Field>
+        </div>
+      </div>
+      <div className="gp-sc-builder">
+        <div className="gp-sc-form-head">
+          <span className="gp-sc-form-label">Success criteria</span>
+          <Button
+            size="small"
+            appearance="subtle"
+            type="button"
+            className="gp-sc-dd-btn"
+            onClick={() => setCriteria((prev) => appendDdHandoffCriteria(prev))}
+          >
+            + Success criteria
+          </Button>
+        </div>
+        {criteria.length > 0 && (
+          <ul className="gp-sc-edit-list">
+            {criteria.map((sc, idx) => (
+              <li key={idx} className="gp-sc-edit-row">
+                <span className="gp-sc-dot" aria-hidden="true" />
+                <input
+                  type="text"
+                  className="gp-sc-edit-input"
+                  aria-label={`Success criterion ${idx + 1}`}
+                  value={sc.text}
+                  onChange={(e) => updateCriterion(idx, e.target.value)}
+                  onBlur={(e) => { if (!e.target.value.trim()) removeCriterionAt(idx); }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") { e.preventDefault(); criterionInputRef.current?.focus(); }
+                    if (e.key === "Backspace" && !sc.text) { e.preventDefault(); removeCriterionAt(idx); }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="gp-sc-remove"
+                  aria-label={`Remove success criterion ${idx + 1}`}
+                  onClick={() => removeCriterionAt(idx)}
+                >
+                  <Dismiss12Regular aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="gp-sc-add-row">
+          <Input
+            ref={criterionInputRef}
+            size="small"
+            className="gp-sc-add-input"
+            placeholder="Add criteria"
+            aria-label="Add criteria"
+            value={pendingCriterion}
+            onChange={(_, d) => setPendingCriterion(d.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && pendingCriterion.trim()) {
+                e.preventDefault();
+                appendCriteria(pendingCriterion);
+              }
+            }}
+            onPaste={(e) => {
+              const text = e.clipboardData.getData("text");
+              if (/\r?\n/.test(text)) {
+                e.preventDefault();
+                appendCriteria(text);
+              }
+            }}
+          />
+          <Button
+            size="small"
+            appearance="subtle"
+            type="button"
+            className="gp-sc-add-btn"
+            icon={<Add16Regular />}
+            aria-label="Add criterion"
+            disabled={!pendingCriterion.trim()}
+            onClick={() => appendCriteria(pendingCriterion)}
+          />
+        </div>
+      </div>
       {!out.ok && tried && !saving && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
       {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}
     </FormModal>

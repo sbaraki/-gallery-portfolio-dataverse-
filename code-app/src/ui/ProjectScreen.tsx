@@ -24,7 +24,7 @@ import { FindBox, ItemLink, Person, SaveErrorBar, ShowAll, useShowAll, UserAvata
 import { SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { inspectorOfRoute, type ProjectTab } from "./route.ts";
-import { PlanTab } from "./PlanTab.tsx";
+import { PlanTab, type WorkplanStatusFilter } from "./PlanTab.tsx";
 import { SpendingTab, type LineEdit } from "./SpendingTab.tsx";
 
 /** Concise subtitle for the Project Modal header: open-to-public dates pill. */
@@ -132,7 +132,7 @@ export function ProjectTabRail({ tab, counts, onSelect }: {
 }
 
 /** Main 2-column body for the centered Project Modal. */
-export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabChange, onManageTeam, onAddPhase, onEditGate, onNewRaid, onNewExpense, onNewLine, onEditExpense, onEditLine }: {
+export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabChange, onManageTeam, onAddPhase, onNewWorkplan, onEditGate: _onEditGate, onNewRaid, onNewExpense, onNewLine, onEditExpense, onEditLine }: {
   ctx: Ctx;
   project: Project;
   programme: Programme;
@@ -142,6 +142,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
   onTabChange(t: ProjectTab): void;
   onManageTeam(): void;
   onAddPhase?(): void;
+  onNewWorkplan?(defaultPhaseId?: string): void;
   onEditGate?(gate: Gate): void;
   onNewRaid(criterionId?: string): void;
   onNewExpense(): void;
@@ -152,6 +153,9 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
   const { data, today } = ctx;
   const view = useMemo(() => projectView(data, project, today, programme.end), [data, project, today, programme.end]);
   const approvedRequests = useMemo(() => view.expenses.filter(canLogExpenses), [view.expenses]);
+  const [planFilter, setPlanFilter] = useState<WorkplanStatusFilter>("all");
+  const [planPhase, setPlanPhase] = useState("");
+  const [planSearch, setPlanSearch] = useState("");
   const [raidFilter, setRaidFilter] = useState<RaidFilter>("open");
   const [raidSearch, setRaidSearch] = useState("");
   const [spendFilter, setSpendFilter] = useState<SpendFilter>("all");
@@ -162,6 +166,9 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
   const activeTab: ProjectTab = tab === "spending" || tab === "raid" ? tab : "plan";
 
   useEffect(() => {
+    setPlanFilter("all");
+    setPlanPhase("");
+    setPlanSearch("");
     setRaidFilter("open");
     setRaidSearch("");
     setSpendFilter("all");
@@ -199,10 +206,16 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
           <SaveErrorBar ctx={ctx} />
           <div className="gp-project-tab">
             {activeTab === "plan" && (
-              <ScheduleAndGatesTab
-                ctx={ctx} project={project} programme={programme} view={view}
-                onOpenSpending={() => onTabChange("spending")} onAddPhase={onAddPhase} onEditGate={onEditGate}
-              />
+              <>
+                <h2 className="gp-sr-only">Workplan</h2>
+                <ScheduleAndGatesTab
+                  ctx={ctx} project={project} programme={programme} view={view}
+                  filter={planFilter} onFilter={setPlanFilter}
+                  phaseFilter={planPhase} onPhaseFilter={setPlanPhase}
+                  search={planSearch} onSearch={setPlanSearch}
+                  onAddPhase={onAddPhase} onNewItem={onNewWorkplan}
+                />
+              </>
             )}
             {activeTab === "spending" && (
               <>
@@ -232,9 +245,12 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
 
 /* ----------------------------------------------------- schedule & gates */
 
-function ScheduleAndGatesTab({ ctx, project, programme, view, onOpenSpending: _onOpenSpending, onAddPhase, onEditGate }: {
+function ScheduleAndGatesTab({ ctx, project, programme, view, filter, onFilter, phaseFilter, onPhaseFilter, search, onSearch, onAddPhase, onNewItem }: {
   ctx: Ctx; project: Project; programme: Programme; view: ProjectView;
-  onOpenSpending?(): void; onAddPhase?(): void; onEditGate?(gate: Gate): void;
+  filter: WorkplanStatusFilter; onFilter(f: WorkplanStatusFilter): void;
+  phaseFilter: string; onPhaseFilter(p: string): void;
+  search: string; onSearch(s: string): void;
+  onAddPhase?(): void; onNewItem?(defaultPhaseId?: string): void;
 }) {
   const openConditions = openGateConditions(programme);
   const sv = scheduleVariance(programme);
@@ -262,7 +278,15 @@ function ScheduleAndGatesTab({ ctx, project, programme, view, onOpenSpending: _o
     </div>
   ) : undefined;
 
-  return <PlanTab ctx={ctx} project={project} programme={programme} alerts={alerts} onAddPhase={onAddPhase} onEditGate={onEditGate} />;
+  return (
+    <PlanTab
+      ctx={ctx} project={project} programme={programme} alerts={alerts}
+      filter={filter} onFilter={onFilter}
+      phaseFilter={phaseFilter} onPhaseFilter={onPhaseFilter}
+      search={search} onSearch={onSearch}
+      onAddPhase={onAddPhase} onNewItem={onNewItem}
+    />
+  );
 }
 
 /* -------------------------------------------------------------------- RAID */

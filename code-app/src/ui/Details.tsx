@@ -2,8 +2,8 @@
  *  - Unified Stage (Phase + closing Gate via GatePanel)
  *  - Standalone Phase (when a phase has no closing gate)
  *  - Gallery & RAID item (distilled copy, in-place Edit mode) */
-import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Textarea } from "@fluentui/react-components";
-import { ArrowUndo16Regular, Checkmark16Regular, CheckmarkCircle16Filled, ChevronRight16Regular, Circle16Regular, Clock12Regular, Delete16Regular, DismissCircle16Filled, Edit16Regular, SubtractCircle16Regular } from "@fluentui/react-icons";
+import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, Textarea, Tooltip } from "@fluentui/react-components";
+import { ArrowUndo16Regular, Checkmark16Regular, CheckmarkCircle16Filled, ChevronRight16Regular, Circle16Regular, Clock12Regular, Delete16Regular, DismissCircle16Filled, Edit16Regular, MoreHorizontal16Regular, SubtractCircle16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { tempId } from "../data/store.ts";
 import {
@@ -21,18 +21,17 @@ import {
   toggleSuccessCriterion, waiveRequirement, type Actor
 } from "../domain/requirements.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
-import { assignableNames, assignCriterion, removeCriterion, subPhaseOf, updateCriterionDetails } from "../domain/setup.ts";
-import { gateName, sortCriteria, type Changes, type Index, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { assignableNames, assignCriterion, removeCriterion, subPhaseOf } from "../domain/setup.ts";
+import { gateName, type Changes, type Index, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Portfolio } from "../domain/types.ts";
 import { gateTitle, money } from "./bits.tsx";
 import { isFinished } from "../domain/list.ts";
 import { phaseHue, segClass } from "./Timeline.tsx";
 import type { Ctx } from "./ctx.ts";
-import { RaidForm } from "./forms.tsx";
+import { RaidForm, WorkplanItemForm } from "./forms.tsx";
 import { GatePanel } from "./GatePanel.tsx";
-import { InlineText } from "./InlineEdit.tsx";
 import { AssignMenu, runner } from "./PlanTab.tsx";
-import { ChecklistItemForm, myName, RefLink } from "./Requirements.tsx";
+import { myName, RefLink } from "./Requirements.tsx";
 import { ConfirmDialog, EditPhaseForm, GalleryForm } from "./setupForms.tsx";
 import { UpdatesSection } from "./UpdatesSection.tsx";
 import type { InspectorOpen } from "./route.ts";
@@ -393,15 +392,16 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
 function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
   const [editing, setEditing] = useState(false);
   const [waiving, setWaiving] = useState(false);
+  const [waiveReason, setWaiveReason] = useState("");
   const [markingIncomplete, setMarkingIncomplete] = useState(false);
-  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [incompleteNote, setIncompleteNote] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const r = data.gateCriteria.find((x) => x.id === selection.id);
   const gate = r ? data.gates.find((g) => g.id === r.gateId) : undefined;
   if (!r || !gate) return <p className="gp-muted">Workplan item not found.</p>;
 
   const phase = gate.phaseId ? data.phases.find((p) => p.id === gate.phaseId) : undefined;
-  const allInGate = sortCriteria(data.gateCriteria.filter((c) => c.gateId === gate.id));
   const admin = ctx.can("admin");
   const member = ctx.can("member", gate.projectId);
   const decided = gate.status === 100000002 || gate.status === 100000003;
@@ -415,30 +415,18 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
 
   if (editing) {
     return (
-      <ChecklistItemForm
-        title={`Edit ${r.name}`}
-        saveLabel="Save"
+      <WorkplanItemForm
+        item={r}
+        gate={gate}
+        allCriteria={data.gateCriteria}
+        projectId={gate.projectId}
+        projectMembers={data.projectMembers}
         today={today}
-        initial={{
-          name: r.name, category: r.category ?? "", due: r.due ?? "", description: r.description ?? "",
-          code: r.code ?? "", buildRoute: r.buildRoute, estimate: r.estimate, targetFy: r.targetFy
-        }}
-        onSave={(d) => {
-          const out = updateCriterionDetails(gate, r, allInGate, {
-            name: d.name,
-            due: (d.due || undefined) as ISODay | undefined,
-            category: d.category || undefined,
-            description: d.description || undefined,
-            code: d.code || undefined,
-            buildRoute: d.buildRoute,
-            estimate: d.estimate,
-            targetFy: d.targetFy
-          });
-          run("Item saved", out);
-          if (out.ok) setEditing(false);
-          return out.ok;
-        }}
+        users={ctx.users}
+        me={ctx.user}
+        inline
         onCancel={() => setEditing(false)}
+        onSave={(l, c, done) => ctx.apply(l, c, "admin", { onDone: (ok) => { done(ok); if (ok) setEditing(false); } })}
       />
     );
   }
@@ -455,6 +443,23 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
   const band = status === CriterionStatus.Met || status === CriterionStatus.Waived ? "is-passed"
     : status === CriterionStatus.NotMet || late ? "is-hold" : "is-quiet";
   const when = !r.due ? undefined : !settled ? relDays(daysBetween(today, r.due)) : fmtDay(r.due, true);
+  const hasOverflow = (act.mark && status !== CriterionStatus.NotMet) || act.mark || act.waive || editable;
+
+  const submitWaive = () => {
+    const out = waiveRequirement(gate, r, waiveReason, who.by, today);
+    if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
+    ctx.apply(`${r.name} waived`, out, "admin", {
+      onDone: (ok) => { if (ok) { setWaiving(false); setWaiveReason(""); } }
+    });
+  };
+
+  const submitIncomplete = () => {
+    const out = markRequirementIncomplete(gate, r, incompleteNote, who);
+    if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
+    ctx.apply(`${r.name} marked incomplete`, out, "admin", {
+      onDone: (ok) => { if (ok) { setMarkingIncomplete(false); setIncompleteNote(""); } }
+    });
+  };
 
   return (
     <div className={"gp-details" + (editable || act.mark || act.waive || act.reopen ? " has-foot" : "")}>
@@ -566,28 +571,6 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
         </section>
       )}
 
-      {waiving && (
-        <InlineText initial="" label="Why it is waived" showLabel saveLabel="Waive"
-          onSave={(text) => {
-            const out = waiveRequirement(gate, r, text, who.by, today);
-            run(`${r.name} waived`, out);
-            if (out.ok) setWaiving(false);
-            return out.ok ? undefined : false;
-          }}
-          onCancel={() => setWaiving(false)} />
-      )}
-
-      {markingIncomplete && (
-        <InlineText initial={r.evidence ?? ""} label="Review note (optional)" showLabel saveLabel="Mark incomplete"
-          onSave={(text) => {
-            const out = markRequirementIncomplete(gate, r, text, who);
-            run(`${r.name} marked incomplete`, out);
-            if (out.ok) setMarkingIncomplete(false);
-            return out.ok ? undefined : false;
-          }}
-          onCancel={() => setMarkingIncomplete(false)} />
-      )}
-
       <UpdatesSection
         ctx={ctx}
         target={{ targetType: CommentTarget.Requirement, targetId: r.id, projectId: gate.projectId, name: r.name }}
@@ -595,33 +578,107 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
 
       {(editable || act.mark || act.waive || act.reopen) && (
         <div className="gp-panel-foot">
-          {editable && <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</Button>}
-          {act.mark && status !== CriterionStatus.NotMet && (
-            <Button appearance="subtle" icon={<DismissCircle16Filled />} onClick={() => setMarkingIncomplete(true)}>Flag incomplete</Button>
-          )}
-          {act.mark && (
-            <Button appearance="subtle" icon={<Clock12Regular />} onClick={() => run(r.waitingOnExternal ? `${r.name} external cleared` : `${r.name} waiting on external`, setRequirementExternal(gate, r, !r.waitingOnExternal))}>
-              {r.waitingOnExternal ? "Clear external" : "External"}
+          {act.mark && status !== CriterionStatus.Met && (
+            <Button appearance="primary" icon={<Checkmark16Regular />}
+              onClick={() => run(`${r.name} complete`, markRequirement(gate, r, true, who))}>
+              Mark complete
             </Button>
           )}
-          {act.waive && <Button appearance="subtle" icon={<SubtractCircle16Regular />} onClick={() => setWaiving(true)}>Waive</Button>}
-          {act.reopen && <Button appearance="subtle" icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r, who))}>Reopen</Button>}
-          {editable && (
-            <Button appearance="subtle" className="gp-btn-danger-subtle" icon={<Delete16Regular />} onClick={() => setConfirmRemove(true)}>Remove</Button>
+          {act.mark && status === CriterionStatus.Met && (
+            <Button icon={<ArrowUndo16Regular />}
+              onClick={() => run(`${r.name} reopened`, markRequirement(gate, r, false, who))}>
+              Reopen
+            </Button>
+          )}
+          {act.reopen && (
+            <Button appearance="primary" icon={<ArrowUndo16Regular />}
+              onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r, who))}>
+              Reopen
+            </Button>
+          )}
+          {editable && <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</Button>}
+          {hasOverflow && (
+            <Menu positioning="above-end">
+              <MenuTrigger disableButtonEnhancement>
+                <Tooltip content="More actions" relationship="label">
+                  <Button appearance="subtle" icon={<MoreHorizontal16Regular />} aria-label="More actions" style={{ marginLeft: "auto" }} />
+                </Tooltip>
+              </MenuTrigger>
+              <MenuPopover>
+                <MenuList>
+                  {act.mark && status !== CriterionStatus.NotMet && (
+                    <MenuItem icon={<DismissCircle16Filled />} onClick={() => { setIncompleteNote(r.evidence ?? ""); setMarkingIncomplete(true); }}>Flag incomplete</MenuItem>
+                  )}
+                  {act.mark && (
+                    <MenuItem icon={<Clock12Regular />} onClick={() => run(r.waitingOnExternal ? `${r.name} external cleared` : `${r.name} waiting on external`, setRequirementExternal(gate, r, !r.waitingOnExternal))}>
+                      {r.waitingOnExternal ? "Clear waiting on external" : "Waiting on external"}
+                    </MenuItem>
+                  )}
+                  {act.waive && (
+                    <MenuItem icon={<SubtractCircle16Regular />} onClick={() => { setWaiveReason(""); setWaiving(true); }}>Waive</MenuItem>
+                  )}
+                  {editable && <MenuDivider />}
+                  {editable && (
+                    <MenuItem icon={<Delete16Regular />} onClick={() => setConfirmDelete(true)}>Delete item</MenuItem>
+                  )}
+                </MenuList>
+              </MenuPopover>
+            </Menu>
           )}
         </div>
       )}
 
-      {confirmRemove && (
+      {waiving && (
+        <Dialog open onOpenChange={(_, d) => { if (!d.open) setWaiving(false); }}>
+          <DialogSurface className="gp-dialog">
+            <DialogBody>
+              <DialogTitle>Waive {r.name}?</DialogTitle>
+              <DialogContent>
+                <Field label="Why it is waived" required>
+                  <Textarea value={waiveReason} onChange={(_, d) => setWaiveReason(d.value)} rows={3} autoFocus />
+                </Field>
+              </DialogContent>
+              <DialogActions>
+                <Button onClick={() => setWaiving(false)}>Cancel</Button>
+                <Button appearance="primary" disabled={!waiveReason.trim()} onClick={submitWaive}>Waive</Button>
+              </DialogActions>
+            </DialogBody>
+          </DialogSurface>
+        </Dialog>
+      )}
+
+      {markingIncomplete && (
+        <Dialog open onOpenChange={(_, d) => { if (!d.open) setMarkingIncomplete(false); }}>
+          <DialogSurface className="gp-dialog">
+            <DialogBody>
+              <DialogTitle>Flag {r.name} incomplete?</DialogTitle>
+              <DialogContent>
+                <Field label="Review note (optional)">
+                  <Textarea value={incompleteNote} onChange={(_, d) => setIncompleteNote(d.value)} rows={3} autoFocus />
+                </Field>
+              </DialogContent>
+              <DialogActions>
+                <Button onClick={() => setMarkingIncomplete(false)}>Cancel</Button>
+                <Button appearance="primary" onClick={submitIncomplete}>Flag incomplete</Button>
+              </DialogActions>
+            </DialogBody>
+          </DialogSurface>
+        </Dialog>
+      )}
+
+      {confirmDelete && (
         <ConfirmDialog
-          title={`Remove "${r.name}"?`}
-          action="Remove"
+          title={`Delete ${r.name}?`}
+          action="Delete"
           body="Removes this item from the workplan. Can't be undone."
-          onCancel={() => setConfirmRemove(false)}
+          onCancel={() => setConfirmDelete(false)}
           onConfirm={() => {
-            setConfirmRemove(false);
-            run(`${r.name} removed`, removeCriterion(gate, r));
-            ctx.closeInspector();
+            setConfirmDelete(false);
+            const out = removeCriterion(gate, r);
+            if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
+            ctx.apply(`${r.name} deleted`, out, "admin", {
+              onDone: (ok) => { if (ok) ctx.closeInspector(); }
+            });
           }}
         />
       )}
