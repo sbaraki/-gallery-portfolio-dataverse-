@@ -1191,8 +1191,6 @@ function PhaseBar({ pl, programme, prev, afterGroup, scale, today, onSelect, sel
   const gateDate = markDay ? fmtDay(addDays(markDay, Math.round(gateShift / scale.pxPerDay)), true) : undefined;
   const px1 = pl.phase.start ? scale.x(pl.phase.start) : x1, px2 = pl.phase.end ? scale.x(pl.phase.end) : x2;
   const prevGateX = prev?.gateForecast ? scale.x(prev.gateForecast) : undefined;
-  const bx = pl.phase.baselineEnd ? scale.x(pl.phase.baselineEnd) : undefined;
-  const bsx = pl.phase.baselineStart ? scale.x(pl.phase.baselineStart) : px1;
   const label = `${pl.phase.name}${pl.slip > 0 ? " · running late" : ""}`;
   // Milestones on the bar, left to right, each with a little label that fits before the next one.
   const msMarks = pl.milestones.filter((m) => m.forecast)
@@ -1207,7 +1205,6 @@ function PhaseBar({ pl, programme, prev, afterGroup, scale, today, onSelect, sel
         <span className={"gp-link" + (pl.locked ? " is-locked" : "") + (afterGroup ? " is-after-group" : "")} data-glide={"lk:" + ph.id} style={{ left: prevGateX, width: x1 - prevGateX }} aria-hidden="true" />
       )}
       {pl.slip > 0 && <span className="gp-ghost" data-glide={"gh:" + ph.id} style={{ left: px1, width: Math.max(4, px2 - px1) }} aria-hidden="true" />}
-      {bx !== undefined && <span className="gp-baseline" data-glide={"bl:" + ph.id} style={{ left: bsx, width: Math.max(2, bx - bsx) }} aria-hidden="true" />}
       <button className={"gp-phasebar " + segClass(pl) + " " + phaseHue(pl) + (movable ? " is-draggable" : "")} data-glide={dragId} style={{ left: x1, width: Math.max(6, x2 - x1) }}
         onClick={(e) => onSelect({ type: "phase", id: pl.phase.id }, e.currentTarget)}
         onKeyDown={api && ph.start && ph.end ? (e) => {

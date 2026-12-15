@@ -2,7 +2,7 @@
  *  - Top tab bar: Plan | Spending | Log, plus a compact Team trigger (opens TeamTab in DetailsSheet).
  *  - Full-width workspace scroll area for each tab. */
 import { Button, Dropdown, Field, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
-import { Add16Regular, Clock12Regular, Delete16Regular, Person16Regular } from "@fluentui/react-icons";
+import { Add16Regular, Delete16Regular, Person16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { assignPerson, MUSEUM_ROLES, teamOf, unassign, updateMemberRole } from "../domain/access.ts";
@@ -15,7 +15,7 @@ import {
   type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import {
-  gateName, openGateConditions, scheduleVariance,
+  gateName, openGateConditions,
   type Programme
 } from "../domain/stageGate.ts";
 import { scrollBehavior } from "./keys.ts";
@@ -252,10 +252,8 @@ function ScheduleAndGatesTab({ ctx, project, programme, view, filter, onFilter, 
   onAddPhase?(): void; onNewItem?(defaultPhaseId?: string): void;
 }) {
   const openConditions = openGateConditions(programme);
-  const sv = scheduleVariance(programme);
 
-  const hasBaselineSlip = (sv.maxBaselineSlip ?? 0) > 0;
-  const hasExceptions = view.late || openConditions.length > 0 || hasBaselineSlip;
+  const hasExceptions = view.late || openConditions.length > 0;
   const alerts = hasExceptions ? (
     <div className="gp-plan-exceptions" role="status">
       {view.late && (
@@ -269,11 +267,6 @@ function ScheduleAndGatesTab({ ctx, project, programme, view, filter, onFilter, 
           {gateName(pl.gate!)}: {pl.assessment!.blockers.length} open condition{pl.assessment!.blockers.length === 1 ? "" : "s"}
         </button>
       ))}
-      {hasBaselineSlip && (
-        <span className="gp-plan-exc is-bad">
-          +{sv.maxBaselineSlip}d behind baseline
-        </span>
-      )}
     </div>
   ) : undefined;
 
@@ -300,9 +293,8 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
   const canEdit = ctx.can("member", view.project.id);
   const activeInsp = inspectorOfRoute(ctx.route);
   const openRaidId = activeInsp?.type === "raid" ? activeInsp.id : undefined;
-  const externalCount = useMemo(() => view.raid.filter((r) => isOpenRaid(r) && !!r.waitingOnExternal).length, [view.raid]);
   const rows = useMemo(() => view.raid
-    .filter((r) => filter === "all" ? true : filter === "closed" ? !isOpenRaid(r) : filter === "alerts" ? isRaidAlert(r, today) : filter === "external" ? isOpenRaid(r) && !!r.waitingOnExternal : isOpenRaid(r))
+    .filter((r) => filter === "all" ? true : filter === "closed" ? !isOpenRaid(r) : filter === "alerts" ? isRaidAlert(r, today) : isOpenRaid(r))
     .filter((r) => matchesSearch(search, [r.name, r.details, r.assignee, RAID_TYPE_LABEL[r.type ?? 100000000]])),
   [view.raid, filter, search, today]);
   const [showAll, onShowAll] = useShowAll(filter, search);
@@ -348,11 +340,6 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
             All
           </button>
         </div>
-        {externalCount > 0 && (
-          <button type="button" className="gp-seg-btn" aria-pressed={filter === "external"} onClick={() => onFilter(filter === "external" ? "open" : "external")}>
-            External <span className="gp-count">{externalCount}</span>
-          </button>
-        )}
         {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find" value={search} onChange={onSearch} />}
         {canEdit && (
           <div className="gp-tab-head-acts gp-tab-filters-end">
@@ -395,7 +382,6 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
                     <div className="gp-td-sub gp-only-sm">
                       <span className="gp-muted">{typeName}</span>
                       {open && r.priority === Priority.High && <span className="gp-req-cat is-bad">High</span>}
-                      {r.waitingOnExternal && <span className="gp-req-cat is-ext" aria-label="Waiting on external"><Clock12Regular aria-hidden="true" /> External</span>}
                       {!open && <span className="gp-muted">{RAID_STATUS_LABEL[r.status ?? RaidStatus.Closed]}</span>}
                       {r.assignee && <span className="gp-muted">{r.assignee}</span>}
                     </div>
@@ -404,9 +390,8 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
                   <td className="gp-col-md">
                     <span className="gp-ledger-flags">
                       {open && r.priority === Priority.High && <span className="gp-req-cat is-bad">High</span>}
-                      {r.waitingOnExternal && <span className="gp-req-cat is-ext" aria-label="Waiting on external"><Clock12Regular aria-hidden="true" /> External</span>}
                       {!open && <span className="gp-muted">{RAID_STATUS_LABEL[r.status ?? RaidStatus.Closed]}</span>}
-                      {open && r.priority !== Priority.High && !r.waitingOnExternal && <span className="gp-muted">Open</span>}
+                      {open && r.priority !== Priority.High && <span className="gp-muted">Open</span>}
                     </span>
                   </td>
                   <td className="gp-col-lg">

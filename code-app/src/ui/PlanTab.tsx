@@ -3,11 +3,11 @@
  *  - Table: full-width .gp-ledger-table with ShowAll/pageOf pagination, read-only Owner column, and DetailsSheet on click. */
 import {
   Button, Checkbox, Menu, MenuDivider, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger,
-  MessageBar, MessageBarBody, Tooltip
+  MessageBar, MessageBarBody
 } from "@fluentui/react-components";
 import {
-  Add16Regular, CheckmarkCircle16Filled, ChevronDown16Regular, Circle16Regular, Clock12Regular,
-  Comment16Regular, Dismiss12Regular, DismissCircle16Filled, Document16Regular, MoreHorizontal16Regular, Open12Regular,
+  Add16Regular, CheckmarkCircle16Filled, ChevronDown16Regular, Circle16Regular,
+  Comment16Regular, Dismiss12Regular, DismissCircle16Filled, Document16Regular, Open12Regular,
   Person16Regular, SubtractCircle16Filled, TaskListLtrRegular
 } from "@fluentui/react-icons";
 import { useMemo, useState, type ReactNode } from "react";
@@ -22,16 +22,14 @@ import {
   isSettled, markRequirement, parseLabel, parseSuccessCriteriaItems,
   requirementActions, statusOf, type Actor
 } from "../domain/requirements.ts";
-import { clearBaseline, hasBaseline, setBaseline } from "../domain/setup.ts";
 import { gateName, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { Gate, GateRequirement, Project, User } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { FindBox, ItemLink, money, Person, ShowAll, useShowAll } from "./bits.tsx";
 import { inspectorOfRoute } from "./route.ts";
-import { AddPhaseForm, ConfirmDialog, SaveTemplateDialog } from "./setupForms.tsx";
+import { AddPhaseForm } from "./setupForms.tsx";
 import { linkName, myName, safeHref } from "./Requirements.tsx";
 
-type Confirm = { title: string; body?: string; action: string; run(): void };
 export type WorkplanStatusFilter = "open" | "done" | "all";
 export type WorkplanSort = "phase" | "due" | "estimate" | "name";
 export type Run = (label: string, o: Outcome, need?: "customizer" | "admin" | "member") => void;
@@ -119,8 +117,6 @@ export function PlanTab({
   const [sort, setSort] = useState<WorkplanSort>("phase");
 
   const [addingPhase, setAddingPhase] = useState(false);
-  const [savingTemplate, setSavingTemplate] = useState(false);
-  const [confirm, setConfirm] = useState<Confirm>();
   const phases = programme.phases;
   const run = runner(ctx);
 
@@ -212,18 +208,6 @@ export function PlanTab({
   );
   const activePhaseName = gatedPhases.find((p) => p.phase.id === phaseFilter)?.phase.name;
 
-  const baseline = () => {
-    const out = setBaseline(project, phases.map((p) => p.phase));
-    if (!out.ok) { ctx.toast(out.reason, "info"); return; }
-    setConfirm({ title: "Set baseline?", action: "Set baseline", run: () => run("Baseline set", out, "customizer") });
-  };
-  const based = hasBaseline(project, phases.map((p) => p.phase));
-  const unbaseline = () => {
-    const out = clearBaseline(project, phases.map((p) => p.phase));
-    if (!out.ok) { ctx.toast(out.reason, "info"); return; }
-    setConfirm({ title: "Remove baseline?", action: "Remove baseline", run: () => run("Baseline removed", out, "customizer") });
-  };
-
   const canAddItem = admin && openGatedPhases.length > 0 && !!onNewItem;
   const defaultAddPhaseId = (phaseFilter && openGatedPhases.some((p) => p.phase.id === phaseFilter))
     ? phaseFilter
@@ -293,24 +277,11 @@ export function PlanTab({
           )}
 
           <div className="gp-tab-head-acts gp-tab-filters-end">
-            {based && <span className="gp-wp-baseline-tag">Baseline set</span>}
-            {canSchedule && phases.length > 0 && (
-              <Menu positioning="below-end">
-                <MenuTrigger disableButtonEnhancement>
-                  <Tooltip content="Workplan actions" relationship="label">
-                    <Button size="small" appearance="subtle" icon={<MoreHorizontal16Regular />} aria-label="Workplan actions" />
-                  </Tooltip>
-                </MenuTrigger>
-                <MenuPopover><MenuList>
-                  <MenuItem onClick={() => onAddPhase ? onAddPhase() : setAddingPhase(true)}>Add phase</MenuItem>
-                  <MenuItem onClick={() => setSavingTemplate(true)}>Save as template</MenuItem>
-                  <MenuItem onClick={baseline}>Set baseline</MenuItem>
-                  {based && <MenuItem onClick={unbaseline}>Remove baseline</MenuItem>}
-                </MenuList></MenuPopover>
-              </Menu>
-            )}
-            {canSchedule && phases.length === 0 && (
-              <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => onAddPhase ? onAddPhase() : setAddingPhase(true)}>Add phase</Button>
+            {canSchedule && (
+              <Button size="small" appearance={phases.length === 0 ? "primary" : "subtle"} icon={<Add16Regular />}
+                onClick={() => onAddPhase ? onAddPhase() : setAddingPhase(true)}>
+                Add phase
+              </Button>
             )}
             {canAddItem && (
               <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => onNewItem(defaultAddPhaseId)}>New item</Button>
@@ -415,8 +386,6 @@ export function PlanTab({
       </section>
 
       {addingPhase && <AddPhaseForm ctx={ctx} project={project} onCancel={() => setAddingPhase(false)} />}
-      {savingTemplate && <SaveTemplateDialog ctx={ctx} project={project} onCancel={() => setSavingTemplate(false)} />}
-      {confirm && <ConfirmDialog {...confirm} onCancel={() => setConfirm(undefined)} onConfirm={() => { confirm.run(); setConfirm(undefined); }} />}
     </div>
   );
 }
@@ -493,11 +462,6 @@ function WorkplanTableRow({ ctx, row, run, showPhaseSub, selected }: {
             </span>
           </button>
           {label.text && <span className={"gp-req-cat" + (label.tone ? ` is-tone-${label.tone}` : "")}>{label.text}</span>}
-          {r.waitingOnExternal && (
-            <span className="gp-req-cat is-ext" aria-label="Waiting on external">
-              <Clock12Regular aria-hidden="true" /> External
-            </span>
-          )}
         </div>
         {(showPhaseSub || successCriteria.length > 0 || updatesCount > 0) && (
           <div className="gp-td-sub gp-wp-indicators">

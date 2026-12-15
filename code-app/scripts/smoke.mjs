@@ -251,7 +251,7 @@ async function main() {
     const settingsDlg = page.getByRole("dialog", { name: "Settings" });
     await settingsDlg.waitFor({ state: "visible", timeout: 10000 });
     check(await page.locator('.gp-tl[role="grid"]').isVisible(), "Roadmap stays live behind the Settings dialog");
-    for (const tab of ["Sites & galleries", "Key dates", "Templates", "Project archive", "Configuration"]) {
+    for (const tab of ["Sites & galleries", "Key dates", "Project archive", "Configuration"]) {
       check(await settingsDlg.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `Settings dialog: ${tab} tab`);
     }
     await settingsDlg.getByRole("tab", { name: /^Configuration/ }).click();
@@ -323,7 +323,7 @@ async function main() {
     await memberWork.waitFor({ state: "visible", timeout: 10000 });
     check((await memberWork.getByRole("tab").count()) === 0, "member My work drops the 3-tab wall in favour of a flat list");
     check(await memberWork.getByRole("button", { name: "Spending request" }).isVisible(), "member My work offers direct Spending request action");
-    check(await memberWork.getByRole("button", { name: "Expense" }).isVisible(), "member My work offers direct Expense action");
+    check((await memberWork.getByRole("button", { name: "Expense" }).count()) === 0, "member My work omits duplicate Expense action");
     check((await memberWork.getByRole("button", { name: "Log risk/issue" }).count()) === 0, "member My work omits Log risk/issue action");
     await shot(page, "member-roadmap-mywork-1440");
     await page.keyboard.press("Escape");

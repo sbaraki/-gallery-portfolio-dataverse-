@@ -5,28 +5,24 @@
 import { Button, Dialog, DialogBody, DialogSurface, DialogTitle, Dropdown, Input, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
 import {
   Add16Regular, Add20Regular, Checkmark16Regular,
-  ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, Dismiss16Regular, Dismiss20Regular, Edit16Regular
+  Delete16Regular, Dismiss16Regular, Dismiss20Regular, Edit16Regular
 } from "@fluentui/react-icons";
 import { Fragment, useMemo, useState } from "react";
 import { KEY_DATE_TYPE_LABEL, KeyDateType, keyDateKind } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { isFinished } from "../domain/list.ts";
-import { removeGallery, removeKeyDate, removeLocation, removeProject, restoreProject, saveGallery, saveKeyDate, subPhaseOf } from "../domain/setup.ts";
+import { removeGallery, removeKeyDate, removeLocation, removeProject, restoreProject, saveGallery, saveKeyDate } from "../domain/setup.ts";
 import { tempId } from "../data/store.ts";
-import type { Gallery, KeyDate, Location, PlanTemplate } from "../domain/types.ts";
+import type { Gallery, KeyDate, Location } from "../domain/types.ts";
 import { keyDateClass, SaveErrorBar } from "./bits.tsx";
 import { useInPlaceDraft } from "./InlineEdit.tsx";
 import type { Ctx } from "./ctx.ts";
 import { DiscardDialog, hasAnyDrafts } from "./Modal.tsx";
-import { ConfirmDialog, LocationForm, RenameTemplateDialog } from "./setupForms.tsx";
-import { describeTemplate, readTemplate, removeTemplate } from "../domain/templates.ts";
+import { ConfirmDialog, LocationForm } from "./setupForms.tsx";
 import { SpendingSettings } from "./SpendingSettings.tsx";
 import { NotificationSettings } from "./NotificationSettings.tsx";
 
-/** A phase's usual duration in plain words: "about 6 weeks", or days when it's shorter than a week. */
-const about = (days: number) => (days >= 5 ? `about ${Math.round(days / 5)} week${Math.round(days / 5) === 1 ? "" : "s"}` : `${days} day${days === 1 ? "" : "s"}`);
-
-type SettingsTab = "places" | "keydates" | "templates" | "archive" | "email";
+type SettingsTab = "places" | "keydates" | "archive" | "email";
 type Confirm = { title: string; body?: string; action: string; run(): void };
 
 export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
@@ -35,10 +31,7 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
   const [tab, setTab] = useState<SettingsTab>("places");
   const [loc, setLoc] = useState<Location | "new">();
   const [confirm, setConfirm] = useState<Confirm>();
-  const [renaming, setRenaming] = useState<PlanTemplate>();
-  const [openTemplates, setOpenTemplates] = useState<Set<string>>(() => new Set());
   const [leaving, setLeaving] = useState(false);
-  const templates = useMemo(() => [...data.templates].sort((a, b) => a.name.localeCompare(b.name)), [data.templates]);
   const archivedProjects = useMemo(
     () => data.projects.filter(isFinished).sort((a, b) => a.name.localeCompare(b.name)),
     [data.projects]
@@ -51,12 +44,6 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
 
   // The shared draft guard: unsaved typing in any section asks before the dialog closes.
   const close = () => (hasAnyDrafts() ? setLeaving(true) : onClose());
-
-  const toggleTemplate = (id: string) => setOpenTemplates((prev) => {
-    const next = new Set(prev);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    return next;
-  });
 
   const askRemove = (title: string, out: ReturnType<typeof removeGallery>, label: string) => {
     if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
@@ -83,7 +70,6 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
               onTabSelect={(_, d) => setTab(d.value as SettingsTab)}>
               <Tab value="places">Sites &amp; galleries</Tab>
               <Tab value="keydates">Key dates</Tab>
-              <Tab value="templates">Templates</Tab>
               <Tab value="archive">Project archive</Tab>
               <Tab value="email">Configuration</Tab>
             </TabList>
@@ -113,72 +99,6 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
                 onWhen={setKdWhen}
                 onRemove={(k) => askRemove(`Delete ${k.name}?`, removeKeyDate(k), `Deleted ${k.name}`)}
               />
-            )}
-
-            {tab === "templates" && (
-              <section className="gp-sheet-frame" aria-label="Templates">
-                {templates.length ? (
-                  <ul className="gp-tpl-list">
-                    {templates.map((t) => {
-                      const plan = readTemplate(t);
-                      const isOpen = openTemplates.has(t.id);
-                      return (
-                        <li key={t.id} className={"gp-tpl-item" + (isOpen ? " is-expanded" : "")}>
-                          <div className="gp-tpl-row">
-                            <button type="button" className="gp-tpl-toggle" aria-expanded={isOpen} onClick={() => toggleTemplate(t.id)}>
-                              <span className="gp-tpl-chev" aria-hidden="true">
-                                {isOpen ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
-                              </span>
-                              <span className="gp-tpl-name">{t.name}</span>
-                              <span className="gp-tpl-desc">{describeTemplate(plan)}</span>
-                            </button>
-                            {admin && (
-                              <div className="gp-tpl-acts">
-                                <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setRenaming(t)}>Rename</Button>
-                                <Tooltip content={`Delete ${t.name}`} relationship="label">
-                                  <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Delete ${t.name}`}
-                                    onClick={() => askRemove(`Delete ${t.name}?`, removeTemplate(t), `Deleted ${t.name}`)} />
-                                </Tooltip>
-                              </div>
-                            )}
-                          </div>
-                          {isOpen && (
-                            <ol className="gp-tpl-phases">
-                              {plan.phases.map((ph, idx) => {
-                                const parent = subPhaseOf(ph, plan.phases);
-                                return (
-                                  <li key={ph.name} className="gp-tpl-phase">
-                                    <div className="gp-tpl-phasehead">
-                                      <span className="gp-tpl-step">{idx + 1}</span>
-                                      <span className="gp-tpl-phasename">{ph.name}</span>
-                                      {parent && <span className="gp-pill is-neutral">{parent}</span>}
-                                      <span className="gp-tpl-phasemeta">
-                                        {about(ph.days)}{ph.approver ? ` · ${ph.approver}` : ""}
-                                      </span>
-                                    </div>
-                                    {ph.requirements.length > 0 && (
-                                      <ul className="gp-tpl-reqs">
-                                        {ph.requirements.map((r) => (
-                                          <li key={r.name}>
-                                            <span>{r.name}</span>
-                                            {r.criteria.length > 0 && (
-                                              <span className="gp-muted">{r.criteria.length} checklist {r.criteria.length === 1 ? "item" : "items"}</span>
-                                            )}
-                                          </li>
-                                        ))}
-                                      </ul>
-                                    )}
-                                  </li>
-                                );
-                              })}
-                            </ol>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : <p className="gp-empty">No templates yet.</p>}
-              </section>
             )}
 
             {tab === "archive" && (
@@ -239,7 +159,6 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
             )}
 
             {loc && <LocationForm ctx={ctx} location={loc === "new" ? undefined : loc} onCancel={() => setLoc(undefined)} />}
-            {renaming && <RenameTemplateDialog ctx={ctx} template={renaming} onCancel={() => setRenaming(undefined)} />}
             {confirm && <ConfirmDialog {...confirm} onCancel={() => setConfirm(undefined)} onConfirm={() => { confirm.run(); setConfirm(undefined); }} />}
         </DialogBody>
       </DialogSurface>

@@ -324,7 +324,7 @@ export function ItemLink({ ctx, target, label, className }: {
   };
 
   return (
-    <Tooltip content={copied ? "Link copied" : "Copy link for Teams"} relationship="label">
+    <Tooltip content={copied ? "Link copied" : "Copy link"} relationship="label">
       <a
         href={href}
         className={"gp-item-link" + (copied ? " is-copied" : "") + (className ? " " + className : "")}

@@ -15,7 +15,7 @@ import { runner } from "./PlanTab.tsx";
 import { Requirements } from "./Requirements.tsx";
 import { StageEditForm } from "./setupForms.tsx";
 
-export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onDecide }: DetailsProps) {
+export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSelect, onDecide }: DetailsProps) {
   const [editing, setEditing] = useState(false);
   // Progressive disclosure: the trail shows the latest decision; the rest expand on demand.
   const [showAllDecisions, showAllDecisionsFn] = useShowAll(selection.id);
@@ -36,7 +36,6 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onDe
   const criteria = sortCriteria(ix.criteriaByGate.get(g.id) ?? []);
   const trail = sortDecisions(ix.decisionsByGate.get(g.id) ?? []);
   const t = gateTiming(plan, today, programme)!;
-  const decided = a.open;
   const run = runner(ctx);
   const conditionsMet = a.state === "conditional" && a.total > 0 && !a.blockers.length;
   const reason = (a.state === "hold" || a.state === "failed" || a.state === "conditional") && !conditionsMet
@@ -53,7 +52,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onDe
           {a.notMet > 0 && <span className="gp-count is-bad">{a.notMet} incomplete</span>}
         </h3>
         {g.criteriaNote && !criteria.length && <p className="gp-muted gp-small">{g.criteriaNote}</p>}
-        <Requirements ctx={ctx} gate={g} criteria={criteria} admin={canEdit} decided={decided} run={run} reorder={false} highlightId={selection.item} />
+        <Requirements ctx={ctx} gate={g} criteria={criteria} admin={canEdit} run={run} onSelect={onSelect} highlightId={selection.item} />
       </section>
 
       {trail.length > 0 && (

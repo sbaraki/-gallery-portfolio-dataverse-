@@ -9,18 +9,17 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { myProjectIds } from "../domain/access.ts";
 import { RECORD_STATUS_LABEL } from "../domain/choices.ts";
 import { addDays, buildNonWorkingSet, fmtDay, fmtRange } from "../domain/dates.ts";
-import { SETTING, settingOf } from "../domain/emailApproval.ts";
 import { buildModel, filterPortfolio, isFiltered, type SortOrder, type Zoom } from "../domain/roadmap.ts";
 import { gateName, decisionsDue, indexPortfolio, previewScheduleChange, reschedulePhase, setGateDate, setPhaseStatus, type Outcome, type Programme } from "../domain/stageGate.ts";
 import { updateCriterionDetails } from "../domain/setup.ts";
 import type { ISODay } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { saveText } from "./ctx.ts";
-import { copyToClipboard, SaveErrorBar } from "./bits.tsx";
+import { SaveErrorBar } from "./bits.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
 import { ExportPdfDialog } from "./ExportPdfDialog.tsx";
 import { scrollBehavior } from "./keys.ts";
-import { inspectorOfRoute, resolveAppBase, viewLink, type Route } from "./route.ts";
+import { inspectorOfRoute, type Route } from "./route.ts";
 import { Filters, useWide } from "./Filters.tsx";
 import { LegendContent } from "./Legend.tsx";
 import { useAdminQueue, useMyAssignments } from "./MyWorkSidebar.tsx";
@@ -50,10 +49,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   // Key dates (holidays, events) on the chart: shown unless the viewer hides them, remembered per browser.
   const [showKeyDates, setShowKeyDates] = useState(initialKeyDates);
   const toggleKeyDates = () => setShowKeyDates((s) => { rememberKeyDates(!s); return !s; });
-  // Status column on the timeline table: hidden by default, remembered per browser.
-  const [showStatus, setShowStatus] = useState(initialShowStatus);
-  const toggleStatus = () => setShowStatus((s) => { rememberShowStatus(!s); return !s; });
-  // Hide phases, gates, and milestones on the roadmap: off by default (shows only exhibition runs and permanent opening milestones when on).
+  // Show phases, gates, and milestones on the roadmap: on by default.
   const [hidePhases, setHidePhases] = useState(initialHidePhases);
   const toggleHidePhases = () => setHidePhases((s) => { rememberHidePhases(!s); return !s; });
   const [exportOpen, setExportOpen] = useState(false);
@@ -78,7 +74,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [outline, active, showStatus]);
+  }, [outline, active]);
 
   const ix = useMemo(() => indexPortfolio(data), [data]);
   const myIds = useMemo(() => myProjectIds(data, ctx.me), [data, ctx.me]);
@@ -273,7 +269,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const goToday = () => { if (scrollRef.current) scrollRef.current.scrollTo({ left: todayScrollLeft(scrollRef.current), behavior: scrollBehavior() }); };
   const expandableProgrammes = assignedProjectIds ? model.programmes.filter((p) => assignedProjectIds.has(p.project.id)) : model.programmes;
   const canExpandPhases = expandableProgrammes.length > 0;
-  const allExpanded = canExpandPhases && expandableProgrammes.every((p) => expanded.has(p.project.id));
 
   // The save status, for sighted viewers only (the header's sr-only live region announces it to assistive tech,
   // so the chip is aria-hidden and never double-speaks). "Saved" shows for a beat after a save lands, then steps
@@ -304,13 +299,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             filter={filter}
             onChange={setFilter}
             triage={myCount > 0 || filter.mine ? { mineCount: myCount } : undefined}
-            onCopyLink={() => {
-              const base = resolveAppBase(settingOf(data.settings ?? [], SETTING.appUrl));
-              const href = viewLink(base, filter);
-              void copyToClipboard(href).then((ok) =>
-                ctx.toast(ok ? "Filtered view link copied." : "Couldn't copy link.", ok ? "success" : "warning")
-              );
-            }}
             ariaLabel="Filter roadmap"
           />
           <span className="gp-spacer" />
@@ -346,7 +334,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             {/* View popover: display preferences, legend, and PDF export in one calm menu. */}
             <Popover open={viewOpen} onOpenChange={(_, d) => setViewOpen(d.open)} positioning="below-end">
               <PopoverTrigger disableButtonEnhancement>
-                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || showStatus || (canExpandPhases && (hidePhases || allExpanded)) || sortOrder !== "opening" ? " has-custom" : "")} icon={<Options16Regular />}>
+                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || (canExpandPhases && hidePhases) || sortOrder !== "opening" ? " has-custom" : "")} icon={<Options16Regular />}>
                   View <ChevronDown16Regular className="gp-view-caret" aria-hidden="true" />
                 </Button>
               </PopoverTrigger>
@@ -363,24 +351,14 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                 </div>
                 <div className="gp-viewpop-sec gp-viewpop-switches">
                   {canExpandPhases && (
-                    <>
-                      <label className="gp-viewpop-row">
-                        <span>Hide phases</span>
-                        <Switch checked={hidePhases} onChange={toggleHidePhases} aria-label="Hide phases" />
-                      </label>
-                      <label className="gp-viewpop-row">
-                        <span>Expand all phases</span>
-                        <Switch checked={!hidePhases && allExpanded} disabled={hidePhases} onChange={() => setExpanded(allExpanded ? new Set() : new Set(expandableProgrammes.map((p) => p.project.id)))} aria-label="Expand all phases" />
-                      </label>
-                    </>
+                    <label className="gp-viewpop-row">
+                      <span>Show phases</span>
+                      <Switch checked={!hidePhases} onChange={toggleHidePhases} aria-label="Show phases" />
+                    </label>
                   )}
                   <label className="gp-viewpop-row">
                     <span>Key dates</span>
                     <Switch checked={showKeyDates} onChange={toggleKeyDates} aria-label="Show key dates" />
-                  </label>
-                  <label className="gp-viewpop-row">
-                    <span>Show Status</span>
-                    <Switch checked={showStatus} onChange={toggleStatus} aria-label="Show Status" />
                   </label>
                 </div>
                 <details className="gp-viewpop-details">
@@ -439,7 +417,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             </div>
           )}
           <Timeline model={chartModel} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
-            collapsed={collapsed} showStatus={showStatus} showPhases={!hidePhases} assignedProjectIds={assignedProjectIds} edit={edit} onLockedDragAttempt={canEdit && !editingDates ? onLockedDragAttempt : undefined} outline={outline} onOutline={changeOutline}
+            collapsed={collapsed} showPhases={!hidePhases} assignedProjectIds={assignedProjectIds} edit={edit} onLockedDragAttempt={canEdit && !editingDates ? onLockedDragAttempt : undefined} outline={outline} onOutline={changeOutline}
             onToggleLocation={toggleLocation} onToggleProject={toggleProject} />
         </div>
       </div>
@@ -513,15 +491,6 @@ function initialKeyDates(): boolean {
 }
 function rememberKeyDates(show: boolean) {
   try { if (show) localStorage.removeItem(KEY_DATES_KEY); else localStorage.setItem(KEY_DATES_KEY, "hidden"); } catch { /* not remembered */ }
-}
-
-/* Status column on the timeline table, hidden by default; showing it is remembered per browser. */
-const STATUS_COL_KEY = "gp.roadmapShowStatus";
-function initialShowStatus(): boolean {
-  try { return localStorage.getItem(STATUS_COL_KEY) === "shown"; } catch { return false; }
-}
-function rememberShowStatus(show: boolean) {
-  try { if (show) localStorage.setItem(STATUS_COL_KEY, "shown"); else localStorage.removeItem(STATUS_COL_KEY); } catch { /* not remembered */ }
 }
 
 const EMPTY_SET = new Set<string>();

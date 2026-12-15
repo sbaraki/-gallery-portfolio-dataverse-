@@ -16,11 +16,10 @@ import {
 } from "../domain/setup.ts";
 import { isFinished } from "../domain/list.ts";
 import { buildNonWorkingSet, fmtRange, isISODay } from "../domain/dates.ts";
-import { readTemplate, renameTemplate, saveTemplate, templateFromProject, templateRows } from "../domain/templates.ts";
 import { indexPortfolio, isGateOpen, reschedulePhase, setGateDate, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
-import type { Gallery, Location, PlanTemplate, Portfolio, Project } from "../domain/types.ts";
+import type { Gallery, Location, Portfolio, Project } from "../domain/types.ts";
 import { useReturnFocus } from "./bits.tsx";
-import { DiscardDialog, FormModal, SaveRefusedNote, useFormSave } from "./Modal.tsx";
+import { FormModal, SaveRefusedNote, useFormSave } from "./Modal.tsx";
 import type { Ctx } from "./ctx.ts";
 import { Choice } from "./forms.tsx";
 
@@ -82,30 +81,21 @@ export function GalleryField({ data, value, onChange }: { data: Portfolio; value
 export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
   ctx: Ctx; galleryId?: string; onCancel(): void; onCreated(id: string): void;
 }) {
-  const { data, today } = ctx;
+  const { data } = ctx;
   const [name, setName] = useState("");
   const [gallery, setGallery] = useState(galleryId ?? "");
   const [type, setType] = useState<number>(ProjectType.Traveller);
   const [budget, setBudget] = useState("");
   const [opening, setOpening] = useState("");
   const [closing, setClosing] = useState("");
-  /** A saved template to start the phase plan from; none means the phases are added on the Plan tab. */
-  const [templateId, setTemplateId] = useState("");
-  const [start, setStart] = useState("");
   const [tried, setTried] = useState(false);
   useReturnFocus();
 
-  const templates = useMemo(() => [...data.templates].sort((a, b) => a.name.localeCompare(b.name)), [data.templates]);
-  const template = templates.find((t) => t.id === templateId);
-  const plan = useMemo(() => (template ? readTemplate(template) : undefined), [template]);
   const permanent = type === ProjectType.Permanent;
   const runClosing = permanent ? undefined : closing || undefined;
-  const nonWorking = useMemo(() => buildNonWorkingSet(data.keyDates), [data.keyDates]);
-  const rows = useMemo(() => (plan ? templateRows(plan, { start: start || undefined, opening: opening || undefined, closing: runClosing, today, nonWorking }) : []),
-    [plan, start, opening, runClosing, today, nonWorking]);
   const input = { name, galleryId: gallery, type, budget: num(budget), opening: opening || undefined, closing: runClosing };
-  const out = useMemo(() => createProject(input, rows, data, tempId), // eslint-disable-line react-hooks/exhaustive-deps
-    [JSON.stringify(input), rows, data]);
+  const out = useMemo(() => createProject(input, [], data, tempId), // eslint-disable-line react-hooks/exhaustive-deps
+    [JSON.stringify(input), data]);
   // The form stays until the create's outcome: a refusal keeps the typed project here, and the record only opens
   // once the row really exists (not on a temp id that never landed).
   // The id is taken when the create is sent: once it lands, the form's own outcome (worked out again from the new data)
@@ -113,7 +103,7 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
   const createdId = useRef("");
   const save = useFormSave(() => onCreated(createdId.current));
   const dirty = name !== "" || gallery !== (galleryId ?? "") || type !== ProjectType.Traveller
-    || budget !== "" || opening !== "" || closing !== "" || templateId !== "" || start !== "";
+    || budget !== "" || opening !== "" || closing !== "";
 
   const submit = () => {
     setTried(true);
@@ -136,109 +126,10 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
         <Field label="Opening date"><Input type="date" value={opening} onChange={(_, d) => setOpening(d.value)} /></Field>
         {!permanent && <Field label="Closing date"><Input type="date" value={closing} min={opening || undefined} onChange={(_, d) => setClosing(d.value)} /></Field>}
       </div>
-      <div className="gp-two">
-        <Field label="Budget"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="decimal" contentBefore="$" /></Field>
-        <Field label="Plan template">
-          <Dropdown value={template?.name ?? "None"} selectedOptions={[templateId]} onOptionSelect={(_, d) => setTemplateId(d.optionValue ?? "")}>
-            <Option value="" text="None">None</Option>
-            {templates.map((t) => <Option key={t.id} value={t.id} text={t.name}>{t.name}</Option>)}
-          </Dropdown>
-        </Field>
-      </div>
-      {plan && <div className="gp-two"><Field label="Work starts"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field></div>}
+      <Field label="Budget"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="decimal" contentBefore="$" /></Field>
       <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried} />
       {save.failed && <SaveRefusedNote />}
     </FormModal>
-  );
-}
-
-/* ---------------------------------------------------------------- templates */
-
-/** Save a project's plan (phases, durations, approvers, requirements — not dates) as a new template or over one. */
-export function SaveTemplateDialog({ ctx, project, onCancel }: { ctx: Ctx; project: Project; onCancel(): void }) {
-  const { data } = ctx;
-  const templates = useMemo(() => [...data.templates].sort((a, b) => a.name.localeCompare(b.name)), [data.templates]);
-  const [target, setTarget] = useState("");
-  const [name, setName] = useState("");
-  const [tried, setTried] = useState(false);
-  const [leaving, setLeaving] = useState(false);
-  useReturnFocus();
-  const existing = templates.find((t) => t.id === target);
-  const nonWorking = useMemo(() => buildNonWorkingSet(data.keyDates), [data.keyDates]);
-  const plan = useMemo(() => templateFromProject(project, data, nonWorking), [project, data, nonWorking]);
-  const out = saveTemplate(existing, name, plan, data, tempId);
-  const save = useFormSave(onCancel);
-  const dirty = target !== "" || name !== "";
-  const close = () => { if (save.saving) return; dirty ? setLeaving(true) : onCancel(); };
-  return (
-    <>
-    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) close(); }}>
-      <DialogSurface className="gp-dialog">
-        <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return;
-          if (!out.patches.length && !out.creates.length) { onCancel(); return; }
-          save.run((onDone) => ctx.apply(`Template ${name.trim()} saved`, out, "customizer", { onDone })); }}>
-          <DialogBody>
-            <DialogTitle>Save as template</DialogTitle>
-            <DialogContent className="gp-dialog-body">
-              {templates.length > 0 && (
-                <Field label="Save as">
-                  <Dropdown value={existing ? `Replace ${existing.name}` : "New template"} selectedOptions={[target]}
-                    onOptionSelect={(_, d) => { const id = d.optionValue ?? ""; setTarget(id); setName(templates.find((t) => t.id === id)?.name ?? ""); }}>
-                    <Option value="" text="New template">New template</Option>
-                    {templates.map((t) => <Option key={t.id} value={t.id} text={`Replace ${t.name}`}>Replace {t.name}</Option>)}
-                  </Dropdown>
-                </Field>
-              )}
-              <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
-              <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried || !plan.phases.length} />
-              {save.failed && <SaveRefusedNote />}
-            </DialogContent>
-            <DialogActions>
-              <Button onClick={close} disabled={save.saving}>Cancel</Button>
-              <Button appearance="primary" type="submit" disabled={save.saving}>Save template</Button>
-            </DialogActions>
-          </DialogBody>
-        </form>
-      </DialogSurface>
-    </Dialog>
-    {leaving && <DiscardDialog onDiscard={onCancel} onKeep={() => setLeaving(false)} />}
-    </>
-  );
-}
-
-export function RenameTemplateDialog({ ctx, template, onCancel }: { ctx: Ctx; template: PlanTemplate; onCancel(): void }) {
-  const [name, setName] = useState(template.name);
-  const [tried, setTried] = useState(false);
-  const [leaving, setLeaving] = useState(false);
-  useReturnFocus();
-  const out = renameTemplate(template, name, ctx.data);
-  const save = useFormSave(onCancel);
-  const dirty = name !== template.name;
-  const close = () => { if (save.saving) return; dirty ? setLeaving(true) : onCancel(); };
-  return (
-    <>
-    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) close(); }}>
-      <DialogSurface className="gp-dialog">
-        <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return;
-          if (!out.patches.length) { onCancel(); return; }
-          save.run((onDone) => ctx.apply(`Renamed to ${name.trim()}`, out, "customizer", { onDone })); }}>
-          <DialogBody>
-            <DialogTitle>Rename template</DialogTitle>
-            <DialogContent className="gp-dialog-body">
-              <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
-              <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried} />
-              {save.failed && <SaveRefusedNote />}
-            </DialogContent>
-            <DialogActions>
-              <Button onClick={close} disabled={save.saving}>Cancel</Button>
-              <Button appearance="primary" type="submit" disabled={save.saving}>Save</Button>
-            </DialogActions>
-          </DialogBody>
-        </form>
-      </DialogSurface>
-    </Dialog>
-    {leaving && <DiscardDialog onDiscard={onCancel} onKeep={() => setLeaving(false)} />}
-    </>
   );
 }
 
@@ -348,14 +239,13 @@ export function AddPhaseForm({ ctx, project, initialKind, onCancel, inline }: { 
   const [end, setEnd] = useState("");
   const [duration, setDuration] = useState("");
   const [unit, setUnit] = useState<"weeks" | "months">("weeks");
-  const [allowOverlap, setAllowOverlap] = useState(false);
   const [tried, setTried] = useState(false);
   useReturnFocus();
   const isSub = kind === "subphase";
   const effectiveName = isSub ? name.trim() : "";
   const out = type === undefined ? { ok: false as const, reason: isSub ? "Choose a parent phase." : "Choose a phase." }
     : isSub && !effectiveName ? { ok: false as const, reason: "Enter a sub-phase name." }
-    : addPhase(project, data, { type, name: effectiveName, start: start || undefined, end: end || undefined, allowOverlap }, tempId);
+    : addPhase(project, data, { type, name: effectiveName, start: start || undefined, end: end || undefined }, tempId);
   const options = Object.fromEntries(types.map((t) => [t, PHASE_TYPE_LABEL[t]]));
   const save = useFormSave(onCancel);
   const dirty = kind !== defaultKind || type !== initialType || (isSub && !!name.trim()) || !!start || !!end || !!duration;
@@ -432,7 +322,6 @@ export function AddPhaseForm({ ctx, project, initialKind, onCancel, inline }: { 
         <Checkbox checked={isSub} onChange={(_, d) => pickKind(d.checked ? "subphase" : "phase")}
           label="Add as a sub-phase inside an existing phase" />
       )}
-      <Checkbox checked={allowOverlap} onChange={(_, d) => setAllowOverlap(!!d.checked)} label="Allow overlap with previous phase (fast-track)" />
       <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried || (!!start && !!end)} />
       {save.failed && <SaveRefusedNote />}
     </FormModal>
@@ -447,7 +336,6 @@ export function EditPhaseForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
   const [start, setStart] = useState(ph.start ?? "");
   const [end, setEnd] = useState(ph.end ?? "");
   const [status, setStatus] = useState<number | undefined>(ph.status);
-  const [allowOverlap, setAllowOverlap] = useState(plan.fastTracked);
   const [tried, setTried] = useState(false);
   useReturnFocus();
   const ix = useMemo(() => indexPortfolio(data), [data]);
@@ -458,7 +346,7 @@ export function EditPhaseForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
   const out = combine(
     renamePhase(ph, name),
     datesChanged
-      ? (start && end ? reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones, undefined, { allowOverlap, nonWorking }) : { ok: false, reason: "Add a start and end." })
+      ? (start && end ? reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones, undefined, { allowOverlap: plan.fastTracked, nonWorking }) : { ok: false, reason: "Add a start and end." })
       : { ok: true, patches: [], creates: [], summary: [] },
     status !== ph.status && status !== undefined ? setPhaseStatus(plan, status) : { ok: true, patches: [], creates: [], summary: [] }
   );
@@ -488,9 +376,6 @@ export function EditPhaseForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
           label="Mark complete"
         />
       )}
-      {plan.index > 0 && (
-        <Checkbox checked={allowOverlap} onChange={(_, d) => setAllowOverlap(!!d.checked)} label="Allow overlap with previous phase (fast-track)" />
-      )}
       {((plan.forecastStart && plan.forecastStart !== ph.start) || (plan.forecastEnd && plan.forecastEnd !== ph.end)) && !datesChanged && (
         <p className="gp-small gp-muted">Currently forecast {fmtRange(plan.forecastStart, plan.forecastEnd)} (planned dates are shown above).</p>
       )}
@@ -516,7 +401,6 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
   const [due, setDue] = useState(g?.due ?? "");
   const [forum, setForum] = useState(g?.forum ?? "");
   const [note, setNote] = useState(g?.criteriaNote ?? "");
-  const [allowOverlap, setAllowOverlap] = useState(plan.fastTracked);
   const [tried, setTried] = useState(false);
   useReturnFocus();
   const datesChanged = start !== (ph.start ?? "") || end !== (ph.end ?? "");
@@ -527,7 +411,7 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
     if (datesChanged) {
       if (!start || !end) return { ok: false, reason: "Add a start and end date." };
       if (gateDateChanged && !due) return { ok: false, reason: "Pick a gate date." };
-      return reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones, gateDateChanged ? due : undefined, { allowOverlap, nonWorking });
+      return reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones, gateDateChanged ? due : undefined, { allowOverlap: plan.fastTracked, nonWorking });
     }
     if (g && gateDateChanged) {
       return due ? setGateDate(projectPhases, ix.gateByPhase, g.id, due, ix.milestones, nonWorking) : { ok: false, reason: "Pick a gate date." };
@@ -558,9 +442,6 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
         <Field label="Start"><Input type="date" value={start} disabled={decided} onChange={(_, d) => setStart(d.value)} /></Field>
         <Field label="End"><Input type="date" value={end} min={start || undefined} disabled={decided} onChange={(_, d) => { setEnd(d.value); if (g) setDue(d.value); }} /></Field>
       </div>
-      {plan.index > 0 && !decided && (
-        <Checkbox checked={allowOverlap} onChange={(_, d) => setAllowOverlap(!!d.checked)} label="Allow overlap with previous phase (fast-track)" />
-      )}
       {ph.type === PhaseType.Deinstall && !g && (
         <Checkbox
           checked={status === RecordStatus.Complete}

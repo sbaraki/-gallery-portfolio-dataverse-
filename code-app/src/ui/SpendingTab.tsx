@@ -860,14 +860,6 @@ export function SpendingTab({
                     const { lines: expLines, spent, left, over } = requestLines(e, ctx.data.expenseLines);
                     const stale = st === "witheo" && isStale(e, ctx.today);
                     const n = expLines.length;
-                    const isExp = st === "approved" && expanded.has(e.id);
-                    const logging = canLogExpenses(e) && isMember;
-                    const toggleExp = () => setExpanded((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(e.id)) next.delete(e.id);
-                      else next.add(e.id);
-                      return next;
-                    });
                     const onRowClick = () => ctx.open({ type: "request", id: e.id });
                     const cat = category(e);
                     const stageTone = st === "witheo" ? "is-warn" : st === "submitted" ? "is-info" : st === "returned" ? "is-bad" : "is-ok";
@@ -903,18 +895,8 @@ export function SpendingTab({
                           <td className="gp-col-md gp-muted">{cat || "—"}</td>
                           <td className="gp-col-lg gp-muted">{e.vendor || "—"}</td>
                           <td className="gp-col-num gp-num">{money(e.amount ?? 0, true)}</td>
-                          <td className="gp-col-num gp-num">
-                            {st === "approved" ? (
-                              <button
-                                type="button"
-                                className={"gp-spend-stat gp-spend-stat-btn" + (over ? " is-bad" : "") + (isExp ? " is-open" : "")}
-                                aria-expanded={isExp}
-                                onClick={toggleExp}
-                              >
-                                {isExp ? <ChevronDown16Regular aria-hidden="true" /> : <ChevronRight16Regular aria-hidden="true" />}
-                                <span>{money(spent, true)}{n > 0 ? ` (${n})` : ""}</span>
-                              </button>
-                            ) : "—"}
+                          <td className={"gp-col-num gp-num" + (over ? " gp-cell-bad" : "")}>
+                            {st === "approved" ? `${money(spent, true)}${n > 0 ? ` (${n})` : ""}` : "—"}
                           </td>
                           <td className={"gp-col-num gp-col-md gp-num" + (over ? " gp-cell-bad" : "")}>
                             {st === "approved" ? fmtSigned(left) : "—"}
@@ -923,50 +905,6 @@ export function SpendingTab({
                             <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "request", id: e.id }} label={e.name} />
                           </td>
                         </tr>
-                        {isExp && (
-                          <tr className="gp-ledger-subrow">
-                            <td colSpan={8}>
-                              <div className="gp-spend-inline">
-                                {expLines.length > 0 ? (
-                                  <ul className="gp-rail-explist">
-                                    {expLines.map((l) => (
-                                      <li key={l.id} className="gp-rail-exprow">
-                                        <button
-                                          type="button"
-                                          className="gp-rail-expbtn"
-                                          disabled={!logging}
-                                          onClick={() => logging && onLog({ expense: e, line: l })}
-                                        >
-                                          <span className="gp-rail-expmain">
-                                            <span className="gp-rail-expname">{l.name}</span>
-                                            <span className="gp-rail-expmeta">
-                                              {[l.date ? fmtDay(l.date, true) : undefined, l.vendor, l.reference].filter(Boolean).join(" · ") || "—"}
-                                            </span>
-                                          </span>
-                                          <span className="gp-rail-expamt gp-num">{money(l.amount ?? 0, true)}</span>
-                                        </button>
-                                        {isAdmin && (
-                                          <span className="gp-rail-expacts">
-                                            <Tooltip relationship="label" content={`Delete ${l.name}`}>
-                                              <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Delete ${l.name}`} onClick={() => setRemovingLine(l)} />
-                                            </Tooltip>
-                                          </span>
-                                        )}
-                                      </li>
-                                    ))}
-                                  </ul>
-                                ) : (
-                                  <p className="gp-expzone-empty">No expenses logged yet.</p>
-                                )}
-                                {logging && (
-                                  <div className="gp-spend-inline-foot">
-                                    <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => onLog({ expense: e })}>Add expense</Button>
-                                  </div>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        )}
                       </Fragment>
                     );
                   })}

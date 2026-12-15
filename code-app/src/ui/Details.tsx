@@ -3,7 +3,7 @@
  *  - Standalone Phase (when a phase has no closing gate)
  *  - Gallery & RAID item (distilled copy, in-place Edit mode) */
 import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, Textarea, Tooltip } from "@fluentui/react-components";
-import { ArrowUndo16Regular, Checkmark16Regular, CheckmarkCircle16Filled, ChevronRight16Regular, Circle16Regular, Clock12Regular, Delete16Regular, DismissCircle16Filled, Edit16Regular, MoreHorizontal16Regular, SubtractCircle16Regular } from "@fluentui/react-icons";
+import { ArrowUndo16Regular, Checkmark16Regular, CheckmarkCircle16Filled, ChevronRight16Regular, Circle16Regular, Delete16Regular, DismissCircle16Filled, Edit16Regular, MoreHorizontal16Regular, SubtractCircle16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { tempId } from "../data/store.ts";
 import {
@@ -16,7 +16,7 @@ import {
 } from "../domain/project.ts";
 import {
   isSettled, markRequirement, markRequirementIncomplete, parseLabel, parseSuccessCriteriaItems,
-  reopenRequirement, requirementActions, setRequirementExternal, setRequirementLink, statusOf,
+  reopenRequirement, requirementActions, setRequirementLink, statusOf,
   toggleSuccessCriterion, waiveRequirement, type Actor
 } from "../domain/requirements.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
@@ -148,10 +148,9 @@ function PhaseDetails({ ctx, programmes, selection, canEdit }: DetailsProps) {
         {why && <p className="gp-stage-strip-note">{why}</p>}
       </div>
 
-      {(plan.slip > 0 || ph.baselineEnd) && (
+      {plan.slip > 0 && (
         <dl className="gp-meta-grid">
-          {plan.slip > 0 && <div><dt>Planned</dt><dd>{fmtRange(ph.start, ph.end)}</dd></div>}
-          {ph.baselineEnd && <div><dt>Baseline</dt><dd>{fmtRange(ph.baselineStart, ph.baselineEnd)}</dd></div>}
+          <div><dt>Planned</dt><dd>{fmtRange(ph.start, ph.end)}</dd></div>
         </dl>
       )}
 
@@ -441,7 +440,7 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
   const band = status === CriterionStatus.Met || status === CriterionStatus.Waived ? "is-passed"
     : status === CriterionStatus.NotMet || late ? "is-hold" : "is-quiet";
   const when = !r.due ? undefined : !settled ? relDays(daysBetween(today, r.due)) : fmtDay(r.due, true);
-  const hasOverflow = (act.mark && status !== CriterionStatus.NotMet) || act.mark || act.waive || editable;
+  const hasOverflow = (act.mark && status !== CriterionStatus.NotMet) || act.waive || editable;
 
   const submitWaive = () => {
     const out = waiveRequirement(gate, r, waiveReason, who.by, today);
@@ -472,9 +471,6 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
             />
           ) : null}
           <span className="gp-stage-strip-state">{CRITERION_LABEL[status]}</span>
-          {r.waitingOnExternal && (
-            <span className="gp-req-cat is-ext"><Clock12Regular aria-hidden="true" /> External</span>
-          )}
           {when && <span className="gp-stage-strip-when">{when}</span>}
         </div>
         {reviewNote && <p className="gp-stage-strip-note">{reviewNote}</p>}
@@ -603,11 +599,6 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
                 <MenuList>
                   {act.mark && status !== CriterionStatus.NotMet && (
                     <MenuItem icon={<DismissCircle16Filled />} onClick={() => { setIncompleteNote(r.evidence ?? ""); setMarkingIncomplete(true); }}>Flag incomplete</MenuItem>
-                  )}
-                  {act.mark && (
-                    <MenuItem icon={<Clock12Regular />} onClick={() => run(r.waitingOnExternal ? `${r.name} external cleared` : `${r.name} waiting on external`, setRequirementExternal(gate, r, !r.waitingOnExternal))}>
-                      {r.waitingOnExternal ? "Clear waiting on external" : "Waiting on external"}
-                    </MenuItem>
                   )}
                   {act.waive && (
                     <MenuItem icon={<SubtractCircle16Regular />} onClick={() => { setWaiveReason(""); setWaiving(true); }}>Waive</MenuItem>

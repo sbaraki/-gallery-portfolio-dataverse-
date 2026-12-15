@@ -5,7 +5,7 @@ import {
   Button, Checkbox, Dialog, DialogBody, DialogSurface, DialogTitle, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, ArrowLeft16Regular, ArrowRight12Regular, Clock12Regular, Dismiss20Regular
+  Add16Regular, ArrowLeft16Regular, ArrowRight12Regular, Dismiss20Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { myProjectIds } from "../domain/access.ts";
@@ -16,7 +16,7 @@ import { CriterionStatus, Priority, RAID_TYPE_LABEL } from "../domain/choices.ts
 import { buildNonWorkingSet, fmtDay } from "../domain/dates.ts";
 import { isStale, waitingDays } from "../domain/emailApproval.ts";
 import {
-  canLogExpenses, isAwaiting, isOverdueRaid, isRaidAlert, nextReference, projectView, spentOf, stageOf
+  isAwaiting, isOverdueRaid, isRaidAlert, nextReference, projectView, stageOf
 } from "../domain/project.ts";
 import { markRequirement, requirementActions, statusOf } from "../domain/requirements.ts";
 import { indexPortfolio, planProject } from "../domain/stageGate.ts";
@@ -25,7 +25,7 @@ import { isPm } from "./approval.ts";
 import { ItemLink, money, Person, UndoLink } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { detailsTitle } from "./Details.tsx";
-import { ExpenseForm, ExpenseLineForm } from "./forms.tsx";
+import { ExpenseForm } from "./forms.tsx";
 import { DetailsSheet, DiscardDialog, hasAnyDrafts } from "./Modal.tsx";
 import { RecordInspectorBody, recordExists, recordPlace } from "./Records.tsx";
 import { myName } from "./Requirements.tsx";
@@ -82,8 +82,7 @@ export function useAdminQueue(ctx: Ctx, projectIds?: Set<string>) {
 type WorkSheet =
   | { kind: "inspect"; item: InspectorOpen }
   | { kind: "decide"; expense: Expense; action: "draft" | "approve" | "return" }
-  | { kind: "new-spend" }
-  | { kind: "new-expense" };
+  | { kind: "new-spend" };
 
 export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectIds?: Set<string>; onClose(): void }) {
   const { data, today } = ctx;
@@ -140,11 +139,6 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     const ids = myProjectIds(data, ctx.me);
     return data.projects.filter((p) => ids.has(p.id));
   }, [data, ctx.me]);
-  const assignedIds = useMemo(() => new Set(assignedProjects.map((p) => p.id)), [assignedProjects]);
-  const approvedRequests = useMemo(
-    () => data.expenses.filter((e) => assignedIds.has(e.projectId) && canLogExpenses(e)),
-    [data.expenses, assignedIds]
-  );
 
   const todoRows = useMemo(() => filterAssignments(all, { status: "todo", owner: { kind: "all" } }), [all]);
   const waitingRows = useMemo(() => filterAssignments(all, { status: "review", owner: { kind: "all" } }), [all]);
@@ -184,11 +178,6 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
       <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setSheet({ kind: "new-spend" })}>
         Spending request
       </Button>
-      {approvedRequests.length > 0 && (
-        <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setSheet({ kind: "new-expense" })}>
-          Expense
-        </Button>
-      )}
     </div>
   ) : undefined;
 
@@ -232,7 +221,6 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
               </span>
             ) : null}
             {a.overBudget && <span className="gp-req-cat is-bad">Over budget</span>}
-            {a.waitingOnExternal && <span className="gp-req-cat is-ext" aria-label="Waiting on external"><Clock12Regular aria-hidden="true" /> External</span>}
             {a.project && <span>{a.project}</span>}
             {a.partOf && <span>{a.partOf}</span>}
           </div>
@@ -518,34 +506,6 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
           remaining={remainingFor(assignedProjects[0].id)}
           remainingFor={remainingFor}
           refFor={(fy, pid) => nextReference(projectById.get(pid ?? "") ?? assignedProjects[0], fy, data.expenses)}
-          onCancel={closeSheet}
-          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) closeSheet(); } })}
-        />
-      </DetailsSheet>
-    );
-  } else if (sheet?.kind === "new-expense" && approvedRequests.length > 0) {
-    sheetNode = (
-      <DetailsSheet
-        crumb={
-          <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={closeSheet}>
-            <ArrowLeft16Regular aria-hidden="true" /> My work
-          </button>
-        }
-        title="New expense"
-        onClose={closeSheet}
-        recordKey="myhub:new-expense"
-        ariaLabel="New expense"
-      >
-        <ExpenseLineForm
-          expense={approvedRequests[0]}
-          expenses={approvedRequests}
-          today={today}
-          users={ctx.users}
-          me={ctx.user}
-          inline
-          committed={approvedRequests[0].amount ?? 0}
-          spent={spentOf(approvedRequests[0], data.expenseLines).spent}
-          spentFor={(req) => spentOf(req, data.expenseLines).spent}
           onCancel={closeSheet}
           onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) closeSheet(); } })}
         />

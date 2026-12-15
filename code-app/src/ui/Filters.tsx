@@ -2,7 +2,7 @@
  *  paired with removable active filter chips. The shell owns the filter: it rides in the link (route.ts),
  *  is remembered per browser, and is cleaned against the data (stale ids drop out). */
 import { Button, Dropdown, Option, Popover, PopoverSurface, PopoverTrigger, ToggleButton } from "@fluentui/react-components";
-import { Dismiss12Regular, Filter16Regular, Link16Regular, Person16Regular } from "@fluentui/react-icons";
+import { Dismiss12Regular, Filter16Regular, Person16Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { cleanFilter, filterOptions, isFiltered, type FilterOption, type RoadmapFilter } from "../domain/roadmap.ts";
 import type { Portfolio } from "../domain/types.ts";
@@ -15,12 +15,10 @@ interface FilterChip {
   clear(): void;
 }
 
-export function Filters({ data, filter, onChange, triage, onCopyLink, ariaLabel = "Filter" }: {
+export function Filters({ data, filter, onChange, triage, ariaLabel = "Filter" }: {
   data: Portfolio; filter: RoadmapFilter; onChange: (f: RoadmapFilter) => void;
   /** When set, shows the "My projects" triage toggle beside the filter button. */
   triage?: { mineCount?: number };
-  /** When set, shows a "Copy view link" button beside active filters. */
-  onCopyLink?: () => void;
   /** Accessible label for the filter popover. */
   ariaLabel?: string;
 }) {
@@ -109,11 +107,6 @@ export function Filters({ data, filter, onChange, triage, onCopyLink, ariaLabel 
       ))}
       {chips.length > 1 && (
         <Button appearance="transparent" size="small" className="gp-filter-clear" onClick={clearAll}>Clear</Button>
-      )}
-      {onCopyLink && (chips.length > 0 || !!filter.mine) && (
-        <Button appearance="subtle" size="small" className="gp-filter-clear" icon={<Link16Regular />} onClick={onCopyLink}>
-          Copy view link
-        </Button>
       )}
     </div>
   );
