@@ -82,7 +82,7 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
             <TabList className="gp-page-tabs" selectedValue={tab} aria-label="Settings sections"
               onTabSelect={(_, d) => setTab(d.value as SettingsTab)}>
               <Tab value="places">Sites &amp; galleries</Tab>
-              <Tab value="keydates">Org dates</Tab>
+              <Tab value="keydates">Key dates</Tab>
               <Tab value="templates">Templates</Tab>
               <Tab value="archive">Project archive</Tab>
               <Tab value="email">Configuration</Tab>

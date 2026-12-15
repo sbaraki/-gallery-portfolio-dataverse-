@@ -49,7 +49,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onDe
 
       <section className="gp-sec gp-gate-req" aria-labelledby="gp-sec-req">
         <h3 id="gp-sec-req">
-          Phase checklist
+          Workplan
           {a.notMet > 0 && <span className="gp-count is-bad">{a.notMet} incomplete</span>}
         </h3>
         {g.criteriaNote && !criteria.length && <p className="gp-muted gp-small">{g.criteriaNote}</p>}

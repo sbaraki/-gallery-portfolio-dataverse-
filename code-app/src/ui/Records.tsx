@@ -15,7 +15,7 @@ import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { Details, detailsTitle, findPlan } from "./Details.tsx";
 import { ExpenseForm, ExpenseLineForm, RaidForm, WorkplanItemForm } from "./forms.tsx";
-import { AddPhaseForm, GateForm, ProjectDetailsForm } from "./setupForms.tsx";
+import { AddPhaseForm, ProjectDetailsForm } from "./setupForms.tsx";
 import { DetailsSheet, DiscardDialog, hasAnyDrafts, ProjectModal } from "./Modal.tsx";
 import { PhaseTrack } from "./PhaseTrack.tsx";
 import { ProjectBody, ProjectMetaLine, ProjectOverviewCard, TeamTab, type ProjectTabCounts } from "./ProjectScreen.tsx";
@@ -174,10 +174,8 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     | "new-expense"
     | "new-line"
     | { type: "new-workplan"; defaultPhaseId?: string }
-    | { type: "edit-gate"; gate: Gate }
     | { type: "edit-expense"; expense: Expense }
     | { type: "edit-line"; expense: Expense; line?: ExpenseLine };
-  const [deciding, setDeciding] = useState<{ plan: PhasePlan; programme: Programme }>();
   const [sheetForm, setSheetForm] = useState<SheetForm>();
   const [raidCriterionId, setRaidCriterionId] = useState<string>();
 
@@ -193,16 +191,11 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
   const inspectKey = open.type === "project" && open.inspect ? `${open.inspect.type}:${open.inspect.id}` : "";
   const projTabKey = open.type === "project" ? open.tab : undefined;
   useEffect(() => {
-    setDeciding(undefined);
     setSheetForm(undefined);
     setRaidCriterionId(undefined);
   }, [open.type, open.id, projTabKey, inspectKey]);
 
   const canSchedule = ctx.can("customizer");
-  const deciderSuggestions = useMemo(
-    () => [...new Set([...ctx.users.map((u) => u.name), ...data.gates.flatMap((g) => (g.forum?.trim() ? [g.forum.trim()] : []))])],
-    [ctx.users, data.gates]
-  );
 
   const activeSub: InspectorOpen | undefined = open.type === "project" ? open.inspect : open;
 
@@ -267,7 +260,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       const placeLabel = [site?.name, gallery?.name].filter(Boolean).join(" · ");
       const roCrumb = fromMyWork && onReturnMyWork ? (
         <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(onReturnMyWork)}>
-          <ArrowLeft16Regular aria-hidden="true" /> My hub
+          <ArrowLeft16Regular aria-hidden="true" /> My work
         </button>
       ) : undefined;
       const roSubtitle = (placeLabel || project.opening) ? (
@@ -385,18 +378,15 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         : sheetForm === "new-expense" ? "New spending request"
         : sheetForm === "new-line" ? "New expense"
         : sheetForm.type === "new-workplan" ? "New item"
-        : sheetForm.type === "edit-gate" ? "Edit gate"
         : sheetForm.type === "edit-expense" ? "Edit request"
         : sheetForm.line ? "Edit expense" : "New expense";
       const formKey = typeof sheetForm === "string"
         ? sheetForm
         : sheetForm.type === "new-workplan"
           ? `new-workplan:${sheetForm.defaultPhaseId ?? "any"}`
-          : sheetForm.type === "edit-gate"
-            ? `edit-gate:${sheetForm.gate.id}`
-            : sheetForm.type === "edit-expense"
-              ? `edit-expense:${sheetForm.expense.id}`
-              : `edit-line:${sheetForm.expense.id}:${sheetForm.line?.id ?? "new"}`;
+          : sheetForm.type === "edit-expense"
+            ? `edit-expense:${sheetForm.expense.id}`
+            : `edit-line:${sheetForm.expense.id}:${sheetForm.line?.id ?? "new"}`;
       sheetNode = (
         <DetailsSheet
           crumb={
@@ -432,9 +422,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
               onCancel={() => setSheetForm(undefined)}
               onSave={(l, c, done) => ctx.apply(l, c, "admin", { onDone: (ok) => { done(ok); if (ok) setSheetForm(undefined); } })}
             />
-          )}
-          {typeof sheetForm !== "string" && sheetForm.type === "edit-gate" && (
-            <GateForm ctx={ctx} gate={sheetForm.gate} inline onCancel={() => setSheetForm(undefined)} />
           )}
           {sheetForm === "new-raid" && (
             <RaidForm projectId={project.id} projectMembers={data.projectMembers} checklist={projectChecklistOptions(data, project.id)} initialCriterionId={raidCriterionId}
@@ -495,7 +482,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 
     const crumb = fromMyWork && onReturnMyWork ? (
       <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(onReturnMyWork)}>
-        <ArrowLeft16Regular aria-hidden="true" /> My hub
+        <ArrowLeft16Regular aria-hidden="true" /> My work
       </button>
     ) : undefined;
 
@@ -570,29 +557,12 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
             }}
             onAddPhase={() => setSheetForm("new-phase")}
             onNewWorkplan={(defaultPhaseId) => { setManagingTeam(false); setSheetForm({ type: "new-workplan", defaultPhaseId }); }}
-            onEditGate={(gate) => setSheetForm({ type: "edit-gate", gate })}
             onNewRaid={(criterionId) => { setRaidCriterionId(typeof criterionId === "string" ? criterionId : undefined); setSheetForm("new-raid"); }}
             onNewExpense={() => setSheetForm("new-expense")}
             onNewLine={() => setSheetForm("new-line")}
             onEditExpense={(expense) => setSheetForm({ type: "edit-expense", expense })}
             onEditLine={(edit) => setSheetForm({ type: "edit-line", expense: edit.expense, line: edit.line })}
           />
-          {deciding && (
-            <DecisionDialog
-              plan={deciding.plan}
-              programme={deciding.programme}
-              today={today}
-              defaultBy={deciding.plan.gate?.forum ?? ctx.user ?? "Exhibitions committee"}
-              suggestions={deciderSuggestions}
-              onCancel={() => setDeciding(undefined)}
-              onSubmit={(out) => {
-                const g = deciding.plan.gate!;
-                out.creates.forEach((c) => { c.record.id = tempId("gd"); });
-                ctx.apply(`${gateName(g)} decision recorded`, out, "admin", { undoHint: "removes the recorded decision" });
-                setDeciding(undefined);
-              }}
-            />
-          )}
         </ProjectModal>
         {discardDialog}
       </>

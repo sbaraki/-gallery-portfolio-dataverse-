@@ -19,7 +19,7 @@ import {
   type Programme
 } from "../domain/stageGate.ts";
 import { scrollBehavior } from "./keys.ts";
-import type { Expense, Gallery, Gate, Location, Project } from "../domain/types.ts";
+import type { Expense, Gallery, Location, Project } from "../domain/types.ts";
 import { FindBox, ItemLink, Person, SaveErrorBar, ShowAll, useShowAll, UserAvatar } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
@@ -132,7 +132,7 @@ export function ProjectTabRail({ tab, counts, onSelect }: {
 }
 
 /** Main 2-column body for the centered Project Modal. */
-export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabChange, onManageTeam, onAddPhase, onNewWorkplan, onEditGate: _onEditGate, onNewRaid, onNewExpense, onNewLine, onEditExpense, onEditLine }: {
+export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabChange, onManageTeam, onAddPhase, onNewWorkplan, onNewRaid, onNewExpense, onNewLine, onEditExpense, onEditLine }: {
   ctx: Ctx;
   project: Project;
   programme: Programme;
@@ -143,7 +143,6 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
   onManageTeam(): void;
   onAddPhase?(): void;
   onNewWorkplan?(defaultPhaseId?: string): void;
-  onEditGate?(gate: Gate): void;
   onNewRaid(criterionId?: string): void;
   onNewExpense(): void;
   onNewLine(): void;

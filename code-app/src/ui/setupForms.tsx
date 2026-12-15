@@ -17,9 +17,9 @@ import {
 import { isFinished } from "../domain/list.ts";
 import { buildNonWorkingSet, fmtRange, isISODay } from "../domain/dates.ts";
 import { readTemplate, renameTemplate, saveTemplate, templateFromProject, templateRows } from "../domain/templates.ts";
-import { gateName, indexPortfolio, isGateOpen, reschedulePhase, setGateDate, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
-import type { Gallery, Gate, Location, PlanTemplate, Portfolio, Project } from "../domain/types.ts";
-import { gateTitle, useReturnFocus } from "./bits.tsx";
+import { indexPortfolio, isGateOpen, reschedulePhase, setGateDate, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
+import type { Gallery, Location, PlanTemplate, Portfolio, Project } from "../domain/types.ts";
+import { useReturnFocus } from "./bits.tsx";
 import { DiscardDialog, FormModal, SaveRefusedNote, useFormSave } from "./Modal.tsx";
 import type { Ctx } from "./ctx.ts";
 import { Choice } from "./forms.tsx";
@@ -582,54 +582,6 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
       )}
       {pushes.length > 0 && <MessageBar intent="info" layout="multiline"><MessageBarBody><b>Also moves:</b>{pushes.map((x) => <div key={x}>{x}</div>)}</MessageBarBody></MessageBar>}
       <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried || datesChanged || gateDateChanged || status !== ph.status} />
-      {save.failed && <SaveRefusedNote />}
-    </FormModal>
-  );
-}
-
-export function GateForm({ ctx, gate, onCancel, inline }: { ctx: Ctx; gate: Gate; onCancel(): void; inline?: boolean }) {
-  const { data } = ctx;
-  const ix = useMemo(() => indexPortfolio(data), [data]);
-  const phase = data.phases.find((p) => p.id === gate.phaseId);
-  const [name, setName] = useState(gate.name);
-  const [due, setDue] = useState(gate.due ?? "");
-  const [forum, setForum] = useState(gate.forum ?? "");
-  const [note, setNote] = useState(gate.criteriaNote ?? "");
-  const [tried, setTried] = useState(false);
-  useReturnFocus();
-  const nonWorking = useMemo(() => buildNonWorkingSet(data.keyDates), [data.keyDates]);
-  const dateChanged = !!phase && due !== (gate.due ?? "");
-  const out = combine(
-    saveGateDetails(gate, { name, forum, criteriaNote: note }),
-    dateChanged
-      ? (due ? setGateDate(ix.phasesByProject.get(gate.projectId) ?? [], ix.gateByPhase, gate.id, due, ix.milestones, nonWorking) : { ok: false, reason: "Pick a date." })
-      : { ok: true, patches: [], creates: [], summary: [] }
-  );
-  const pushes = out.ok ? out.summary.filter((x) => / moves /.test(x)) : [];
-  const decided = isGateOpen(gate);
-  const save = useFormSave(onCancel);
-  const dirty = name !== gate.name || due !== (gate.due ?? "") || forum !== (gate.forum ?? "") || note !== (gate.criteriaNote ?? "");
-  return (
-    <FormModal title={`Edit ${gateTitle(gate)}`} inline={inline} onCancel={onCancel} dirty={dirty} busy={save.saving}
-      actions={<Button appearance="primary" type="submit" disabled={save.saving}>Save</Button>}
-      onSubmit={(e) => {
-      e.preventDefault(); setTried(true);
-      if (!out.ok) return;
-      if (!out.patches.length) { onCancel(); return; }
-      save.run((onDone) => ctx.apply(`${gateName({ ...gate, name })} saved`, out, "customizer", { onDone }));
-    }}>
-      <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
-      <div className="gp-two">
-        {phase ? (
-          <Field label="Gate date">
-            <Input type="date" value={due} disabled={decided} onChange={(_, d) => setDue(d.value)} />
-          </Field>
-        ) : <span />}
-        <Field label="Approver"><Input value={forum} onChange={(_, d) => setForum(d.value)} /></Field>
-      </div>
-      <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={3} resize="vertical" /></Field>
-      {pushes.length > 0 && <MessageBar intent="info" layout="multiline"><MessageBarBody><b>Also moves:</b>{pushes.map((x) => <div key={x}>{x}</div>)}</MessageBarBody></MessageBar>}
-      <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried || dateChanged} />
       {save.failed && <SaveRefusedNote />}
     </FormModal>
   );

@@ -305,7 +305,7 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
         <div><dt>Due</dt><dd>{r.due ? fmtDay(r.due, true) : "—"}</dd></div>
         {linkedCrit && linkedGate && (
           <div className="gp-meta-wide">
-            <dt>Checklist item</dt>
+            <dt>Workplan item</dt>
             <dd>
               <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "gate", id: linkedGate.id })}>
                 {linkedCrit.name} · {gateName(linkedGate)}

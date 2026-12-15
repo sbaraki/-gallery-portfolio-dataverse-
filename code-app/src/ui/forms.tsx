@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { teamUsers } from "../domain/access.ts";
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, BUILD_ROUTE_LABEL, BUILD_ROUTE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
 import { nextWorkplanCode } from "../domain/components.ts";
-import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, setSourceOfFunds, stageOf } from "../domain/project.ts";
+import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, stageOf } from "../domain/project.ts";
 import { formatLabel, formatSuccessCriteriaItems, LABEL_TONES, parseLabel, parseSuccessCriteriaItems, type LabelTone, type SuccessCriterionItem } from "../domain/requirements.ts";
 import { addCriterion, updateCriterionDetails } from "../domain/setup.ts";
 import { fiscalYearOf, fmtDay, isFiscalYear } from "../domain/dates.ts";
@@ -246,45 +246,6 @@ export function ExpenseForm({ expense, projectId, projects, projectMembers, work
       {!out.ok && (tried || !!expense) && !saving && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
       {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}
     </FormModal>
-  );
-}
-
-/** Add or change a request's source of funds, at any stage: it often arrives after the approval. */
-export function FundsDialog({ expense, onCancel, onSave }: { expense: Expense; onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void }) {
-  const [value, setValue] = useState(expense.sourceOfFunds ?? "");
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [leaving, setLeaving] = useState(false);
-  useReturnFocus();
-  const dirty = value !== (expense.sourceOfFunds ?? "");
-  useFormDraft(dirty);
-  const out = setSourceOfFunds(expense, value);
-  // One field, the same rule as any typing: leaving with a change asks before it discards; a save in flight can't be escaped.
-  const close = () => { if (saving) return; dirty ? setLeaving(true) : onCancel(); };
-  return (
-    <>
-    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) close(); }}>
-      <DialogSurface className="gp-dialog">
-        <form onSubmit={(e) => { e.preventDefault(); if (!out.ok) { onCancel(); return; } setSaving(true); setFailed(false);
-          onSave("Source of funds saved", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>
-          <DialogBody>
-            <DialogTitle>Source of funds</DialogTitle>
-            <DialogContent className="gp-dialog-body">
-              <Field label={expense.name}>
-                <Input value={value} onChange={(_, d) => setValue(d.value)} autoFocus />
-              </Field>
-              {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entry is still here. Try again.</MessageBarBody></MessageBar>}
-            </DialogContent>
-            <DialogActions>
-              <Button onClick={close} disabled={saving}>Cancel</Button>
-              <Button appearance="primary" type="submit" disabled={saving}>Save</Button>
-            </DialogActions>
-          </DialogBody>
-        </form>
-      </DialogSurface>
-    </Dialog>
-    {leaving && <DiscardDialog onDiscard={onCancel} onKeep={() => setLeaving(false)} />}
-    </>
   );
 }
 

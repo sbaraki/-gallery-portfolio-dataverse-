@@ -225,13 +225,13 @@ export function SpendingTab({
     setEditingForecast(false);
   };
 
-  const [catOpen, setCatOpen] = useState(true);
+  const [catOpen, setCatOpen] = useState(false);
   const [editingForecast, setEditingForecast] = useState(false);
   const handledItem = useRef<string | undefined>(undefined);
   useEffect(() => {
     setCatFilter(undefined);
     setExtraYears([]);
-    setCatOpen(true);
+    setCatOpen(false);
     setEditingForecast(false);
   }, [view.project.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -503,29 +503,6 @@ export function SpendingTab({
         </div>
         {catOpen && (
           <>
-            {plan.multiYear && (
-              <div className="gp-fy-bar" role="group" aria-label="Fiscal year scope">
-                <button
-                  type="button"
-                  className={"gp-fy-pill" + (year === undefined ? " is-active" : "")}
-                  aria-pressed={year === undefined}
-                  onClick={() => setYear(undefined)}
-                >
-                  All FYs
-                </button>
-                {plan.byYear.map((y) => (
-                  <button
-                    key={y.fy}
-                    type="button"
-                    className={"gp-fy-pill" + (year === y.fy ? " is-active" : "")}
-                    aria-pressed={year === y.fy}
-                    onClick={() => setYear(y.fy)}
-                  >
-                    <span>{y.shortLabel}</span>
-                  </button>
-                ))}
-              </div>
-            )}
             <div className="gp-cat-budget-wrap">
 
             {plan.multiYear && year === undefined && !isMultiFyEdit && (
