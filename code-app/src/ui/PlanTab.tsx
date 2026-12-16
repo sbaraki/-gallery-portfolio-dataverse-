@@ -305,7 +305,13 @@ export function PlanTab({
           {phases.length > 1 && (
             <Menu positioning="below-start">
               <MenuTrigger disableButtonEnhancement>
-                <Button size="small" appearance="subtle" icon={<ChevronDown16Regular />} iconPosition="after" className="gp-spend-sort-btn">
+                <Button
+                  size="small"
+                  appearance="subtle"
+                  icon={<ChevronDown16Regular />}
+                  iconPosition="after"
+                  className={"gp-scope-menu-btn" + (phaseFilter ? " is-active" : "")}
+                >
                   Phase tasks: {activePhaseName ?? "All"}
                 </Button>
               </MenuTrigger>
@@ -325,31 +331,30 @@ export function PlanTab({
             <FindBox label="Find" value={search} onChange={setSearch} />
           )}
 
-          {visibleRows.length > 1 && (
-            <Menu positioning="below-end">
-              <MenuTrigger disableButtonEnhancement>
-                <Button size="small" appearance="subtle" icon={<ChevronDown16Regular />} iconPosition="after" className="gp-spend-sort-btn">
-                  {sort === "build" ? "Group: Build plan"
-                    : sort === "due" ? "Sort: Due"
-                      : sort === "status" ? "Sort: Status"
-                        : sort === "estimate" ? "Sort: Estimate"
-                          : "Sort: Name (A–Z)"}
-                </Button>
-              </MenuTrigger>
-              <MenuPopover>
-                <MenuList checkedValues={{ sort: [sort] }} onCheckedValueChange={(_, d) => setSort(d.checkedItems[0] as WorkplanSort)}>
-                  <MenuItemRadio name="sort" value="build">Group by Build plan</MenuItemRadio>
-                  <MenuDivider />
-                  <MenuItemRadio name="sort" value="due">Due date</MenuItemRadio>
-                  <MenuItemRadio name="sort" value="status">Status</MenuItemRadio>
-                  <MenuItemRadio name="sort" value="estimate">Largest estimate</MenuItemRadio>
-                  <MenuItemRadio name="sort" value="name">Name (A–Z)</MenuItemRadio>
-                </MenuList>
-              </MenuPopover>
-            </Menu>
-          )}
-
           <div className="gp-tab-head-acts gp-tab-filters-end">
+            {visibleRows.length > 1 && (
+              <Menu positioning="below-end">
+                <MenuTrigger disableButtonEnhancement>
+                  <Button size="small" appearance="subtle" icon={<ChevronDown16Regular />} iconPosition="after" className="gp-scope-menu-btn">
+                    {sort === "build" ? "Group: Build plan"
+                      : sort === "due" ? "Sort: Due"
+                        : sort === "status" ? "Sort: Status"
+                          : sort === "estimate" ? "Sort: Estimate"
+                            : "Sort: Name (A–Z)"}
+                  </Button>
+                </MenuTrigger>
+                <MenuPopover>
+                  <MenuList checkedValues={{ sort: [sort] }} onCheckedValueChange={(_, d) => setSort(d.checkedItems[0] as WorkplanSort)}>
+                    <MenuItemRadio name="sort" value="build">Group by Build plan</MenuItemRadio>
+                    <MenuDivider />
+                    <MenuItemRadio name="sort" value="due">Due date</MenuItemRadio>
+                    <MenuItemRadio name="sort" value="status">Status</MenuItemRadio>
+                    <MenuItemRadio name="sort" value="estimate">Largest estimate</MenuItemRadio>
+                    <MenuItemRadio name="sort" value="name">Name (A–Z)</MenuItemRadio>
+                  </MenuList>
+                </MenuPopover>
+              </Menu>
+            )}
             {canAddItem && (
               <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => onNewItem(defaultAddPhaseId)}>
                 New deliverable
@@ -392,18 +397,16 @@ export function PlanTab({
                       <tr key={`bp:${grp.key}`} className="gp-sheet-grouphead gp-wp-grouphead">
                         <td colSpan={8}>
                           <div className="gp-wp-groupbar">
-                            <div className="gp-wp-group-lead">
-                              <button
-                                type="button"
-                                className="gp-wp-fold-btn"
-                                aria-expanded={!isFolded}
-                                aria-label={`${isFolded ? "Expand" : "Collapse"} ${grp.label}`}
-                                onClick={() => setFoldedGroups((prev) => ({ ...prev, [foldKey]: !isFolded }))}
-                              >
-                                {isFolded ? <ChevronRight16Regular aria-hidden="true" /> : <ChevronDown16Regular aria-hidden="true" />}
-                              </button>
+                            <button
+                              type="button"
+                              className="gp-wp-group-btn"
+                              aria-expanded={!isFolded}
+                              aria-label={`${isFolded ? "Expand" : "Collapse"} ${grp.label}`}
+                              onClick={() => setFoldedGroups((prev) => ({ ...prev, [foldKey]: !isFolded }))}
+                            >
+                              {isFolded ? <ChevronRight16Regular aria-hidden="true" /> : <ChevronDown16Regular aria-hidden="true" />}
                               <span className="gp-sc-strong">{grp.label}</span>
-                            </div>
+                            </button>
                             <span className="gp-muted gp-wp-group-meta">
                               {grp.rows.length} {grp.rows.length === 1 ? "deliverable" : "deliverables"}
                               {openN > 0 ? ` · ${openN} open` : ""}
@@ -437,14 +440,15 @@ export function PlanTab({
                 <tfoot>
                   <tr>
                     <td />
-                    <td>
+                    <td className="gp-wp-foot-count">
                       {visibleRows.length} {visibleRows.length === 1 ? "deliverable" : "deliverables"}
                       {visibleOpenCount > 0 && <span className="gp-muted"> · {visibleOpenCount} open</span>}
                     </td>
+                    <td className="gp-col-md" />
                     <td className="gp-col-lg" />
                     {!groupedByBuildPlan && <td className="gp-col-md" />}
                     <td className="gp-col-md" />
-                    <td className="gp-col-num gp-num">{visibleEstimateTotal > 0 ? money(visibleEstimateTotal) : ""}</td>
+                    <td className="gp-col-num gp-num gp-wp-col-est">{visibleEstimateTotal > 0 ? money(visibleEstimateTotal) : ""}</td>
                     <td className="gp-col-date" />
                     <td className="gp-col-act" />
                   </tr>
@@ -453,8 +457,21 @@ export function PlanTab({
             </div>
             <ShowAll more={more} total={visibleRows.length} onShow={onShowAll} />
           </>
+        ) : allRows.length === 0 ? (
+          <p className="gp-empty">No deliverables yet.</p>
         ) : (
-          <p className="gp-empty">{search || phaseFilter ? "Nothing matches." : allRows.length === 0 ? "No deliverables yet." : "Nothing matches."}</p>
+          <div className="gp-empty gp-scope-empty">
+            <span>Nothing matches the current filters.</span>
+            {(search || phaseFilter || statusFilter !== "all") && (
+              <Button
+                size="small"
+                appearance="subtle"
+                onClick={() => { setSearch(""); setPhaseFilter(""); setStatusFilter("all"); }}
+              >
+                Clear filters
+              </Button>
+            )}
+          </div>
         )}
       </section>
     </div>
@@ -524,7 +541,26 @@ function ScopeTableRow({ ctx, row, run, showBuildRoute, selected }: {
           </div>
         )}
         <div className="gp-td-sub gp-only-sm">
-          {[r.assignee, r.buildRoute !== undefined ? BUILD_ROUTE_LABEL[r.buildRoute] : undefined, r.targetFy !== undefined ? fiscalLabel(r.targetFy, true) : undefined].filter(Boolean).join(" · ")}
+          {[
+            r.assignee,
+            r.buildRoute !== undefined ? BUILD_ROUTE_LABEL[r.buildRoute] : undefined,
+            r.targetFy !== undefined ? fiscalLabel(r.targetFy, true) : undefined,
+            r.estimate !== undefined ? money(r.estimate) : undefined
+          ].filter(Boolean).join(" · ")}
+          {spoHref && (
+            <>
+              {(r.assignee || r.buildRoute !== undefined || r.targetFy !== undefined || r.estimate !== undefined) && " · "}
+              <a
+                className="gp-wp-spo-inline"
+                href={spoHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open SPO link for ${r.name}: ${spoName ?? r.documentUrl}`}
+              >
+                {spoName ?? "SPO link"}
+              </a>
+            </>
+          )}
         </div>
       </td>
 
@@ -571,7 +607,7 @@ function ScopeTableRow({ ctx, row, run, showBuildRoute, selected }: {
         </td>
       )}
 
-      <td className="gp-col-md gp-num gp-muted gp-wp-col-fy">
+      <td className="gp-col-md gp-muted gp-wp-col-fy">
         {r.targetFy !== undefined ? fiscalLabel(r.targetFy, true) : "—"}
       </td>
 

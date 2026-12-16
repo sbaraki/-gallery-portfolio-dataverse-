@@ -4513,50 +4513,45 @@ button.gp-req-raidlink.is-closed {
 .gp-workplan-table .gp-wp-col-owner .gp-person {
   max-width: 140px;
 }
+.gp-scope-menu-btn.fui-Button {
+  font-size: 12px;
+  color: var(--gp-text2);
+}
+.gp-scope-menu-btn.is-active.fui-Button {
+  background: var(--gp-brand-soft);
+  color: var(--gp-brand);
+  font-weight: 500;
+}
+.gp-scope-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .gp-wp-groupbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-}
-.gp-wp-group-lead {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-.gp-wp-fold-btn {
-  all: unset;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  margin-left: -4px;
-  border-radius: 4px;
-  color: var(--gp-muted);
-}
-.gp-wp-fold-btn:hover {
-  background: var(--gp-hover);
-  color: var(--gp-text);
-}
-.gp-wp-fold-btn:focus-visible {
-  outline: 2px solid var(--colorStrokeFocus2);
-  outline-offset: 1px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
 }
 .gp-wp-group-btn {
   all: unset;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
   border-radius: 4px;
-  padding: 1px 4px;
-  margin: -1px -4px;
+  padding: 2px 6px 2px 2px;
+  margin: -2px -6px -2px -2px;
+  color: var(--gp-muted);
+}
+.gp-wp-group-btn:hover {
+  background: var(--gp-hover);
+  color: var(--gp-text);
 }
 .gp-wp-group-btn:hover .gp-sc-strong {
-  color: var(--gp-brand);
+  color: var(--gp-text);
 }
 .gp-wp-group-btn:focus-visible {
   outline: 2px solid var(--colorStrokeFocus2);
@@ -4570,11 +4565,19 @@ button.gp-req-raidlink.is-closed {
   .gp-workplan-table .gp-td-main {
     min-width: 0;
   }
+  .gp-workplan-table .gp-wp-col-status {
+    padding-right: 8px;
+  }
   .gp-workplan-table .gp-wp-col-est {
-    padding-right: 10px;
+    display: none;
   }
   .gp-workplan-table .gp-col-act {
     display: none;
+  }
+  .gp-del-pill {
+    padding: 1px 7px;
+    font-size: 11px;
+    line-height: 16px;
   }
 }
 .gp-workplan-table .gp-wp-col-route,
@@ -4584,15 +4587,24 @@ button.gp-req-raidlink.is-closed {
   white-space: nowrap;
   width: 1%;
 }
+.gp-workplan-table .gp-wp-col-fy {
+  font-family: var(--gp-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.gp-wp-foot-count {
+  font-variant-numeric: tabular-nums;
+}
 .gp-wp-spo-link {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  max-width: 160px;
+  max-width: 220px;
   text-decoration: none;
-  padding: 2px 4px;
-  margin: -2px -4px;
+  padding: 2px 5px;
+  margin: -2px -5px;
   border-radius: 4px;
+  transition: background-color 0.12s ease;
 }
 .gp-wp-spo-link svg {
   flex-shrink: 0;
@@ -4609,9 +4621,21 @@ a.gp-wp-spo-link {
 a.gp-wp-spo-link:hover {
   background: var(--gp-hover);
 }
+a.gp-wp-spo-link:hover .gp-wp-spo-name {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 a.gp-wp-spo-link:focus-visible {
   outline: 2px solid var(--colorStrokeFocus2);
   outline-offset: 1px;
+}
+.gp-wp-spo-inline {
+  color: var(--gp-brand);
+  text-decoration: none;
+}
+.gp-wp-spo-inline:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .gp-workplan-table .gp-wp-col-est {
   padding-right: 26px;
@@ -4672,24 +4696,28 @@ a.gp-wp-spo-link:focus-visible {
   font-weight: 500;
   line-height: 18px;
   border: 1px solid transparent;
-  background: var(--gp-surface-2, #f3f2f1);
-  color: var(--gp-ink-2, #484644);
+  background: var(--gp-subtle);
+  color: var(--gp-text2);
   white-space: nowrap;
 }
 .gp-del-pill.is-interactive {
   cursor: pointer;
-  transition: background-color 0.12s ease, border-color 0.12s ease;
+  transition: background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
 }
 .gp-del-pill.is-interactive:hover {
-  filter: brightness(0.96);
+  box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.04);
+}
+.gp-del-pill.is-interactive:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
 }
 .gp-del-pill.is-muted {
-  background: #f3f2f1;
-  color: #484644;
-  border-color: #e1dfdd;
+  background: var(--gp-subtle);
+  color: var(--gp-text2);
+  border-color: var(--gp-line);
 }
 .gp-del-pill.is-info {
-  background: #ebf3fc;
+  background: var(--gp-brand-soft);
   color: #0f548c;
   border-color: #cfe4fa;
 }
@@ -4699,14 +4727,14 @@ a.gp-wp-spo-link:focus-visible {
   border-color: #d6c5f5;
 }
 .gp-del-pill.is-warn {
-  background: #fff4ce;
-  color: #8a5100;
-  border-color: #f4d27a;
+  background: var(--gp-warn-bg);
+  color: var(--gp-warn-strong);
+  border-color: #eed484;
 }
 .gp-del-pill.is-ok {
-  background: #dff6dd;
-  color: #107c10;
-  border-color: #b5e3b0;
+  background: var(--gp-ok-bg);
+  color: var(--gp-ok);
+  border-color: #b7dfc8;
 }
 .gp-del-pill-caret {
   width: 12px;
@@ -4720,11 +4748,11 @@ a.gp-wp-spo-link:focus-visible {
   border-radius: 50%;
   margin-right: 6px;
 }
-.gp-del-dot.is-muted { background: #8a8886; }
-.gp-del-dot.is-info { background: #0f6cbd; }
+.gp-del-dot.is-muted { background: var(--gp-done); }
+.gp-del-dot.is-info { background: var(--gp-brand); }
 .gp-del-dot.is-review { background: #6b4fbb; }
 .gp-del-dot.is-warn { background: #d39300; }
-.gp-del-dot.is-ok { background: #107c10; }
+.gp-del-dot.is-ok { background: var(--gp-ok); }
 
 .gp-subtask-list {
   list-style: none;
