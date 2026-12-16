@@ -197,7 +197,7 @@ export const DeliverableStatus = {
   InProgress: 100000001,
   ReadyForProduction: 100000002,
   Complete: 100000003,
-  NeedsTechnicalReview: 100000004
+  NeedsTechnicalReview: 877640001
 } as const;
 export const DELIVERABLE_STATUS_LABEL: Record<number, string> = {
   [DeliverableStatus.Open]: "Open",
