@@ -202,7 +202,7 @@ export const DeliverableStatus = {
 export const DELIVERABLE_STATUS_LABEL: Record<number, string> = {
   [DeliverableStatus.Open]: "Open",
   [DeliverableStatus.InProgress]: "In Progress",
-  [DeliverableStatus.NeedsTechnicalReview]: "Needs Technical Review",
+  [DeliverableStatus.NeedsTechnicalReview]: "Ready for Review",
   [DeliverableStatus.ReadyForProduction]: "Ready for Production",
   [DeliverableStatus.Complete]: "Complete"
 };

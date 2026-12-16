@@ -1,6 +1,6 @@
 /** A project's Scope (Deliverables): one unified ledger table matching Spending and Log.
  *  - Grouped by Build Plan (Vendor / Hybrid / In-House / TBD) by default, never by Phase.
- *  - Parent rows carry a lightweight Deliverable Status pill (Open / In Progress / Needs Technical Review / Ready for Production / Complete),
+ *  - Parent rows carry a lightweight Deliverable Status pill (Open / In Progress / Ready for Review / Ready for Production / Complete),
  *    Deliverable Lead (Owner), and an automatic DUE roll-up of the next open subtask's due date (fallback: target delivery date).
  *  - Optional Phase filter shows deliverables with open subtasks tagged to that phase. */
 import {
@@ -33,7 +33,7 @@ import { inspectorOfRoute } from "./route.ts";
 import { linkName, myName, safeHref } from "./Requirements.tsx";
 
 export type WorkplanStatusFilter = "open" | "done" | "all";
-export type WorkplanSort = "build" | "due" | "status" | "estimate" | "name";
+export type WorkplanSort = "build" | "owner" | "due" | "status" | "estimate" | "name";
 export type Run = (label: string, o: Outcome, need?: "customizer" | "admin" | "member") => void;
 
 /** Tone class for a Deliverable Status pill. */
@@ -233,6 +233,14 @@ export function PlanTab({
         || (a.effectiveDue.date ?? "9999-99-99").localeCompare(b.effectiveDue.date ?? "9999-99-99")
         || a.item.name.localeCompare(b.item.name)
       );
+    } else if (sort === "owner") {
+      copy.sort((a, b) => {
+        const ao = a.item.assignee?.trim() || "\uffff";
+        const bo = b.item.assignee?.trim() || "\uffff";
+        return ao.localeCompare(bo)
+          || (a.effectiveDue.date ?? "9999-99-99").localeCompare(b.effectiveDue.date ?? "9999-99-99")
+          || a.item.name.localeCompare(b.item.name);
+      });
     } else if (sort === "due") {
       copy.sort((a, b) =>
         (a.effectiveDue.date ?? "9999-99-99").localeCompare(b.effectiveDue.date ?? "9999-99-99")
@@ -252,16 +260,27 @@ export function PlanTab({
   const [showAll, onShowAll] = useShowAll(statusFilter, phaseFilter, search, sort);
   const { shown, more } = pageOf(visibleRows, showAll, TABLE_PAGE);
 
-  const groupedByBuildPlan = sort === "build";
-  const buildGroups = useMemo(() => {
-    if (!groupedByBuildPlan) return [];
-    const groups: { key: number; label: string; rows: ScopeRowData[]; estimate: number }[] = [];
-    const byKey = new Map<number, { key: number; label: string; rows: ScopeRowData[]; estimate: number }>();
+  const groupedBy = sort === "build" || sort === "owner" ? sort : undefined;
+  const showBuildRoute = groupedBy !== "build";
+  const showOwner = groupedBy !== "owner";
+  const scopeGroups = useMemo(() => {
+    if (!groupedBy) return [];
+    const groups: { key: string; label: string; rows: ScopeRowData[]; estimate: number }[] = [];
+    const byKey = new Map<string, { key: string; label: string; rows: ScopeRowData[]; estimate: number }>();
     for (const row of shown) {
-      const key = row.item.buildRoute ?? UNASSIGNED_ROUTE_KEY;
+      let key: string;
+      let label: string;
+      if (groupedBy === "build") {
+        const route = row.item.buildRoute ?? UNASSIGNED_ROUTE_KEY;
+        key = String(route);
+        label = route === UNASSIGNED_ROUTE_KEY ? "Unassigned build plan" : (BUILD_ROUTE_LABEL[route] ?? "Other");
+      } else {
+        const who = row.item.assignee?.trim() ?? "";
+        key = who || "__unassigned__";
+        label = who || "Unassigned";
+      }
       let g = byKey.get(key);
       if (!g) {
-        const label = key === UNASSIGNED_ROUTE_KEY ? "Unassigned build plan" : (BUILD_ROUTE_LABEL[key] ?? "Other");
         g = { key, label, rows: [], estimate: 0 };
         byKey.set(key, g);
         groups.push(g);
@@ -270,7 +289,7 @@ export function PlanTab({
       g.estimate += row.item.estimate ?? 0;
     }
     return groups;
-  }, [groupedByBuildPlan, shown]);
+  }, [groupedBy, shown]);
 
   const visibleOpenCount = useMemo(() => visibleRows.filter((r) => r.open).length, [visibleRows]);
   const visibleEstimateTotal = useMemo(
@@ -337,15 +356,17 @@ export function PlanTab({
                 <MenuTrigger disableButtonEnhancement>
                   <Button size="small" appearance="subtle" icon={<ChevronDown16Regular />} iconPosition="after" className="gp-scope-menu-btn">
                     {sort === "build" ? "Group: Build plan"
-                      : sort === "due" ? "Sort: Due"
-                        : sort === "status" ? "Sort: Status"
-                          : sort === "estimate" ? "Sort: Estimate"
-                            : "Sort: Name (A–Z)"}
+                      : sort === "owner" ? "Group: Owner"
+                        : sort === "due" ? "Sort: Due"
+                          : sort === "status" ? "Sort: Status"
+                            : sort === "estimate" ? "Sort: Estimate"
+                              : "Sort: Name (A–Z)"}
                   </Button>
                 </MenuTrigger>
                 <MenuPopover>
                   <MenuList checkedValues={{ sort: [sort] }} onCheckedValueChange={(_, d) => setSort(d.checkedItems[0] as WorkplanSort)}>
                     <MenuItemRadio name="sort" value="build">Group by Build plan</MenuItemRadio>
+                    <MenuItemRadio name="sort" value="owner">Group by Owner</MenuItemRadio>
                     <MenuDivider />
                     <MenuItemRadio name="sort" value="due">Due date</MenuItemRadio>
                     <MenuItemRadio name="sort" value="status">Status</MenuItemRadio>
@@ -379,8 +400,8 @@ export function PlanTab({
                     <th className="gp-wp-col-status">Status</th>
                     <th>Deliverable</th>
                     <th className="gp-col-md gp-wp-col-spo">SPO</th>
-                    <th className="gp-col-lg gp-wp-col-owner">Lead</th>
-                    {!groupedByBuildPlan && <th className="gp-col-md gp-wp-col-route">Build plan</th>}
+                    {showOwner && <th className="gp-col-lg gp-wp-col-owner">Owner</th>}
+                    {showBuildRoute && <th className="gp-col-md gp-wp-col-route">Build plan</th>}
                     <th className="gp-col-md gp-wp-col-fy">FY</th>
                     <th className="gp-col-num gp-wp-col-est">Estimate</th>
                     <th className="gp-col-date">Due</th>
@@ -388,13 +409,13 @@ export function PlanTab({
                   </tr>
                 </thead>
                 <tbody>
-                  {groupedByBuildPlan ? buildGroups.flatMap((grp) => {
+                  {groupedBy ? scopeGroups.flatMap((grp) => {
                     const openN = grp.rows.filter((r) => r.open).length;
-                    const foldKey = `${project.id}:bp:${grp.key}`;
+                    const foldKey = `${project.id}:${groupedBy}:${grp.key}`;
                     const hasOpenSelection = grp.rows.some((r) => r.item.id === openWorkplanId);
                     const isFolded = !search.trim() && !hasOpenSelection && !!foldedGroups[foldKey];
                     return [
-                      <tr key={`bp:${grp.key}`} className="gp-sheet-grouphead gp-wp-grouphead">
+                      <tr key={`${groupedBy}:${grp.key}`} className="gp-sheet-grouphead gp-wp-grouphead">
                         <td colSpan={8}>
                           <div className="gp-wp-groupbar">
                             <button
@@ -421,7 +442,8 @@ export function PlanTab({
                           ctx={ctx}
                           row={row}
                           run={run}
-                          showBuildRoute={false}
+                          showBuildRoute={showBuildRoute}
+                          showOwner={showOwner}
                           selected={openWorkplanId === row.item.id}
                         />
                       )))
@@ -432,7 +454,8 @@ export function PlanTab({
                       ctx={ctx}
                       row={row}
                       run={run}
-                      showBuildRoute
+                      showBuildRoute={showBuildRoute}
+                      showOwner={showOwner}
                       selected={openWorkplanId === row.item.id}
                     />
                   ))}
@@ -445,8 +468,8 @@ export function PlanTab({
                       {visibleOpenCount > 0 && <span className="gp-muted"> · {visibleOpenCount} open</span>}
                     </td>
                     <td className="gp-col-md" />
-                    <td className="gp-col-lg" />
-                    {!groupedByBuildPlan && <td className="gp-col-md" />}
+                    {showOwner && <td className="gp-col-lg" />}
+                    {showBuildRoute && <td className="gp-col-md" />}
                     <td className="gp-col-md" />
                     <td className="gp-col-num gp-num gp-wp-col-est">{visibleEstimateTotal > 0 ? money(visibleEstimateTotal) : ""}</td>
                     <td className="gp-col-date" />
@@ -480,11 +503,12 @@ export function PlanTab({
 
 /* ----------------------------------------------------- Scope table row */
 
-function ScopeTableRow({ ctx, row, run, showBuildRoute, selected }: {
+function ScopeTableRow({ ctx, row, run, showBuildRoute, showOwner, selected }: {
   ctx: Ctx;
   row: ScopeRowData;
   run: Run;
   showBuildRoute: boolean;
+  showOwner: boolean;
   selected: boolean;
 }) {
   const { item: r, subtasks, effectiveDue, status } = row;
@@ -591,9 +615,11 @@ function ScopeTableRow({ ctx, row, run, showBuildRoute, selected }: {
         )}
       </td>
 
-      <td className="gp-col-lg gp-wp-col-owner">
-        {r.assignee ? <Person name={r.assignee} users={ctx.users} size={16} className="gp-muted" /> : <span className="gp-muted">—</span>}
-      </td>
+      {showOwner && (
+        <td className="gp-col-lg gp-wp-col-owner">
+          {r.assignee ? <Person name={r.assignee} users={ctx.users} size={16} className="gp-muted" /> : <span className="gp-muted">—</span>}
+        </td>
+      )}
 
       {showBuildRoute && (
         <td className="gp-col-md gp-wp-col-route">
