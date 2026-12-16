@@ -373,12 +373,12 @@ export function PlanTab({
                   <tr>
                     <th className="gp-wp-col-status">Status</th>
                     <th>Deliverable</th>
+                    <th className="gp-col-md gp-wp-col-spo">SPO</th>
                     <th className="gp-col-lg gp-wp-col-owner">Lead</th>
                     {!groupedByBuildPlan && <th className="gp-col-md gp-wp-col-route">Build plan</th>}
                     <th className="gp-col-md gp-wp-col-fy">FY</th>
                     <th className="gp-col-num gp-wp-col-est">Estimate</th>
                     <th className="gp-col-date">Due</th>
-                    <th className="gp-col-md gp-wp-col-spo">SPO</th>
                     <th className="gp-col-act" aria-label="Actions" />
                   </tr>
                 </thead>
@@ -528,6 +528,33 @@ function ScopeTableRow({ ctx, row, run, showBuildRoute, selected }: {
         </div>
       </td>
 
+      <td className="gp-col-md gp-wp-col-spo">
+        {spoHref ? (
+          <Tooltip content={r.documentUrl!} relationship="description">
+            <a
+              className="gp-wp-spo-link"
+              href={spoHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open SPO link for ${r.name}: ${spoName ?? r.documentUrl}`}
+            >
+              <Document16Regular aria-hidden="true" />
+              <span className="gp-wp-spo-name">{spoName ?? r.documentUrl}</span>
+              <Open12Regular aria-hidden="true" />
+            </a>
+          </Tooltip>
+        ) : r.documentUrl ? (
+          <Tooltip content={r.documentUrl} relationship="description">
+            <span className="gp-muted gp-wp-spo-link">
+              <Document16Regular aria-hidden="true" />
+              <span className="gp-wp-spo-name">{spoName ?? r.documentUrl}</span>
+            </span>
+          </Tooltip>
+        ) : (
+          <span className="gp-muted">—</span>
+        )}
+      </td>
+
       <td className="gp-col-lg gp-wp-col-owner">
         {r.assignee ? <Person name={r.assignee} users={ctx.users} size={16} className="gp-muted" /> : <span className="gp-muted">—</span>}
       </td>
@@ -564,31 +591,6 @@ function ScopeTableRow({ ctx, row, run, showBuildRoute, selected }: {
             <span>{fmtDay(effectiveDue.date, true)}{late ? " · late" : ""}</span>
           )
         ) : "—"}
-      </td>
-
-      <td className="gp-col-md gp-wp-col-spo">
-        {spoHref ? (
-          <Tooltip content={spoName ?? r.documentUrl!} relationship="label">
-            <a
-              className="gp-wp-spo-link"
-              href={spoHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Open SPO link for ${r.name}: ${spoName ?? r.documentUrl}`}
-            >
-              <Document16Regular aria-hidden="true" />
-              <Open12Regular aria-hidden="true" />
-            </a>
-          </Tooltip>
-        ) : r.documentUrl ? (
-          <Tooltip content={r.documentUrl} relationship="label">
-            <span className="gp-muted gp-wp-spo-link">
-              <Document16Regular aria-hidden="true" />
-            </span>
-          </Tooltip>
-        ) : (
-          <span className="gp-muted">—</span>
-        )}
       </td>
 
       <td className="gp-col-act">

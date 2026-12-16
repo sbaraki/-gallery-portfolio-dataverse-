@@ -4587,11 +4587,21 @@ button.gp-req-raidlink.is-closed {
 .gp-wp-spo-link {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
+  max-width: 160px;
   text-decoration: none;
   padding: 2px 4px;
   margin: -2px -4px;
   border-radius: 4px;
+}
+.gp-wp-spo-link svg {
+  flex-shrink: 0;
+}
+.gp-wp-spo-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
 }
 a.gp-wp-spo-link {
   color: var(--gp-brand);
