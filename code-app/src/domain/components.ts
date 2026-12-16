@@ -105,6 +105,7 @@ export function setDeliverableStatus(c: GateCriterion, nextStatus: number, who?:
 
 export interface DeliverableInput {
   name: string;
+  gateId?: string;
   due?: ISODay;
   category?: string;
   description?: string;
@@ -187,6 +188,10 @@ export function updateDeliverable(
   const set: Partial<GateCriterion> = {};
   const prev: Partial<GateCriterion> = {};
   if (n !== c.name) { set.name = n; prev.name = c.name; }
+  if ("gateId" in input && input.gateId && input.gateId !== c.gateId) {
+    set.gateId = input.gateId;
+    prev.gateId = c.gateId;
+  }
   if (due !== (c.due || undefined)) { set.due = due; prev.due = c.due; }
   if (category !== (c.category || undefined)) { set.category = category; prev.category = c.category; }
   if (description !== (c.description || undefined)) { set.description = description; prev.description = c.description; }

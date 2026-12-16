@@ -4595,6 +4595,40 @@ button.gp-req-raidlink.is-closed {
 .gp-wp-foot-count {
   font-variant-numeric: tabular-nums;
 }
+.gp-wp-quick-row td {
+  padding-top: 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--gp-line-soft);
+}
+.gp-wp-quick-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  transition: background-color 0.12s ease;
+}
+.gp-wp-quick-form:focus-within {
+  background: var(--gp-canvas);
+}
+.gp-wp-quick-ico {
+  color: var(--gp-muted);
+  flex-shrink: 0;
+}
+.gp-wp-quick-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  line-height: 24px;
+  color: var(--gp-text);
+  outline: none;
+}
+.gp-wp-quick-input::placeholder {
+  color: var(--gp-muted);
+}
 .gp-wp-spo-link {
   display: inline-flex;
   align-items: center;

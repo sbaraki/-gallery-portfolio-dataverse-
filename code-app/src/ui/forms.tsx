@@ -11,7 +11,7 @@ import { addDeliverable, nextWorkplanCode, updateDeliverable } from "../domain/c
 import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, stageOf } from "../domain/project.ts";
 import { fiscalYearOf, isFiscalYear } from "../domain/dates.ts";
 import { type Changes, type PhasePlan } from "../domain/stageGate.ts";
-import type { Expense, ExpenseLine, Gate, GateCriterion, ISODay, Project, ProjectMember, RaidItem, User } from "../domain/types.ts";
+import type { Expense, ExpenseLine, Gate, GateCriterion, ISODay, Phase, Project, ProjectMember, RaidItem, User } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
 import { money, useReturnFocus } from "./bits.tsx";
 import type { EoApprovalExtras } from "./approval.ts";
@@ -612,7 +612,7 @@ export function ExpenseLineForm({ expense, expenses, line, today, committed, spe
 
 /** Create or edit a Workplan item inside DetailsSheet using the exact same FormModal pattern as RaidForm & ExpenseForm. */
 export function WorkplanItemForm({
-  item, gate, openPhases, defaultPhaseId, allCriteria, gates, project, projectId, projectMembers, today, users, me, onCancel, onSave, inline
+  item, gate, openPhases, defaultPhaseId, allCriteria, gates, phases, project, projectId, projectMembers, today, users, me, onCancel, onSave, inline
 }: {
   item?: GateCriterion;
   gate?: Gate;
@@ -620,6 +620,7 @@ export function WorkplanItemForm({
   defaultPhaseId?: string;
   allCriteria: GateCriterion[];
   gates?: readonly Gate[];
+  phases?: readonly Phase[];
   project?: Project;
   projectId: string;
   projectMembers?: ProjectMember[];
@@ -634,9 +635,26 @@ export function WorkplanItemForm({
     () => (gates ?? []).filter((g) => g.projectId === projectId),
     [gates, projectId]
   );
-  const targetGate = item
-    ? gate
-    : (openPhases?.find((p) => p.phase.id === defaultPhaseId)?.gate ?? openPhases?.[0]?.gate ?? projectGates[0]);
+  const phaseOptions = useMemo(() => {
+    const gateByPhaseId = new Map(projectGates.filter((g) => g.phaseId).map((g) => [g.phaseId!, g]));
+    return (phases ?? [])
+      .filter((p) => p.projectId === projectId && gateByPhaseId.has(p.id))
+      .sort((a, b) => (a.sequence ?? 99) - (b.sequence ?? 99) || a.name.localeCompare(b.name))
+      .map((p) => ({ phase: p, gate: gateByPhaseId.get(p.id)! }));
+  }, [phases, projectGates, projectId]);
+  const initialGateId = item
+    ? (item.gateId || gate?.id || "")
+    : (phaseOptions.find((o) => o.phase.id === defaultPhaseId)?.gate.id
+      ?? openPhases?.find((p) => p.phase.id === defaultPhaseId)?.gate.id
+      ?? openPhases?.[0]?.gate.id
+      ?? phaseOptions[0]?.gate.id
+      ?? projectGates[0]?.id
+      ?? "");
+  const [selectedGateId, setSelectedGateId] = useState(initialGateId);
+  const targetGate = projectGates.find((g) => g.id === selectedGateId)
+    ?? (item ? gate : undefined)
+    ?? openPhases?.[0]?.gate
+    ?? projectGates[0];
   const projectGateIds = useMemo(() => new Set(projectGates.map((g) => g.id)), [projectGates]);
   const existingInProject = useMemo(
     () => (projectGateIds.size > 0
@@ -677,6 +695,7 @@ export function WorkplanItemForm({
   const description = notes.trim() || undefined;
 
   const dirty = name !== (item?.name ?? "")
+    || (!!item && !!selectedGateId && selectedGateId !== item.gateId)
     || deliverableStatus !== (item ? deliverableStatusOf(item) : DeliverableStatus.Open)
     || assignee !== (item?.assignee ?? "")
     || due !== (item?.due ?? "")
@@ -691,6 +710,7 @@ export function WorkplanItemForm({
     if (badEstimate) return { ok: false as const, reason: "Estimate must be zero or positive." };
     const fields = {
       name,
+      gateId: targetGate.id,
       deliverableStatus,
       due: (due || undefined) as ISODay | undefined,
       description,
@@ -726,6 +746,19 @@ export function WorkplanItemForm({
       <Field label="Deliverable" required>
         <Input value={name} onChange={(_, d) => setName(d.value)} autoFocus />
       </Field>
+      {phaseOptions.length > 0 && (
+        <Field label="Phase">
+          <Dropdown
+            value={phaseOptions.find((o) => o.gate.id === selectedGateId)?.phase.name ?? ""}
+            selectedOptions={selectedGateId ? [selectedGateId] : []}
+            onOptionSelect={(_, d) => d.optionValue && setSelectedGateId(d.optionValue)}
+          >
+            {phaseOptions.map((o) => (
+              <Option key={o.gate.id} value={o.gate.id} text={o.phase.name}>{o.phase.name}</Option>
+            ))}
+          </Dropdown>
+        </Field>
+      )}
       <div className="gp-two">
         <Field label="Status">
           <Dropdown
@@ -751,7 +784,7 @@ export function WorkplanItemForm({
         </Field>
       </div>
       <div className="gp-two">
-        <AssigneeField users={ownerOptions} me={me} value={assignee} onChange={setAssignee} label="Deliverable lead" required={false} />
+        <AssigneeField users={ownerOptions} me={me} value={assignee} onChange={setAssignee} label="Owner" required={false} />
         <Field label="Target delivery date">
           <Input type="date" value={due} onChange={(_, d) => setDue(d.value)} />
         </Field>

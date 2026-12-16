@@ -19,8 +19,10 @@ import {
   deliverableStatusOf
 } from "../domain/choices.ts";
 import {
-  effectiveDueOf, isSubtaskDone, isWorkplanItemOpen, setDeliverableStatus, subtasksOf
+  addDeliverable, effectiveDueOf, isSubtaskDone, isWorkplanItemOpen,
+  nextWorkplanCode, setDeliverableStatus, subtasksOf
 } from "../domain/components.ts";
+import { tempId } from "../data/store.ts";
 import { fiscalLabel, fmtDay } from "../domain/dates.ts";
 import { matchesSearch, pageOf, SEARCH_FROM, TABLE_PAGE } from "../domain/list.ts";
 import { itemUpdates } from "../domain/project.ts";
@@ -33,7 +35,7 @@ import { inspectorOfRoute } from "./route.ts";
 import { linkName, myName, safeHref } from "./Requirements.tsx";
 
 export type WorkplanStatusFilter = "open" | "done" | "all";
-export type WorkplanSort = "build" | "owner" | "due" | "status" | "estimate" | "name";
+export type WorkplanSort = "build" | "phase" | "owner" | "due" | "status" | "estimate" | "name";
 export type Run = (label: string, o: Outcome, need?: "customizer" | "admin" | "member") => void;
 
 /** Tone class for a Deliverable Status pill. */
@@ -165,8 +167,17 @@ export function PlanTab({
   const setSearch = onSearch ?? setLocalSearch;
   const [sort, setSort] = useState<WorkplanSort>("build");
   const [foldedGroups, setFoldedGroups] = useState<Record<string, boolean>>({});
+  const [phaseDrafts, setPhaseDrafts] = useState<Record<string, string>>({});
 
   const phases = programme.phases;
+  const gatedPhases = useMemo(
+    () => phases.filter((pl): pl is PhasePlan & { gate: Gate } => !!pl.gate),
+    [phases]
+  );
+  const phaseOrder = useMemo(
+    () => new Map(gatedPhases.map((pl, idx) => [pl.gate.id, idx])),
+    [gatedPhases]
+  );
   const run = runner(ctx);
 
   const activeInsp = inspectorOfRoute(ctx.route);
@@ -233,6 +244,12 @@ export function PlanTab({
         || (a.effectiveDue.date ?? "9999-99-99").localeCompare(b.effectiveDue.date ?? "9999-99-99")
         || a.item.name.localeCompare(b.item.name)
       );
+    } else if (sort === "phase") {
+      copy.sort((a, b) =>
+        (phaseOrder.get(a.item.gateId) ?? 999) - (phaseOrder.get(b.item.gateId) ?? 999)
+        || (a.item.sequence ?? 99) - (b.item.sequence ?? 99)
+        || a.item.name.localeCompare(b.item.name)
+      );
     } else if (sort === "owner") {
       copy.sort((a, b) => {
         const ao = a.item.assignee?.trim() || "\uffff";
@@ -255,18 +272,42 @@ export function PlanTab({
       copy.sort((a, b) => a.item.name.localeCompare(b.item.name));
     }
     return copy;
-  }, [phaseScopedRows, statusFilter, search, sort]);
+  }, [phaseScopedRows, statusFilter, search, sort, phaseOrder]);
 
   const [showAll, onShowAll] = useShowAll(statusFilter, phaseFilter, search, sort);
   const { shown, more } = pageOf(visibleRows, showAll, TABLE_PAGE);
 
-  const groupedBy = sort === "build" || sort === "owner" ? sort : undefined;
+  const groupedBy = sort === "build" || sort === "phase" || sort === "owner" ? sort : undefined;
   const showBuildRoute = groupedBy !== "build";
   const showOwner = groupedBy !== "owner";
+  const tableColCount = 7 + (showOwner ? 1 : 0) + (showBuildRoute ? 1 : 0);
+  const hasActiveFilter = !!(search.trim() || phaseFilter || statusFilter !== "all");
+
   const scopeGroups = useMemo(() => {
     if (!groupedBy) return [];
-    const groups: { key: string; label: string; rows: ScopeRowData[]; estimate: number }[] = [];
-    const byKey = new Map<string, { key: string; label: string; rows: ScopeRowData[]; estimate: number }>();
+    type ScopeGroup = { key: string; label: string; rows: ScopeRowData[]; estimate: number; gate?: Gate; phaseId?: string };
+    const groups: ScopeGroup[] = [];
+    const byKey = new Map<string, ScopeGroup>();
+
+    if (groupedBy === "phase") {
+      for (const pl of gatedPhases) {
+        const g: ScopeGroup = { key: pl.gate.id, label: pl.phase.name, rows: [], estimate: 0, gate: pl.gate, phaseId: pl.phase.id };
+        byKey.set(g.key, g);
+        groups.push(g);
+      }
+      for (const row of shown) {
+        let g = byKey.get(row.item.gateId);
+        if (!g) {
+          g = { key: "__other__", label: "Other", rows: [], estimate: 0 };
+          byKey.set(g.key, g);
+          groups.push(g);
+        }
+        g.rows.push(row);
+        g.estimate += row.item.estimate ?? 0;
+      }
+      return hasActiveFilter ? groups.filter((g) => g.rows.length > 0) : groups;
+    }
+
     for (const row of shown) {
       let key: string;
       let label: string;
@@ -289,7 +330,21 @@ export function PlanTab({
       g.estimate += row.item.estimate ?? 0;
     }
     return groups;
-  }, [groupedBy, shown]);
+  }, [groupedBy, gatedPhases, shown, hasActiveFilter]);
+
+  const addQuickToPhase = (gate: Gate) => {
+    const title = (phaseDrafts[gate.id] ?? "").trim();
+    if (!title) return;
+    const existing = allRows.map((r) => r.item);
+    const code = nextWorkplanCode(project, existing);
+    const out = addDeliverable(gate, existing, { name: title, code, deliverableStatus: DeliverableStatus.Open }, tempId);
+    if (!out.ok) {
+      ctx.toast(out.reason, "warning");
+      return;
+    }
+    ctx.apply(`${title} added to Scope`, out, "admin");
+    setPhaseDrafts((prev) => ({ ...prev, [gate.id]: "" }));
+  };
 
   const visibleOpenCount = useMemo(() => visibleRows.filter((r) => r.open).length, [visibleRows]);
   const visibleEstimateTotal = useMemo(
@@ -351,21 +406,34 @@ export function PlanTab({
           )}
 
           <div className="gp-tab-head-acts gp-tab-filters-end">
-            {visibleRows.length > 1 && (
+            {admin && gatedPhases.length > 0 && (
+              <Button
+                size="small"
+                appearance="subtle"
+                className={"gp-scope-menu-btn" + (sort === "phase" ? " is-active" : "")}
+                aria-pressed={sort === "phase"}
+                onClick={() => setSort((cur) => (cur === "phase" ? "build" : "phase"))}
+              >
+                Plan by phase
+              </Button>
+            )}
+            {(allRows.length > 0 || gatedPhases.length > 0) && (
               <Menu positioning="below-end">
                 <MenuTrigger disableButtonEnhancement>
                   <Button size="small" appearance="subtle" icon={<ChevronDown16Regular />} iconPosition="after" className="gp-scope-menu-btn">
                     {sort === "build" ? "Group: Build plan"
-                      : sort === "owner" ? "Group: Owner"
-                        : sort === "due" ? "Sort: Due"
-                          : sort === "status" ? "Sort: Status"
-                            : sort === "estimate" ? "Sort: Estimate"
-                              : "Sort: Name (A–Z)"}
+                      : sort === "phase" ? "Group: Phase"
+                        : sort === "owner" ? "Group: Owner"
+                          : sort === "due" ? "Sort: Due"
+                            : sort === "status" ? "Sort: Status"
+                              : sort === "estimate" ? "Sort: Estimate"
+                                : "Sort: Name (A–Z)"}
                   </Button>
                 </MenuTrigger>
                 <MenuPopover>
                   <MenuList checkedValues={{ sort: [sort] }} onCheckedValueChange={(_, d) => setSort(d.checkedItems[0] as WorkplanSort)}>
                     <MenuItemRadio name="sort" value="build">Group by Build plan</MenuItemRadio>
+                    {gatedPhases.length > 0 && <MenuItemRadio name="sort" value="phase">Group by Phase</MenuItemRadio>}
                     <MenuItemRadio name="sort" value="owner">Group by Owner</MenuItemRadio>
                     <MenuDivider />
                     <MenuItemRadio name="sort" value="due">Due date</MenuItemRadio>
@@ -391,7 +459,7 @@ export function PlanTab({
           </MessageBar>
         )}
 
-        {shown.length > 0 ? (
+        {shown.length > 0 || (sort === "phase" && scopeGroups.length > 0) ? (
           <>
             <div className="gp-workplan-table-wrap">
               <table className="gp-ledger-table gp-workplan-table" aria-label="Scope">
@@ -414,9 +482,10 @@ export function PlanTab({
                     const foldKey = `${project.id}:${groupedBy}:${grp.key}`;
                     const hasOpenSelection = grp.rows.some((r) => r.item.id === openWorkplanId);
                     const isFolded = !search.trim() && !hasOpenSelection && !!foldedGroups[foldKey];
+                    const quickVal = grp.gate ? (phaseDrafts[grp.gate.id] ?? "") : "";
                     return [
                       <tr key={`${groupedBy}:${grp.key}`} className="gp-sheet-grouphead gp-wp-grouphead">
-                        <td colSpan={8}>
+                        <td colSpan={tableColCount}>
                           <div className="gp-wp-groupbar">
                             <button
                               type="button"
@@ -446,7 +515,30 @@ export function PlanTab({
                           showOwner={showOwner}
                           selected={openWorkplanId === row.item.id}
                         />
-                      )))
+                      ))),
+                      ...(!isFolded && groupedBy === "phase" && admin && grp.gate ? [
+                        <tr key={`phase-add:${grp.key}`} className="gp-wp-quick-row">
+                          <td colSpan={tableColCount}>
+                            <form
+                              className="gp-wp-quick-form"
+                              onSubmit={(e) => { e.preventDefault(); addQuickToPhase(grp.gate!); }}
+                            >
+                              <Add16Regular className="gp-wp-quick-ico" aria-hidden="true" />
+                              <input
+                                type="text"
+                                className="gp-wp-quick-input"
+                                value={quickVal}
+                                onChange={(e) => setPhaseDrafts((prev) => ({ ...prev, [grp.gate!.id]: e.target.value }))}
+                                placeholder={`Add deliverable to ${grp.label}…`}
+                                aria-label={`Add deliverable to ${grp.label}`}
+                              />
+                              {quickVal.trim().length > 0 && (
+                                <Button size="small" appearance="primary" type="submit">Add</Button>
+                              )}
+                            </form>
+                          </td>
+                        </tr>
+                      ] : [])
                     ];
                   }) : shown.map((row) => (
                     <ScopeTableRow
@@ -481,7 +573,14 @@ export function PlanTab({
             <ShowAll more={more} total={visibleRows.length} onShow={onShowAll} />
           </>
         ) : allRows.length === 0 ? (
-          <p className="gp-empty">No deliverables yet.</p>
+          <div className="gp-empty gp-scope-empty">
+            <span>No deliverables yet.</span>
+            {admin && gatedPhases.length > 0 && (
+              <Button size="small" appearance="subtle" onClick={() => setSort("phase")}>
+                Plan by phase
+              </Button>
+            )}
+          </div>
         ) : (
           <div className="gp-empty gp-scope-empty">
             <span>Nothing matches the current filters.</span>

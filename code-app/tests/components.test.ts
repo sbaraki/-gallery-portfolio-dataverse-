@@ -4,7 +4,7 @@ import { BuildRoute, CheckStatus, CriterionStatus, DeliverableStatus, ExpenseSta
 import {
   addDeliverable, addSubtask,
   effectiveDueOf, estimatesByCategory, estimatesByYear, fourLayerSummary, isSubtaskFrozen, isWorkplanItemOpen,
-  nextWorkplanCode, removeDeliverable, setDeliverableStatus, spendingFiscalYears, toggleSubtask, updateSubtask
+  nextWorkplanCode, removeDeliverable, setDeliverableStatus, spendingFiscalYears, toggleSubtask, updateDeliverable, updateSubtask
 } from "../src/domain/components.ts";
 import { indexPortfolio, planProject } from "../src/domain/stageGate.ts";
 import { fiscalPlanOf } from "../src/domain/project.ts";
@@ -215,4 +215,14 @@ test("isWorkplanItemOpen trusts DeliverableStatus Complete even with unchecked s
   assert.equal(isWorkplanItemOpen(del, openSub), false);
   const inReview: GateCriterion = { ...del, deliverableStatus: DeliverableStatus.NeedsTechnicalReview };
   assert.equal(isWorkplanItemOpen(inReview, []), true);
+});
+
+test("updateDeliverable moves a deliverable to another phase gate", () => {
+  const del: GateCriterion = { id: "d1", name: "Concept package", gateId: "gt1", deliverableStatus: DeliverableStatus.Open };
+  const moved = updateDeliverable(del, [del], { name: del.name, gateId: "gt2" });
+  assert.equal(moved.ok, true);
+  if (!moved.ok) return;
+  assert.equal(moved.patches.length, 1);
+  assert.deepEqual(moved.patches[0].set, { gateId: "gt2" });
+  assert.deepEqual(moved.patches[0].prev, { gateId: "gt1" });
 });

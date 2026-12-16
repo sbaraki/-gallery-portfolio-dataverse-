@@ -426,6 +426,7 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
         item={r}
         gate={gate}
         gates={data.gates}
+        phases={data.phases}
         project={data.projects.find((p) => p.id === projectId)}
         allCriteria={data.gateCriteria}
         projectId={projectId}
@@ -530,7 +531,11 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
 
       <dl className="gp-meta-grid">
         <div>
-          <dt>Deliverable lead</dt>
+          <dt>Phase</dt>
+          <dd>{(gate?.phaseId ? phaseById.get(gate.phaseId)?.name : undefined) ?? <span className="gp-muted">—</span>}</dd>
+        </div>
+        <div>
+          <dt>Owner</dt>
           <dd>
             <AssignMenu
               value={r.assignee}
