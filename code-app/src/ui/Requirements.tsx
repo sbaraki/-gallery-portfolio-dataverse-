@@ -110,7 +110,6 @@ function GateWorkplanRow({ ctx, gate, r, admin, member, who, run, highlighted, o
         </div>
         <div className="gp-req-body">
           <div className="gp-wp-title-line">
-            {r.code && <span className="gp-comp-pill">{r.code}</span>}
             <button type="button" className="gp-sb-rowbtn gp-ledger-title-btn" onClick={onOpen}>
               <span className="gp-req-name">
                 {status === CriterionStatus.NotMet && <span className="gp-ov-req-flag">Incomplete · </span>}

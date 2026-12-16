@@ -78,7 +78,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
 
       <section className="gp-sec gp-sec-rule gp-gate-req" aria-labelledby="gp-sec-req">
         <h3 id="gp-sec-req">
-          Scope context
+          Scope
           {phaseSubtasks.length > 0 && (
             <span className="gp-tab-head-count">
               {phaseSubtasks.filter(isSubtaskDone).length}/{phaseSubtasks.length}
