@@ -700,7 +700,7 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
               size="small"
               value={newTask}
               onChange={(_, d) => setNewTask(d.value)}
-              placeholder="Add a subtask (e.g. Finalize specs, Send RFQ)…"
+              placeholder="Add a subtask…"
               aria-label="New subtask"
             />
             {newTask.trim().length > 0 && (
