@@ -67,7 +67,7 @@ export interface GateCriterion {
   targetFy?: number;
   /** Optional spending category (BudgetLineCategory choice). */
   budgetLine?: number;
-  /** Deliverable lifecycle status (DeliverableStatus choice: Scoping, In Design, In Production, Complete). */
+  /** Deliverable lifecycle status (DeliverableStatus choice: Open, In Progress, Technical Review, Ready for Production, Complete). */
   deliverableStatus?: number;
 }
 export type GateRequirement = GateCriterion;

@@ -651,7 +651,7 @@ export function WorkplanItemForm({
 
   const [name, setName] = useState(item?.name ?? "");
   const [deliverableStatus, setDeliverableStatus] = useState<number>(() =>
-    item ? deliverableStatusOf(item) : DeliverableStatus.Scoping
+    item ? deliverableStatusOf(item) : DeliverableStatus.Open
   );
   const [assignee, setAssignee] = useState(item?.assignee ?? "");
   const [due, setDue] = useState(item?.due ?? "");
@@ -677,7 +677,7 @@ export function WorkplanItemForm({
   const description = notes.trim() || undefined;
 
   const dirty = name !== (item?.name ?? "")
-    || deliverableStatus !== (item ? deliverableStatusOf(item) : DeliverableStatus.Scoping)
+    || deliverableStatus !== (item ? deliverableStatusOf(item) : DeliverableStatus.Open)
     || assignee !== (item?.assignee ?? "")
     || due !== (item?.due ?? "")
     || budgetLine !== item?.budgetLine
@@ -729,7 +729,7 @@ export function WorkplanItemForm({
       <div className="gp-two">
         <Field label="Status">
           <Dropdown
-            value={DELIVERABLE_STATUS_LABEL[deliverableStatus] ?? "Scoping"}
+            value={DELIVERABLE_STATUS_LABEL[deliverableStatus] ?? "Open"}
             selectedOptions={[String(deliverableStatus)]}
             onOptionSelect={(_, d) => d.optionValue && setDeliverableStatus(Number(d.optionValue))}
           >

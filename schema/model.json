@@ -480,19 +480,23 @@
       "options": [
         [
           100000000,
-          "Scoping"
+          "Open"
         ],
         [
           100000001,
-          "In Design"
+          "In Progress"
         ],
         [
           100000002,
-          "In Production"
+          "Ready for Production"
         ],
         [
           100000003,
           "Complete"
+        ],
+        [
+          100000004,
+          "Technical Review"
         ]
       ]
     }

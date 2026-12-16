@@ -4663,6 +4663,11 @@ button.gp-req-raidlink.is-closed {
   color: #0f548c;
   border-color: #cfe4fa;
 }
+.gp-del-pill.is-review {
+  background: #f0eafc;
+  color: #4b2f94;
+  border-color: #d6c5f5;
+}
 .gp-del-pill.is-warn {
   background: #fff4ce;
   color: #8a5100;
@@ -4687,6 +4692,7 @@ button.gp-req-raidlink.is-closed {
 }
 .gp-del-dot.is-muted { background: #8a8886; }
 .gp-del-dot.is-info { background: #0f6cbd; }
+.gp-del-dot.is-review { background: #6b4fbb; }
 .gp-del-dot.is-warn { background: #d39300; }
 .gp-del-dot.is-ok { background: #107c10; }
 

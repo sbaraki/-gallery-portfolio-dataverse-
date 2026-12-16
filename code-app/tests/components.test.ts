@@ -155,11 +155,11 @@ test("effectiveDueOf picks earliest open subtask due date, falling back to targe
 
 test("deliverables stay editable across passed gates and sync deliverableStatus + legacy status", () => {
   const passedGate: Gate = { id: "gt1", name: "Refinement gate", projectId: "p1", status: GateStatus.Passed };
-  const added = addDeliverable(passedGate, [], { name: "Glass custom bonnet", deliverableStatus: DeliverableStatus.InDesign }, (p) => `${p}-1`);
+  const added = addDeliverable(passedGate, [], { name: "Glass custom bonnet", deliverableStatus: DeliverableStatus.InProgress }, (p) => `${p}-1`);
   assert.equal(added.ok, true);
   if (!added.ok) return;
   const created = added.creates[0].record as unknown as GateCriterion;
-  assert.equal(created.deliverableStatus, DeliverableStatus.InDesign);
+  assert.equal(created.deliverableStatus, DeliverableStatus.InProgress);
   assert.equal(created.status, CriterionStatus.Pending);
 
   const done = setDeliverableStatus(created, DeliverableStatus.Complete, { by: "Avery", today: "2026-12-15" });
@@ -177,7 +177,7 @@ test("deliverables stay editable across passed gates and sync deliverableStatus 
 });
 
 test("subtasks stay editable independent of gate decisions while providing phase context", () => {
-  const del: GateCriterion = { id: "d1", name: "Glass custom bonnet", gateId: "gt1", deliverableStatus: DeliverableStatus.InDesign };
+  const del: GateCriterion = { id: "d1", name: "Glass custom bonnet", gateId: "gt1", deliverableStatus: DeliverableStatus.InProgress };
   const passedGate: Gate = { id: "gt1", name: "Refinement gate", projectId: "p1", phaseId: "ph1", status: GateStatus.Passed, decision: GateDecisionValue.Approved };
   const openGate: Gate = { id: "gt2", name: "Final gate", projectId: "p1", phaseId: "ph2", status: GateStatus.Upcoming };
   const gateByPhase = new Map<string, Gate>([["ph1", passedGate], ["ph2", openGate]]);
@@ -213,6 +213,6 @@ test("isWorkplanItemOpen trusts DeliverableStatus Complete even with unchecked s
   const del: GateCriterion = { id: "d1", name: "Deck", gateId: "gt3", deliverableStatus: DeliverableStatus.Complete };
   const openSub = [{ id: "s1", name: "Leftover note", requirementId: "d1", status: CheckStatus.Open }];
   assert.equal(isWorkplanItemOpen(del, openSub), false);
-  const inDesign: GateCriterion = { ...del, deliverableStatus: DeliverableStatus.InDesign };
-  assert.equal(isWorkplanItemOpen(inDesign, []), true);
+  const inReview: GateCriterion = { ...del, deliverableStatus: DeliverableStatus.TechnicalReview };
+  assert.equal(isWorkplanItemOpen(inReview, []), true);
 });

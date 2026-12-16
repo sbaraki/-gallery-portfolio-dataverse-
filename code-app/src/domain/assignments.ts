@@ -116,7 +116,7 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
         const due = effectiveDueOf(r, subs).date;
         out.push({
           key: "req:" + r.id, kind: "requirement", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name,
-          partOf: "Scope", due, state, status: DELIVERABLE_STATUS_LABEL[st] ?? "Scoping", overdue: late(due, state),
+          partOf: "Scope", due, state, status: DELIVERABLE_STATUS_LABEL[st] ?? "Open", overdue: late(due, state),
           gateId: g.id, waitingOnExternal: r.waitingOnExternal, target: { type: "workplan", id: r.id }
         });
       }

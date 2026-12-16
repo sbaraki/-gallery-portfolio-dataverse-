@@ -77,7 +77,7 @@ export function isSubtaskFrozen(
   return false;
 }
 
-/** Move a Scope deliverable to a lifecycle status (Scoping / In Design / In Production / Complete). Never frozen by gates. */
+/** Move a Scope deliverable to a lifecycle status (Open / In Progress / Technical Review / Ready for Production / Complete). Never frozen by gates. */
 export function setDeliverableStatus(c: GateCriterion, nextStatus: number, who?: Actor): Outcome {
   if (!(nextStatus in DELIVERABLE_STATUS_LABEL)) return no("Pick a valid status.");
   const cur = deliverableStatusOf(c);
@@ -136,7 +136,7 @@ export function addDeliverable(
   }
   const delStatus = input.deliverableStatus !== undefined && input.deliverableStatus in DELIVERABLE_STATUS_LABEL
     ? input.deliverableStatus
-    : DeliverableStatus.Scoping;
+    : DeliverableStatus.Open;
   const legacyStatus = delStatus === DeliverableStatus.Complete ? CriterionStatus.Met : CriterionStatus.Pending;
   const category = input.category?.trim().slice(0, 60) || undefined;
   const description = input.description?.trim() || undefined;

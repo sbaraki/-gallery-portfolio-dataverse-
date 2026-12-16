@@ -1,6 +1,6 @@
 /** A project's Scope (Deliverables): one unified ledger table matching Spending and Log.
  *  - Grouped by Build Plan (Vendor / Hybrid / In-House / TBD) by default, never by Phase.
- *  - Parent rows carry a lightweight Deliverable Status pill (Scoping / In Design / In Production / Complete),
+ *  - Parent rows carry a lightweight Deliverable Status pill (Open / In Progress / Technical Review / Ready for Production / Complete),
  *    Deliverable Lead (Owner), and an automatic DUE roll-up of the next open subtask's due date (fallback: target delivery date).
  *  - Optional Phase filter shows deliverables with open subtasks tagged to that phase. */
 import {
@@ -37,10 +37,11 @@ export type WorkplanSort = "build" | "due" | "status" | "estimate" | "name";
 export type Run = (label: string, o: Outcome, need?: "customizer" | "admin" | "member") => void;
 
 /** Tone class for a Deliverable Status pill. */
-export function deliverableStatusTone(status: number): "muted" | "info" | "warn" | "ok" {
+export function deliverableStatusTone(status: number): "muted" | "info" | "review" | "warn" | "ok" {
   if (status === DeliverableStatus.Complete) return "ok";
-  if (status === DeliverableStatus.InProduction) return "warn";
-  if (status === DeliverableStatus.InDesign) return "info";
+  if (status === DeliverableStatus.ReadyForProduction) return "warn";
+  if (status === DeliverableStatus.TechnicalReview) return "review";
+  if (status === DeliverableStatus.InProgress) return "info";
   return "muted";
 }
 
@@ -92,7 +93,7 @@ export function DeliverableStatusPill({
   canEdit: boolean;
   onChange(next: number): void;
 }) {
-  const label = DELIVERABLE_STATUS_LABEL[status] ?? "Scoping";
+  const label = DELIVERABLE_STATUS_LABEL[status] ?? "Open";
   const tone = deliverableStatusTone(status);
   if (!canEdit) {
     return <span className={`gp-del-pill is-${tone}`}>{label}</span>;
