@@ -9,7 +9,7 @@ import {
 } from "@fluentui/react-components";
 import {
   Add16Regular, ChevronDown16Regular, ChevronRight16Regular,
-  Comment16Regular, Dismiss12Regular, Document16Regular, Open12Regular,
+  Comment16Regular, Dismiss12Regular,
   Person16Regular, TaskListLtrRegular
 } from "@fluentui/react-icons";
 import { useMemo, useState, type ReactNode } from "react";
@@ -30,7 +30,7 @@ import type { AcceptanceCriterion, Gate, GateRequirement, Project, User } from "
 import type { Ctx } from "./ctx.ts";
 import { FindBox, ItemLink, money, Person, ShowAll, useShowAll } from "./bits.tsx";
 import { inspectorOfRoute } from "./route.ts";
-import { linkName, myName, safeHref } from "./Requirements.tsx";
+import { myName } from "./Requirements.tsx";
 
 export type WorkplanStatusFilter = "open" | "done" | "all";
 export type WorkplanSort = "build" | "due" | "status" | "estimate" | "name";
@@ -379,7 +379,6 @@ export function PlanTab({
                     <th className="gp-wp-col-status">Status</th>
                     <th>Deliverable</th>
                     <th className="gp-col-lg gp-wp-col-owner">Lead</th>
-                    <th className="gp-col-md gp-wp-col-link">Link</th>
                     {!groupedByBuildPlan && <th className="gp-col-md gp-wp-col-route">Build plan</th>}
                     <th className="gp-col-md gp-wp-col-fy">FY</th>
                     <th className="gp-col-num gp-wp-col-est">Estimate</th>
@@ -395,7 +394,7 @@ export function PlanTab({
                     const isFolded = !search.trim() && !hasOpenSelection && !!foldedGroups[foldKey];
                     return [
                       <tr key={`bp:${grp.key}`} className="gp-sheet-grouphead gp-wp-grouphead">
-                        <td colSpan={8}>
+                        <td colSpan={7}>
                           <div className="gp-wp-groupbar">
                             <div className="gp-wp-group-lead">
                               <button
@@ -447,7 +446,6 @@ export function PlanTab({
                       {visibleOpenCount > 0 && <span className="gp-muted"> · {visibleOpenCount} open</span>}
                     </td>
                     <td className="gp-col-lg" />
-                    <td className="gp-col-md" />
                     {!groupedByBuildPlan && <td className="gp-col-md" />}
                     <td className="gp-col-md" />
                     <td className="gp-col-num gp-num">{visibleEstimateTotal > 0 ? money(visibleEstimateTotal) : ""}</td>
@@ -488,8 +486,6 @@ function ScopeTableRow({ ctx, row, run, showBuildRoute, selected }: {
     : legacyCriteria.filter((c) => c.done).length;
   const updatesCount = itemUpdates(ctx.data.comments, CommentTarget.Requirement, r.id).length;
   const late = !complete && !!effectiveDue.date && effectiveDue.date < ctx.today;
-  const docHref = r.documentUrl ? safeHref(r.documentUrl) : undefined;
-  const docLabel = r.documentUrl ? linkName(r.documentUrl) : undefined;
   const openDetail = () => ctx.open({ type: "workplan", id: r.id });
 
   const dueTip = effectiveDue.source === "subtask" && effectiveDue.subtaskName
@@ -536,24 +532,6 @@ function ScopeTableRow({ ctx, row, run, showBuildRoute, selected }: {
 
       <td className="gp-col-lg gp-wp-col-owner">
         {r.assignee ? <Person name={r.assignee} users={ctx.users} size={16} className="gp-muted" /> : <span className="gp-muted">—</span>}
-      </td>
-
-      <td className="gp-col-md gp-wp-col-link">
-        {docHref ? (
-          <a
-            className="gp-wp-doc-link"
-            href={docHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={`${docLabel} (${r.documentUrl})`}
-          >
-            <Document16Regular aria-hidden="true" />
-            <span>{docLabel}</span>
-            <Open12Regular aria-hidden="true" />
-          </a>
-        ) : (
-          <span className="gp-muted">—</span>
-        )}
       </td>
 
       {showBuildRoute && (

@@ -176,16 +176,7 @@ for (const r of seed) {
       });
       break;
     case "muse_personaltasks":
-      out.personalTasks.push({
-        id: r.tag,
-        name: d.muse_name,
-        due: s(d.muse_due),
-        done: Boolean(d.muse_done),
-        pinned: Boolean(d.muse_pinned),
-        notes: s(d.muse_notes),
-        doneOn: s(d.muse_doneon),
-        projectId: ref(d["muse_ProjectId@odata.bind"])
-      });
+      // Parked table: keep personalTasks empty in sample-portfolio.json to match dataverse.ts PARKED_TABLES.
       break;
     default:
       break;

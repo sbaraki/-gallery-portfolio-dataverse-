@@ -6,7 +6,7 @@ import {
 import { Send16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { teamUsers } from "../domain/access.ts";
-import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, BUILD_ROUTE_LABEL, BUILD_ROUTE_ORDER, DELIVERABLE_STATUS_LABEL, DELIVERABLE_STATUS_ORDER, DeliverableStatus, deliverableStatusOf, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
+import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, BUILD_ROUTE_LABEL, BUILD_ROUTE_ORDER, DELIVERABLE_STATUS_LABEL, DELIVERABLE_STATUS_ORDER, DeliverableStatus, deliverableStatusOf, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RAID_TYPE_ORDER, RaidStatus, RaidType } from "../domain/choices.ts";
 import { addDeliverable, nextWorkplanCode, updateDeliverable } from "../domain/components.ts";
 import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, stageOf } from "../domain/project.ts";
 import { fiscalYearOf, isFiscalYear } from "../domain/dates.ts";
@@ -109,7 +109,7 @@ export function RaidForm({ item, projectId, projectName, projects, projectMember
       <Field label="Title" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-three">
         <Choice label="Type" value={type} options={RAID_TYPE_LABEL}
-          order={[RaidType.Risk, RaidType.Issue, RaidType.Decision, RaidType.Action]}
+          order={type !== undefined && !RAID_TYPE_ORDER.includes(type) ? [...RAID_TYPE_ORDER, type] : RAID_TYPE_ORDER}
           onChange={(v) => setType(v ?? RaidType.Risk)} required />
         <Choice label="Priority" value={priority} options={PRIORITY_LABEL} onChange={(v) => setPriority(v ?? Priority.Medium)} required />
         <Choice label="Status" value={status} options={RAID_STATUS_LABEL} onChange={(v) => setStatus(v ?? RaidStatus.Open)} required />
@@ -125,7 +125,7 @@ export function RaidForm({ item, projectId, projectName, projects, projectMember
         <Textarea value={details} onChange={(_, d) => setDetails(d.value)} rows={4} resize="vertical" />
       </Field>
       {checklist && checklist.length > 0 && (
-        <Field label="Link to Workplan item">
+        <Field label="Deliverable (optional)">
           <Dropdown value={pickedCritLabel} selectedOptions={[criterionId]}
             onOptionSelect={(_, d) => setCriterionId(d.optionValue ?? "")}>
             <Option value="">None</Option>
@@ -225,7 +225,7 @@ export function ExpenseForm({ expense, projectId, projects, projectMembers, work
           <FiscalYearField value={fy} today={today} onChange={setFy} />
         </div>
         {workplanItems && workplanItems.length > 0 && (
-          <Field label="Workplan item (optional)">
+          <Field label="Deliverable (optional)">
             <Dropdown
               value={workplanItems.find((x) => x.id === criterionId)?.label ?? "None"}
               selectedOptions={[criterionId]}

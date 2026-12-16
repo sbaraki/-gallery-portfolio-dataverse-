@@ -72,6 +72,8 @@ export const isStartedStatus = (s: number | undefined): boolean =>
 export const RAID_TYPE_LABEL: Record<number, string> = {
   [RaidType.Risk]: "Risk", [RaidType.Action]: "Action", [RaidType.Issue]: "Issue", [RaidType.Decision]: "Decision"
 };
+/** Active Log types offered for new items (Actions live as Subtasks under Scope deliverables; legacy Action rows stay readable). */
+export const RAID_TYPE_ORDER: number[] = [RaidType.Risk, RaidType.Issue, RaidType.Decision];
 export const RAID_STATUS_LABEL: Record<number, string> = {
   [RaidStatus.Open]: "Open", [RaidStatus.InProgress]: "In progress", [RaidStatus.Closed]: "Closed"
 };

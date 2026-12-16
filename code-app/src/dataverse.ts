@@ -197,7 +197,7 @@ export const TABLES: Record<Collection, TableSpec> = {
 /** Tables added after the first deployment: an environment whose schema predates them still loads, without them. */
 export const OPTIONAL_TABLES = new Set(["keyDates", "milestones", "templates", "projectMembers", "settings", "acceptanceCriteria", "comments", "personalTasks"]);
 /** Retired tables parked in schema/model.json for safe PROD upgrades: never fetched or written by the code app. */
-export const PARKED_TABLES = new Set<Collection>(["milestones"]);
+export const PARKED_TABLES = new Set<Collection>(["milestones", "personalTasks"]);
 
 /** Readable only by admins (schema/security.json adminProbeTable): whether this user can read it decides Admin vs Member. */
 export const ADMIN_PROBE = "templates";

@@ -14,10 +14,7 @@ import {
   canLogExpenses, isOpenRaid, isRaidAlert, isOverdueRaid, projectView,
   type ProjectView, type SpendFilter
 } from "../domain/project.ts";
-import {
-  gateName, openGateConditions,
-  type Programme
-} from "../domain/stageGate.ts";
+import { type Programme } from "../domain/stageGate.ts";
 import { scrollBehavior } from "./keys.ts";
 import type { Expense, Gallery, Location, Project } from "../domain/types.ts";
 import { FindBox, ItemLink, Person, SaveErrorBar, ShowAll, useShowAll, UserAvatar } from "./bits.tsx";
@@ -251,22 +248,11 @@ function ScheduleAndGatesTab({ ctx, project, programme, view, filter, onFilter, 
   search: string; onSearch(s: string): void;
   onAddPhase?(): void; onNewItem?(defaultPhaseId?: string): void;
 }) {
-  const openConditions = openGateConditions(programme);
-
-  const hasExceptions = view.late || openConditions.length > 0;
-  const alerts = hasExceptions ? (
+  const alerts = view.late ? (
     <div className="gp-plan-exceptions" role="status">
-      {view.late && (
-        <span className="gp-plan-exc is-bad">
-          Past end date ({fmtDay(programme.end ?? project.end, true)})
-        </span>
-      )}
-      {openConditions.map((pl) => (
-        <button key={`cond:${pl.gate!.id}`} type="button" className="gp-plan-exc is-warn"
-          onClick={() => ctx.open({ type: "gate", id: pl.gate!.id })}>
-          {gateName(pl.gate!)}: {pl.assessment!.blockers.length} open condition{pl.assessment!.blockers.length === 1 ? "" : "s"}
-        </button>
-      ))}
+      <span className="gp-plan-exc is-bad">
+        Past end date ({fmtDay(programme.end ?? project.end, true)})
+      </span>
     </div>
   ) : undefined;
 

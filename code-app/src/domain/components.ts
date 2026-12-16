@@ -5,15 +5,12 @@
  */
 import {
   CheckStatus, CriterionStatus, DELIVERABLE_STATUS_LABEL, DeliverableStatus,
-  deliverableStatusOf, ExpenseStatus, GateStatus
+  deliverableStatusOf, ExpenseStatus
 } from "./choices.ts";
 import { fiscalLabel, isFiscalYear, isISODay } from "./dates.ts";
-import {
-  formatSuccessCriteriaItems, isSettled, parseSuccessCriteriaItems,
-  type Actor, type SuccessCriterionItem
-} from "./requirements.ts";
+import { isSettled, parseSuccessCriteriaItems, type Actor } from "./requirements.ts";
 import { isAwaiting, lineYear, requestYear, type FiscalPlan } from "./project.ts";
-import { gateName, type NewRecord, type Outcome, type Patch, type Removal } from "./stageGate.ts";
+import { type NewRecord, type Outcome, type Patch, type Removal } from "./stageGate.ts";
 import type { AcceptanceCriterion, Expense, ExpenseLine, Gate, GateCriterion, ISODay, Project } from "./types.ts";
 
 type NewId = (prefix: string) => string;
@@ -22,44 +19,6 @@ const ok = (patches: Patch[], summary: string[], creates: NewRecord[] = [], remo
 const no = (reason: string): Outcome => ({ ok: false, reason });
 const roundCents = (n: number) => Math.round(n * 100) / 100;
 const URL_RE = /^https?:\/\/\S+$/i;
-
-/* ----------------------------------------------------- Success criteria */
-
-/** The 4 standard Design Development -> Implementation success criteria. */
-export const DD_HANDOFF_CRITERIA: readonly string[] = [
-  "Design intent & build scope clear (what is built & why)",
-  "Dimensioned drawings linked in SharePoint",
-  "Cross-discipline consultation complete (Fabrication / AV / Graphics / Facilities)",
-  "Build route confirmed (In-House vs. Vendor) & estimate updated"
-];
-
-/** Append any missing standard success criteria (idempotent, preserves checked state). */
-export function appendDdHandoffCriteria(existing: readonly SuccessCriterionItem[]): SuccessCriterionItem[] {
-  const seen = new Set(existing.map((i) => i.text.trim().toLowerCase()));
-  const next = existing.map((i) => ({ ...i }));
-  for (const text of DD_HANDOFF_CRITERIA) {
-    if (!seen.has(text.toLowerCase())) {
-      next.push({ text, done: false });
-      seen.add(text.toLowerCase());
-    }
-  }
-  return next;
-}
-
-/** 1-click action: append the 4 standard success criteria to a Workplan item. */
-export function applyDdHandoffCriteria(gate: Gate, r: GateCriterion): Outcome {
-  if (gate.status === GateStatus.Passed || gate.status === GateStatus.Failed) {
-    return no(`${gateName(gate)} has been decided: its items are the record of that decision.`);
-  }
-  const before = parseSuccessCriteriaItems(r.description);
-  const after = appendDdHandoffCriteria(before);
-  if (after.length === before.length) return ok([], []);
-  const description = formatSuccessCriteriaItems(after);
-  return ok(
-    [{ collection: "gateCriteria", id: r.id, set: { description }, prev: { description: r.description } }],
-    [`Success criteria added to ${r.name}.`]
-  );
-}
 
 /** Whether a Scope deliverable is still open. For deliverables, the Status pill is the source of truth
  *  (Complete means Complete, regardless of unchecked subtasks). Legacy rows without deliverableStatus keep legacy rules. */

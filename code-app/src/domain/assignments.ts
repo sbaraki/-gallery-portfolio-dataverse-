@@ -28,7 +28,7 @@ export type AssignmentState = "todo" | "review" | "returned" | "done";
 
 /** The record that opens when an assignment is chosen. */
 export type AssignmentTarget =
-  | { type: "gate" | "phase"; id: string }
+  | { type: "gate" | "phase" | "workplan"; id: string }
   | { type: "project"; id: string; tab: "raid" | "spending"; item: string };
 
 export interface Assignment {
@@ -117,7 +117,7 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
         out.push({
           key: "req:" + r.id, kind: "requirement", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name,
           partOf: "Scope", due, state, status: DELIVERABLE_STATUS_LABEL[st] ?? "Scoping", overdue: late(due, state),
-          gateId: g.id, waitingOnExternal: r.waitingOnExternal, target: { type: "gate", id: g.id }
+          gateId: g.id, waitingOnExternal: r.waitingOnExternal, target: { type: "workplan", id: r.id }
         });
       }
     } else {
@@ -146,7 +146,7 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
     out.push({
       key: "sub:" + sub.id, kind: "requirement", name: sub.name, owner: sub.assignee, projectId: pr.id, project: pr.name,
       partOf: parent.name, due, state, status: done ? "Complete" : "Open", overdue: late(due, state),
-      gateId: targetGate.id, progress: pl ? pl.phase.name : undefined, target: { type: "gate", id: targetGate.id }
+      gateId: targetGate.id, progress: pl ? pl.phase.name : undefined, target: { type: "workplan", id: parent.id }
     });
   }
 

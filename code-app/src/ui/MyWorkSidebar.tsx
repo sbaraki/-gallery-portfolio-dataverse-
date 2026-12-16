@@ -13,6 +13,7 @@ import {
   assignmentCounts, assignments, dueText, filterAssignments, type Assignment
 } from "../domain/assignments.ts";
 import { CriterionStatus, Priority, RAID_TYPE_LABEL } from "../domain/choices.ts";
+import { isSubtaskDone, toggleSubtask } from "../domain/components.ts";
 import { buildNonWorkingSet, fmtDay } from "../domain/dates.ts";
 import { isStale, waitingDays } from "../domain/emailApproval.ts";
 import {
@@ -134,6 +135,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
   const projectById = useMemo(() => new Map(data.projects.map((p) => [p.id, p])), [data.projects]);
   const gateById = useMemo(() => new Map(data.gates.map((g) => [g.id, g])), [data.gates]);
   const criterionById = useMemo(() => new Map(data.gateCriteria.map((c) => [c.id, c])), [data.gateCriteria]);
+  const subtaskById = useMemo(() => new Map(data.acceptanceCriteria.map((s) => [s.id, s])), [data.acceptanceCriteria]);
 
   const assignedProjects = useMemo(() => {
     const ids = myProjectIds(data, ctx.me);
@@ -166,6 +168,15 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     ctx.apply(`${req.name} ${done ? "reopened" : "completed"}`, out, "admin");
   };
 
+  const toggleSubtaskItem = (subId: string) => {
+    const sub = subtaskById.get(subId);
+    if (!sub) return;
+    const done = isSubtaskDone(sub);
+    const out = toggleSubtask(sub, ix.gateByPhase);
+    if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
+    ctx.apply(`${sub.name} ${done ? "reopened" : "completed"}`, out, isAdmin ? "admin" : "member");
+  };
+
   const openProject = useCallback((projectId: string) => {
     guardNav(() => {
       setSheet(undefined);
@@ -186,26 +197,33 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     const due = a.when ?? (a.due ? dueText(a.due, today) : undefined);
     const dueSoon = !a.overdue && a.due && due === "today";
     const dueLabel = a.overdue && a.due ? `${fmtDay(a.due, true)} · late` : due;
+    const subId = a.kind === "requirement" && a.key.startsWith("sub:") ? a.key.slice(4) : undefined;
+    const sub = subId ? subtaskById.get(subId) : undefined;
+    const subDone = sub ? isSubtaskDone(sub) : false;
+    const canToggleSub = !!(sub && (isAdmin || ctx.can("member", a.projectId)));
+
     const reqId = a.kind === "requirement" && a.key.startsWith("req:") ? a.key.slice(4) : undefined;
     const req = reqId ? criterionById.get(reqId) : undefined;
     const reqGate = req ? gateById.get(req.gateId) : undefined;
     const reqDone = req ? (statusOf(req) === CriterionStatus.Met || statusOf(req) === CriterionStatus.Waived) : false;
-    const canToggleReq = !!(req && reqGate && isAdmin && requirementActions(reqGate, req, { admin: true, member: false }).mark);
+    const canToggleReq = !!(req && req.deliverableStatus === undefined && reqGate && isAdmin && requirementActions(reqGate, req, { admin: true, member: false }).mark);
+    const showCheck = (subId && canToggleSub) || (reqId && canToggleReq);
+    const isChecked = subId ? subDone : reqDone;
 
     return (
       <li key={a.key} className={"gp-mywork-item" + (a.overdue ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
-        {reqId && canToggleReq && (
+        {showCheck && (
           <div className="gp-mywork-check">
             <Checkbox
-              checked={reqDone}
-              aria-label={`Mark ${a.name} ${reqDone ? "incomplete" : "complete"}`}
-              onChange={() => toggleRequirement(reqId)}
+              checked={isChecked}
+              aria-label={`Mark ${a.name} ${isChecked ? "open" : "complete"}`}
+              onChange={() => (subId ? toggleSubtaskItem(subId) : toggleRequirement(reqId!))}
             />
           </div>
         )}
-        <button type="button" className={"gp-mywork-row" + (reqId && canToggleReq ? " has-check" : "")} onClick={() => setSheet({ kind: "inspect", item: assignmentInspector(a.target) })}>
+        <button type="button" className={"gp-mywork-row" + (showCheck ? " has-check" : "")} onClick={() => setSheet({ kind: "inspect", item: assignmentInspector(a.target) })}>
           <div className="gp-mywork-row-top">
-            <span className={"gp-mywork-name" + (reqDone ? " is-done" : "")}>{a.name}</span>
+            <span className={"gp-mywork-name" + (isChecked ? " is-done" : "")}>{a.name}</span>
             {a.amount !== undefined && <span className="gp-ad-itemamt">{money(a.amount)}</span>}
           </div>
           <div className="gp-ad-checkmeta">

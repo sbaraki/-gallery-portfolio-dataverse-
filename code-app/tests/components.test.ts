@@ -2,13 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BuildRoute, CheckStatus, CriterionStatus, DeliverableStatus, ExpenseStatus, GateDecisionValue, GateStatus, PhaseType } from "../src/domain/choices.ts";
 import {
-  DD_HANDOFF_CRITERIA, addDeliverable, addSubtask, appendDdHandoffCriteria, applyDdHandoffCriteria,
+  addDeliverable, addSubtask,
   effectiveDueOf, estimatesByCategory, estimatesByYear, fourLayerSummary, isSubtaskFrozen, isWorkplanItemOpen,
   nextWorkplanCode, removeDeliverable, setDeliverableStatus, spendingFiscalYears, toggleSubtask, updateSubtask
 } from "../src/domain/components.ts";
 import { indexPortfolio, planProject } from "../src/domain/stageGate.ts";
 import { fiscalPlanOf } from "../src/domain/project.ts";
-import { parseSuccessCriteriaItems } from "../src/domain/requirements.ts";
 import { addCriterion, updateCriterionDetails } from "../src/domain/setup.ts";
 import type { Expense, ExpenseLine, Gate, GateCriterion, Phase, Project } from "../src/domain/types.ts";
 
@@ -59,26 +58,9 @@ test("addCriterion and updateCriterionDetails store optional ID, buildRoute, est
   assert.equal(edited.patches[0].set.targetFy, 2027);
 });
 
-test("appendDdHandoffCriteria and applyDdHandoffCriteria are idempotent and preserve checked items", () => {
-  const start = [{ text: DD_HANDOFF_CRITERIA[0], done: true }, { text: "Custom check", done: false }];
-  const merged = appendDdHandoffCriteria(start);
-  assert.equal(merged.length, 5);
-  assert.equal(merged[0].done, true);
-
-  const r: GateCriterion = { id: "gc1", name: "Vitrines", gateId: "gt3", description: "[x] " + DD_HANDOFF_CRITERIA[0] };
-  const out = applyDdHandoffCriteria(gates[1], r);
-  assert.equal(out.ok, true);
-  if (out.ok) {
-    assert.equal(out.patches.length, 1);
-    const parsed = parseSuccessCriteriaItems(String(out.patches[0].set.description));
-    assert.equal(parsed.length, 4);
-    assert.equal(parsed[0].done, true);
-  }
-});
-
-test("isWorkplanItemOpen checks both item status and nested success criteria", () => {
-  const allDone = DD_HANDOFF_CRITERIA.map((t) => `[x] ${t}`).join("\n");
-  const partial = `[x] ${DD_HANDOFF_CRITERIA[0]}\n${DD_HANDOFF_CRITERIA[1]}`;
+test("isWorkplanItemOpen checks legacy status and nested success criteria", () => {
+  const allDone = "[x] Scope clear\n[x] Drawings linked";
+  const partial = "[x] Scope clear\nDrawings linked";
   assert.equal(isWorkplanItemOpen({ id: "1", name: "A", gateId: "gt3", status: CriterionStatus.Met, description: allDone }), false);
   assert.equal(isWorkplanItemOpen({ id: "2", name: "B", gateId: "gt3", status: CriterionStatus.Met, description: partial }), true);
   assert.equal(isWorkplanItemOpen({ id: "3", name: "C", gateId: "gt3", status: CriterionStatus.Waived, description: partial }), false);

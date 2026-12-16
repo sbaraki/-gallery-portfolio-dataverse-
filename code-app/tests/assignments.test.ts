@@ -19,7 +19,8 @@ test("assignments: every kind of work is listed, with its project and the record
   for (const x of list) {
     assert.ok(x.project, "names its project");
     assert.ok(seed.projects.some((p) => p.id === x.projectId));
-    if (x.kind === "requirement" || x.kind === "gate") { assert.equal(x.target.type, "gate"); assert.ok(x.gateId, "leads to its gate"); }
+    if (x.kind === "gate") { assert.equal(x.target.type, "gate"); assert.ok(x.gateId, "leads to its gate"); }
+    if (x.kind === "requirement") { assert.ok(x.target.type === "gate" || x.target.type === "workplan"); assert.ok(x.gateId, "leads to its gate"); }
     if (x.kind === "milestone") assert.equal(x.target.type, "phase");
     if (x.kind === "raid") assert.deepEqual(x.target, { type: "project", id: x.projectId, tab: "raid", item: x.key.slice(5) }, "opens the item itself");
   }

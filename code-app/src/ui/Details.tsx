@@ -17,8 +17,8 @@ import {
 } from "../domain/components.ts";
 import { daysBetween, fiscalLabel, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
 import {
-  closeRaid, isOpenRaid, isOverdueRaid, isRaidAlert, projectChecklistOptions,
-  removeRaid, saveRaid
+  closeRaid, isAwaiting, isOpenRaid, isOverdueRaid, isRaidAlert, projectChecklistOptions,
+  removeRaid, saveRaid, spentOf, STAGE_LABEL, stageOf
 } from "../domain/project.ts";
 import { type Actor } from "../domain/requirements.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
@@ -304,7 +304,7 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
         <div><dt>Due</dt><dd>{r.due ? fmtDay(r.due, true) : "—"}</dd></div>
         {linkedCrit && linkedGate && (
           <div className="gp-meta-wide">
-            <dt>Workplan item</dt>
+            <dt>Deliverable</dt>
             <dd>
               <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "gate", id: linkedGate.id })}>
                 {linkedCrit.name} · {gateName(linkedGate)}
@@ -387,7 +387,7 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
 
 /* --------------------------------------------------------- scope deliverable */
 
-function WorkplanItemDetails({ ctx, data, ix, selection, today }: DetailsProps) {
+function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: DetailsProps) {
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [newTask, setNewTask] = useState("");
@@ -443,6 +443,16 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today }: DetailsProps) 
   const subtasks = subtasksOf(r.id, data.acceptanceCriteria);
   const subtasksDone = subtasks.filter(isSubtaskDone).length;
   const effDue = effectiveDueOf(r, subtasks);
+  const linkedExpenses = data.expenses.filter((e) => e.criterionId === r.id);
+  const linkedCommitted = linkedExpenses
+    .filter((e) => stageOf(e) === "approved")
+    .reduce((sum, e) => sum + (e.amount ?? 0), 0);
+  const linkedPending = linkedExpenses
+    .filter(isAwaiting)
+    .reduce((sum, e) => sum + (e.amount ?? 0), 0);
+  const linkedSpent = linkedExpenses
+    .filter((e) => stageOf(e) === "approved")
+    .reduce((sum, e) => sum + spentOf(e, data.expenseLines).spent, 0);
   const late = !complete && !!effDue.date && effDue.date < today;
   const band = complete ? "is-passed" : late ? "is-hold" : "is-quiet";
   const when = !effDue.date ? undefined : !complete ? relDays(daysBetween(today, effDue.date)) : fmtDay(effDue.date, true);
@@ -739,6 +749,39 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today }: DetailsProps) 
           </form>
         )}
       </section>
+
+      {linkedExpenses.length > 0 && (
+        <section className="gp-sec">
+          <h3>
+            Linked spending
+            <span className="gp-tab-head-count">{linkedExpenses.length}</span>
+          </h3>
+          <div className="gp-td-sub" style={{ marginBottom: 8 }}>
+            {[
+              linkedCommitted > 0 ? `Committed ${money(linkedCommitted)}` : undefined,
+              linkedSpent > 0 ? `Spent ${money(linkedSpent)}` : undefined,
+              linkedPending > 0 ? `In approval ${money(linkedPending)}` : undefined
+            ].filter(Boolean).join(" · ") || "No committed spend yet"}
+          </div>
+          <ul className="gp-subtask-list">
+            {linkedExpenses.map((e) => (
+              <li key={e.id} className="gp-subtask-item">
+                <button
+                  type="button"
+                  className="gp-sb-rowbtn gp-ledger-title-btn"
+                  style={{ width: "100%", justifyContent: "space-between", display: "flex", gap: 8 }}
+                  onClick={() => onSelect({ type: "request", id: e.id })}
+                >
+                  <span>{e.name}</span>
+                  <span className="gp-muted">
+                    {e.amount !== undefined ? money(e.amount) : ""} · {STAGE_LABEL[stageOf(e)]}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {r.description && (
         <section className="gp-sec">
