@@ -88,7 +88,7 @@ export function detailsTitle(sel: InspectorOpen, data: Portfolio, programmes: Pr
   if (sel.type === "workplan") {
     const c = data.gateCriteria.find((x) => x.id === sel.id);
     return {
-      title: c?.name ?? "Deliverable",
+      title: c?.name ?? "Scope",
       subtitle: c?.buildRoute !== undefined ? BUILD_ROUTE_LABEL[c.buildRoute] : undefined,
       kindLabel: c?.code ?? "Scope"
     };
@@ -304,7 +304,7 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
         <div><dt>Due</dt><dd>{r.due ? fmtDay(r.due, true) : "—"}</dd></div>
         {linkedCrit && linkedGate && (
           <div className="gp-meta-wide">
-            <dt>Deliverable</dt>
+            <dt>Scope</dt>
             <dd>
               <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "gate", id: linkedGate.id })}>
                 {linkedCrit.name} · {gateName(linkedGate)}
@@ -409,7 +409,7 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
   );
   const phaseById = useMemo(() => new Map(projectPhases.map((p) => [p.id, p])), [projectPhases]);
 
-  if (!r || !gate || !projectId) return <p className="gp-muted">Deliverable not found.</p>;
+  if (!r || !gate || !projectId) return <p className="gp-muted">Scope item not found.</p>;
 
   const admin = ctx.can("admin");
   const member = ctx.can("member", projectId);
@@ -804,7 +804,7 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
         <ConfirmDialog
           title={`Delete ${r.name}?`}
           action="Delete"
-          body={`Removes this deliverable${subtasks.length ? ` and its ${subtasks.length} ${subtasks.length === 1 ? "subtask" : "subtasks"}` : ""} from Scope. Can't be undone.`}
+          body={`Removes this scope item${subtasks.length ? ` and its ${subtasks.length} ${subtasks.length === 1 ? "subtask" : "subtasks"}` : ""} from Scope. Can't be undone.`}
           onCancel={() => setConfirmDelete(false)}
           onConfirm={() => {
             setConfirmDelete(false);

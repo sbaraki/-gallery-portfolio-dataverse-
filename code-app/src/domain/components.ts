@@ -126,9 +126,9 @@ export function addDeliverable(
   newId: NewId
 ): Outcome {
   const n = input.name.trim();
-  if (!n) return no("Give this deliverable a title.");
+  if (!n) return no("Give this scope item a title.");
   if (existingInProject.some((c) => c.name.trim().toLowerCase() === n.toLowerCase())) {
-    return no("This project already has a deliverable with that title.");
+    return no("This project already has a scope item with that title.");
   }
   const due = input.due?.trim() || undefined;
   if (due && !isISODay(due)) return no("Pick a valid target delivery date.");
@@ -174,9 +174,9 @@ export function updateDeliverable(
   input: DeliverableInput
 ): Outcome {
   const n = input.name.trim();
-  if (!n) return no("A deliverable needs a title.");
+  if (!n) return no("A scope item needs a title.");
   if (existingInProject.some((x) => x.id !== c.id && x.name.trim().toLowerCase() === n.toLowerCase())) {
-    return no("This project already has a deliverable with that title.");
+    return no("This project already has a scope item with that title.");
   }
   const due = input.due?.trim() || undefined;
   if (due && !isISODay(due)) return no("Pick a valid target delivery date.");
@@ -217,7 +217,7 @@ export function updateDeliverable(
     if (legacy !== c.status) { set.status = legacy; prev.status = c.status; }
   }
   if (!Object.keys(set).length) return ok([], []);
-  return ok([{ collection: "gateCriteria", id: c.id, set, prev }], ["Deliverable saved."]);
+  return ok([{ collection: "gateCriteria", id: c.id, set, prev }], ["Scope saved."]);
 }
 
 /** Assign or unassign a Deliverable Lead (never frozen by gate decisions). */

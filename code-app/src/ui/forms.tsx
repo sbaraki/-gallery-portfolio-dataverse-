@@ -125,7 +125,7 @@ export function RaidForm({ item, projectId, projectName, projects, projectMember
         <Textarea value={details} onChange={(_, d) => setDetails(d.value)} rows={4} resize="vertical" />
       </Field>
       {checklist && checklist.length > 0 && (
-        <Field label="Deliverable (optional)">
+        <Field label="Scope (optional)">
           <Dropdown value={pickedCritLabel} selectedOptions={[criterionId]}
             onOptionSelect={(_, d) => setCriterionId(d.optionValue ?? "")}>
             <Option value="">None</Option>
@@ -225,7 +225,7 @@ export function ExpenseForm({ expense, projectId, projects, projectMembers, work
           <FiscalYearField value={fy} today={today} onChange={setFy} />
         </div>
         {workplanItems && workplanItems.length > 0 && (
-          <Field label="Deliverable (optional)">
+          <Field label="Scope (optional)">
             <Dropdown
               value={workplanItems.find((x) => x.id === criterionId)?.label ?? "None"}
               selectedOptions={[criterionId]}
@@ -727,7 +727,7 @@ export function WorkplanItemForm({
 
   return (
     <FormModal
-      title={item ? "Edit deliverable" : "New deliverable"}
+      title={item ? "Edit scope" : "New scope"}
       inline={inline}
       onCancel={onCancel}
       dirty={dirty}
@@ -740,10 +740,10 @@ export function WorkplanItemForm({
         if (!out.patches.length && !out.creates.length) { onCancel(); return; }
         setSaving(true);
         setFailed(false);
-        onSave(item ? "Deliverable saved" : "Deliverable added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); });
+        onSave(item ? "Scope saved" : "Scope added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); });
       }}
     >
-      <Field label="Deliverable" required>
+      <Field label="Scope" required>
         <Input value={name} onChange={(_, d) => setName(d.value)} autoFocus />
       </Field>
       {phaseOptions.length > 0 && (

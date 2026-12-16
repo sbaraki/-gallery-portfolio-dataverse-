@@ -378,7 +378,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         : sheetForm === "new-raid" ? "New log item"
         : sheetForm === "new-expense" ? "New spending request"
         : sheetForm === "new-line" ? "New expense"
-        : sheetForm.type === "new-workplan" ? "New deliverable"
+        : sheetForm.type === "new-workplan" ? "New scope"
         : sheetForm.type === "edit-expense" ? "Edit request"
         : sheetForm.line ? "Edit expense" : "New expense";
       const formKey = typeof sheetForm === "string"

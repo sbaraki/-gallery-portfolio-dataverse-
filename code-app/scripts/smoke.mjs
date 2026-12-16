@@ -89,7 +89,7 @@ async function main() {
     await projModal.waitFor({ state: "visible", timeout: 15000 });
     check(await page.getByRole("button", { name: "Exhibitions Roadmap" }).isVisible(), "Exhibitions Roadmap header link stays visible on full-screen Project Page");
     check((await projModal.getByRole("tab").count()) === 3, "Project Page shows 3 workspace tabs (Scope, Spending, Log)");
-    const addItemBtn = projModal.getByRole("button", { name: "New deliverable" });
+    const addItemBtn = projModal.getByRole("button", { name: "New scope" });
     await addItemBtn.waitFor({ state: "visible", timeout: 5000 });
     check(await addItemBtn.isVisible(), "Project Page lands on Scope tab by default");
     check(await projModal.getByText("Central feature vitrines & plinths").isVisible(), "Scope shows deliverable items");
@@ -166,7 +166,7 @@ async function main() {
     await newProjDlg.waitFor({ state: "hidden", timeout: 10000 });
     const newProjModal = page.getByRole("region", { name: "Smoke test exhibition" });
     await newProjModal.waitFor({ state: "visible", timeout: 10000 });
-    check(await newProjModal.getByText("No deliverables yet.").isVisible(), "new project opens on Scope tab showing empty state");
+    check(await newProjModal.getByText("No scope items yet.").isVisible(), "new project opens on Scope tab showing empty state");
     check((await newProjModal.getByRole("button", { name: "Add phase" }).count()) === 1, "empty Plan shows only the top Add phase button");
     await newProjModal.getByRole("button", { name: "Add phase" }).click();
     const addPhaseDlg = newProjModal.getByRole("region", { name: "Add phase" });

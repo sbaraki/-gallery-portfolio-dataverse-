@@ -816,7 +816,7 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog, onSelect
             const del = ctx.data.gateCriteria.find((c) => c.id === e.criterionId);
             return del ? (
               <div>
-                <dt>Deliverable</dt>
+                <dt>Scope</dt>
                 <dd>
                   <button
                     type="button"

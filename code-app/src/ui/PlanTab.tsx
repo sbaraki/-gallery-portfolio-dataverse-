@@ -364,7 +364,7 @@ export function PlanTab({
     <div className="gp-plan">
       <section className="gp-sb-section" aria-label="Scope">
         <div className="gp-tab-filters">
-          <div className="gp-seg" role="group" aria-label="Filter scope deliverables">
+          <div className="gp-seg" role="group" aria-label="Filter scope items">
             <button type="button" className="gp-seg-btn" aria-pressed={statusFilter === "all"} onClick={() => setStatusFilter("all")}>
               All <span className="gp-count">{counts.all}</span>
             </button>
@@ -391,7 +391,7 @@ export function PlanTab({
               </MenuTrigger>
               <MenuPopover>
                 <MenuList checkedValues={{ phase: [phaseFilter] }} onCheckedValueChange={(_, d) => setPhaseFilter(d.checkedItems[0] ?? "")}>
-                  <MenuItemRadio name="phase" value="">All deliverables</MenuItemRadio>
+                  <MenuItemRadio name="phase" value="">All scope</MenuItemRadio>
                   <MenuDivider />
                   {phases.map((pl) => (
                     <MenuItemRadio key={pl.phase.id} name="phase" value={pl.phase.id}>Open in {pl.phase.name}</MenuItemRadio>
@@ -446,7 +446,7 @@ export function PlanTab({
             )}
             {canAddItem && (
               <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => onNewItem(defaultAddPhaseId)}>
-                New deliverable
+                New scope
               </Button>
             )}
           </div>
@@ -466,7 +466,7 @@ export function PlanTab({
                 <thead>
                   <tr>
                     <th className="gp-wp-col-status">Status</th>
-                    <th>Deliverable</th>
+                    <th>Scope</th>
                     <th className="gp-col-md gp-wp-col-spo">SPO</th>
                     {showOwner && <th className="gp-col-lg gp-wp-col-owner">Owner</th>}
                     {showBuildRoute && <th className="gp-col-md gp-wp-col-route">Build plan</th>}
@@ -498,7 +498,7 @@ export function PlanTab({
                               <span className="gp-sc-strong">{grp.label}</span>
                             </button>
                             <span className="gp-muted gp-wp-group-meta">
-                              {grp.rows.length} {grp.rows.length === 1 ? "deliverable" : "deliverables"}
+                              {grp.rows.length} {grp.rows.length === 1 ? "item" : "items"}
                               {openN > 0 ? ` · ${openN} open` : ""}
                               {grp.estimate > 0 ? ` · ${money(grp.estimate)}` : ""}
                             </span>
@@ -529,8 +529,8 @@ export function PlanTab({
                                 className="gp-wp-quick-input"
                                 value={quickVal}
                                 onChange={(e) => setPhaseDrafts((prev) => ({ ...prev, [grp.gate!.id]: e.target.value }))}
-                                placeholder={`Add deliverable to ${grp.label}…`}
-                                aria-label={`Add deliverable to ${grp.label}`}
+                                placeholder={`Add scope to ${grp.label}…`}
+                                aria-label={`Add scope to ${grp.label}`}
                               />
                               {quickVal.trim().length > 0 && (
                                 <Button size="small" appearance="primary" type="submit">Add</Button>
@@ -556,7 +556,7 @@ export function PlanTab({
                   <tr>
                     <td />
                     <td className="gp-wp-foot-count">
-                      {visibleRows.length} {visibleRows.length === 1 ? "deliverable" : "deliverables"}
+                      {visibleRows.length} {visibleRows.length === 1 ? "item" : "items"}
                       {visibleOpenCount > 0 && <span className="gp-muted"> · {visibleOpenCount} open</span>}
                     </td>
                     <td className="gp-col-md" />
@@ -574,7 +574,7 @@ export function PlanTab({
           </>
         ) : allRows.length === 0 ? (
           <div className="gp-empty gp-scope-empty">
-            <span>No deliverables yet.</span>
+            <span>No scope items yet.</span>
             {admin && gatedPhases.length > 0 && (
               <Button size="small" appearance="subtle" onClick={() => setSort("phase")}>
                 Plan by phase
