@@ -4,6 +4,7 @@
 import { Button, Dropdown, Field, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
 import { Add16Regular, Delete16Regular, Person16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { FEATURES } from "../config/features.ts";
 import { tempId } from "../data/store.ts";
 import { assignPerson, MUSEUM_ROLES, teamOf, unassign, updateMemberRole } from "../domain/access.ts";
 import {
@@ -87,7 +88,7 @@ export interface ProjectTabCounts {
 
 const TAB_ITEMS: { value: ProjectTab; label: string }[] = [
   { value: "plan", label: "Scope" },
-  { value: "spending", label: "Spending" },
+  ...(FEATURES.spending ? [{ value: "spending" as const, label: "Spending" }] : []),
   { value: "raid", label: "Log" }
 ];
 
@@ -97,12 +98,12 @@ export function ProjectTabRail({ tab, counts, onSelect }: {
   counts: ProjectTabCounts;
   onSelect(t: ProjectTab): void;
 }) {
-  const selectedTab: ProjectTab = tab === "spending" || tab === "raid" ? tab : "plan";
+  const selectedTab: ProjectTab = (FEATURES.spending && tab === "spending") || tab === "raid" ? tab : "plan";
   const badgeFor = (v: ProjectTab): { count: number; tone: "bad" | "due" | "muted" } | undefined => {
     if (v === "raid" && counts.openRaid > 0) {
       return { count: counts.openRaid, tone: counts.raidAlerts > 0 ? "bad" : "muted" };
     }
-    if (v === "spending") {
+    if (FEATURES.spending && v === "spending") {
       if (counts.waitingSpend > 0) return { count: counts.waitingSpend, tone: "due" };
       if (counts.spending > 0) return { count: counts.spending, tone: "muted" };
     }
@@ -159,7 +160,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
   const [spendYear, setSpendYear] = useState<number>();
   const [spendExpanded, setSpendExpanded] = useState<Set<string>>(() => new Set());
   const team = useMemo(() => teamOf(data, project.id), [data, project.id]);
-  const activeTab: ProjectTab = tab === "spending" || tab === "raid" ? tab : "plan";
+  const activeTab: ProjectTab = (FEATURES.spending && tab === "spending") || tab === "raid" ? tab : "plan";
 
   useEffect(() => {
     setPlanFilter("all");
@@ -213,7 +214,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
                 />
               </>
             )}
-            {activeTab === "spending" && (
+            {FEATURES.spending && activeTab === "spending" && (
               <>
                 <h2 className="gp-sr-only">Spending</h2>
                 <SpendingTab ctx={ctx} view={view} item={item} filter={spendFilter} onFilter={setSpendFilter}

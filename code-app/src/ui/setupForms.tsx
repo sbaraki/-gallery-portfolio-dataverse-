@@ -211,9 +211,9 @@ export function ProjectDetailsForm({ ctx, project, inline, onCancel, onDeleted }
           <Input value={code} onChange={(_, d) => setCode(cleanCode(d.value))} placeholder={suggestCode(name)} maxLength={12} />
         </Field>
       </div>
-      <Field label="SharePoint library link"
+      <Field label="Project link (SharePoint / Teams)"
         validationState={lib.ok ? undefined : "error"} validationMessage={lib.ok ? undefined : lib.reason}>
-        <Input value={library} onChange={(_, d) => setLibrary(d.value)} />
+        <Input value={library} placeholder="https://…" onChange={(_, d) => setLibrary(d.value)} />
       </Field>
       <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried} />
       {save.failed && <SaveRefusedNote />}
@@ -336,6 +336,7 @@ export function EditPhaseForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
   const [start, setStart] = useState(ph.start ?? "");
   const [end, setEnd] = useState(ph.end ?? "");
   const [status, setStatus] = useState<number | undefined>(ph.status);
+  const [allowOverlap, setAllowOverlap] = useState(plan.fastTracked);
   const [tried, setTried] = useState(false);
   useReturnFocus();
   const ix = useMemo(() => indexPortfolio(data), [data]);
@@ -346,7 +347,7 @@ export function EditPhaseForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
   const out = combine(
     renamePhase(ph, name),
     datesChanged
-      ? (start && end ? reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones, undefined, { allowOverlap: plan.fastTracked, nonWorking }) : { ok: false, reason: "Add a start and end." })
+      ? (start && end ? reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones, undefined, { allowOverlap, nonWorking }) : { ok: false, reason: "Add a start and end." })
       : { ok: true, patches: [], creates: [], summary: [] },
     status !== ph.status && status !== undefined ? setPhaseStatus(plan, status) : { ok: true, patches: [], creates: [], summary: [] }
   );
@@ -369,6 +370,13 @@ export function EditPhaseForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
         <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
         <Field label="End"><Input type="date" value={end} min={start || undefined} onChange={(_, d) => setEnd(d.value)} /></Field>
       </div>
+      {plan.index > 0 && (
+        <Checkbox
+          checked={allowOverlap}
+          onChange={(_, d) => setAllowOverlap(!!d.checked)}
+          label="Allow overlap with previous phase (fast-track)"
+        />
+      )}
       {ph.type === PhaseType.Deinstall && !ix.gateByPhase.get(ph.id) && (
         <Checkbox
           checked={status === RecordStatus.Complete}
@@ -401,6 +409,7 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
   const [due, setDue] = useState(g?.due ?? "");
   const [forum, setForum] = useState(g?.forum ?? "");
   const [note, setNote] = useState(g?.criteriaNote ?? "");
+  const [allowOverlap, setAllowOverlap] = useState(plan.fastTracked);
   const [tried, setTried] = useState(false);
   useReturnFocus();
   const datesChanged = start !== (ph.start ?? "") || end !== (ph.end ?? "");
@@ -411,7 +420,7 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
     if (datesChanged) {
       if (!start || !end) return { ok: false, reason: "Add a start and end date." };
       if (gateDateChanged && !due) return { ok: false, reason: "Pick a gate date." };
-      return reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones, gateDateChanged ? due : undefined, { allowOverlap: plan.fastTracked, nonWorking });
+      return reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones, gateDateChanged ? due : undefined, { allowOverlap, nonWorking });
     }
     if (g && gateDateChanged) {
       return due ? setGateDate(projectPhases, ix.gateByPhase, g.id, due, ix.milestones, nonWorking) : { ok: false, reason: "Pick a gate date." };
@@ -442,6 +451,13 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
         <Field label="Start"><Input type="date" value={start} disabled={decided} onChange={(_, d) => setStart(d.value)} /></Field>
         <Field label="End"><Input type="date" value={end} min={start || undefined} disabled={decided} onChange={(_, d) => { setEnd(d.value); if (g) setDue(d.value); }} /></Field>
       </div>
+      {plan.index > 0 && !decided && (
+        <Checkbox
+          checked={allowOverlap}
+          onChange={(_, d) => setAllowOverlap(!!d.checked)}
+          label="Allow overlap with previous phase (fast-track)"
+        />
+      )}
       {ph.type === PhaseType.Deinstall && !g && (
         <Checkbox
           checked={status === RecordStatus.Complete}

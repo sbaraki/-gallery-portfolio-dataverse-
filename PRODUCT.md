@@ -8,16 +8,16 @@ web
 
 ## Users
 
-- **Primary user (Admin / PM):** the exhibition planner/PM who runs the schedule, stage gates, spending triage, and
+- **Primary user (Admin / PM):** the exhibition planner/PM who runs the schedule, stage gates, project log, and
   portfolio health day to day. This is a tactical tool optimized first for the PM's workflow, not a broad enterprise
   platform.
-- **Team members (Members):** project team members who work their assigned projects' gate checklists, RAID log, and
-  spending (raise requests, log expenses against approved commitments).
+- **Team members (Members):** project team members who work their assigned projects' scope deliverables, gate
+  requirements, reference links, and RAID log.
 
-Both work at a desk, signed in to Microsoft 365, opening the app inside the Power Apps player. (Roles are resolved
-from Dataverse security roles via `source.access()`: admin or member, with the safer member view until the check
-answers. Members change only the work on projects they are assigned to — see docs/security.md. `?role=member`
-previews the member view, sample data only.)
+Both have full Power Apps Premium licenses and work at a desk, signed in to Microsoft 365, logging directly into the
+live app inside the Power Apps player. (Roles are resolved from Dataverse security roles via `source.access()`: admin
+or member, with the safer member view until the check answers. Members change only the work on projects they are
+assigned to — see docs/security.md. `?role=member` previews the member view, sample data only.)
 
 ## Product Purpose
 
@@ -40,24 +40,23 @@ Two things together, neither enough alone:
 ## Operating Context
 
 - Home is the **Roadmap** (timeline: site → gallery → project lane → phase and run rows, gate diamonds, key-date bands)
-  — the Roadmap is the app, for admins and members alike, with a docked **My Work** rail open by default for members.
-  Clicking a project opens the docked right-side **record rail** (Action Drawer: gate checklist, quick-adds, open items)
-  over the live Roadmap; gates and phases drill in-place, spending requests and RAID items open as centred modals, so you
-  never lose your place. Cross-project reporting moves to a **Power BI dashboard over Dataverse** (data contract in
-  `docs/reporting.md`); an executive-only embedded dashboard is noted there as deferred. Admin **Settings** is a centred
-  dialog from the header gear: sites & galleries, key dates, templates, and the EO/PM email + notification settings.
+  — the Roadmap is the app, for admins and members alike, with **My Work** active for both Members and Admins via the
+  command-bar modal. Clicking a project opens the full-viewport **Project Workspace** (Scope, Log, Team, plus an
+  in-workspace **Details Sheet** for gates, phases, deliverables, and log items). Cross-project Power BI reporting over
+  Dataverse (`docs/reporting.md`) is parked until post-rollout. Admin **Settings** is a centred dialog from the header
+  gear: sites & galleries, key dates, project archive, and app link configuration.
 - Data lives in Dataverse (`muse_` tables) in the `dataverse-pmo` solution; the UI is a Power Apps code app. Opened
   outside the player it runs on seeded sample data.
-- Spending: the member's ask, then the PM's triage — draft the EO approval email at a button, send it from Outlook,
-  and record the EO's answer by attaching it. The team logs expenses against the approved commitment, and roll-ups keep
-  budget utilization accurate across every level. Overspend warns but is never blocked.
+- **Parked for v1 rollout (`code-app/src/config/features.ts`):** Spending requests/expenses (`spending: false`) and
+  outbound Outlook email automation (`emailAutomation: false`) are parked behind client-side feature flags for the
+  first 60–90 days of live use without removing Dataverse tables or flows.
 - Assignees are people from the M365 directory.
 
 ## Capabilities and Constraints
 
-- **Feature-locked posture (2026-12-05):** Core features are complete. Ongoing app changes are polish and real-use
-  friction fixes only; the single active backlog item is Power BI reporting over Dataverse (`docs/reporting.md`,
-  `docs/roadmap.md`).
+- **v1 live pilot — real-use friction fixes prioritized:** Core v1 workflow (Roadmap → Stage Gates → Project Log →
+  My Work → Reference Links & Weekly Hygiene) is live; Spending, Outlook email automation, and Power BI reporting are
+  parked until post-rollout (`code-app/src/config/features.ts`, `docs/reporting.md`, `docs/roadmap.md`).
 - Rules are the contract and live in pure domain modules (`code-app/src/domain/`); stage-gate rules in
   `stageGate.ts`. Choice values (100000000+) never change.
 - Stack: React + TypeScript + Fluent UI 9 + Vite, published with `pac code`.

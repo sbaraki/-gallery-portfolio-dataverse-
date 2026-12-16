@@ -173,7 +173,7 @@ function patch(r: GateRequirement, set: Partial<GateRequirement>): Patch {
 
 /* ------------------------------------------------------- document links */
 
-const URL_RE = /^https?:\/\/\S+$/i;
+const URL_RE = /^https:\/\/\S+$/i;
 function readLink(url: string): { url?: string; bad?: string } {
   const u = url.trim();
   if (!u) return {};

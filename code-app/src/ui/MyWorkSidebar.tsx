@@ -8,6 +8,7 @@ import {
   Add16Regular, ArrowLeft16Regular, ArrowRight12Regular, Dismiss20Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FEATURES } from "../config/features.ts";
 import { myProjectIds } from "../domain/access.ts";
 import {
   assignmentCounts, assignments, dueText, filterAssignments, type Assignment
@@ -45,7 +46,7 @@ export function useMyAssignments(ctx: Ctx) {
     if (!me) return { me: undefined, all: [] as Assignment[], counts: { todo: 0, overdue: 0, review: 0, done: 0 } };
     const ix = indexPortfolio(ctx.data);
     const nw = buildNonWorkingSet(ctx.data.keyDates);
-    const list = assignments(ctx.data, ctx.data.projects.map((p) => planProject(p, ix, ctx.today, nw)), ctx.today);
+    const list = assignments(ctx.data, ctx.data.projects.map((p) => planProject(p, ix, ctx.today, nw)), ctx.today, { includeSpending: FEATURES.spending });
     const all = filterAssignments(list, { status: "all", owner: { kind: "person", name: me } });
     return { me, all, counts: assignmentCounts(all) };
   }, [ctx.data, ctx.today, me]);
@@ -57,7 +58,9 @@ export function useAdminQueue(ctx: Ctx, projectIds?: Set<string>) {
   const { data, today } = ctx;
   return useMemo(() => {
     if (!pm) return { triage: [] as Expense[], withEo: [] as Expense[], approvals: [] as Expense[], raids: [] as RaidItem[], total: 0 };
-    const awaiting = data.expenses.filter((e) => isAwaiting(e) && (!projectIds || projectIds.has(e.projectId)));
+    const awaiting = FEATURES.spending
+      ? data.expenses.filter((e) => isAwaiting(e) && (!projectIds || projectIds.has(e.projectId)))
+      : [];
     const triage = awaiting
       .filter((e) => stageOf(e) === "submitted")
       .sort((a, b) => (a.submittedOn ?? "9999").localeCompare(b.submittedOn ?? "9999") || a.name.localeCompare(b.name));
@@ -184,7 +187,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     });
   }, [ctx, guardNav]);
 
-  const headerControls = !isAdmin && assignedProjects.length > 0 ? (
+  const headerControls = FEATURES.spending && !isAdmin && assignedProjects.length > 0 ? (
     <div className="gp-mywork-quick" role="group" aria-label="Quick actions">
       <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setSheet({ kind: "new-spend" })}>
         Spending request
@@ -407,7 +410,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
         </div>
       ) : null)}
 
-      {showAssigned && waitingRows.length > 0 && (
+      {showAssigned && FEATURES.spending && waitingRows.length > 0 && (
         <details className="gp-mywork-fold">
           <summary>
             <span>Waiting on approval</span>
@@ -476,7 +479,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
         )}
       </DetailsSheet>
     );
-  } else if (sheet?.kind === "decide") {
+  } else if (FEATURES.spending && sheet?.kind === "decide") {
     const exp = data.expenses.find((e) => e.id === sheet.expense.id) ?? sheet.expense;
     const pr = projectById.get(exp.projectId);
     const view = pr ? projectView(data, pr, today) : undefined;
@@ -499,7 +502,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
         </DetailsSheet>
       );
     }
-  } else if (sheet?.kind === "new-spend" && assignedProjects.length > 0) {
+  } else if (FEATURES.spending && sheet?.kind === "new-spend" && assignedProjects.length > 0) {
     sheetNode = (
       <DetailsSheet
         crumb={
@@ -554,7 +557,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
               <button type="button" className="gp-seg-btn" aria-pressed={section === "all"} onClick={() => setSection("all")}>
                 All
               </button>
-              {queue.approvals.length > 0 && (
+              {FEATURES.spending && queue.approvals.length > 0 && (
                 <button type="button" className="gp-seg-btn" aria-pressed={section === "approvals"} onClick={() => setSection("approvals")}>
                   Approvals <span className="gp-count">{queue.approvals.length}</span>
                 </button>

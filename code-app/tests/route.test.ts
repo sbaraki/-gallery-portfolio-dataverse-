@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assignmentInspector, formatRoute, inspectorOfRoute, itemLink, parseRoute, projectOfRoute, resolveAppBase, routeFromParams, routeFromQuery, viewLink, withoutInspector, withOpen } from "../src/ui/route.ts";
+import { assignmentInspector, formatRoute, inspectorOfRoute, itemLink, parseRoute, projectOfRoute, resolveAppBase, routeFromParams, routeFromQuery, sanitizeRoute, viewLink, withoutInspector, withOpen } from "../src/ui/route.ts";
 
 test("route: roadmap filters round-trip through the link, alongside a selection", () => {
   const r = { view: "roadmap" as const, filter: { site: "loc 1", gallery: "g/2" }, select: { type: "gate" as const, id: "gt-9" } };
@@ -175,4 +175,18 @@ test("route: viewLink builds Power-Apps- and hash-compatible filtered Roadmap li
   assert.deepEqual(routeFromQuery(u.search), { view: "roadmap", filter: { site: "loc-ram", mine: true } });
   assert.deepEqual(parseRoute(u.hash), { view: "roadmap", filter: { site: "loc-ram", mine: true } });
   assert.equal(viewLink(playUrl, {}), "https://apps.powerapps.com/play/e/env-1/a/app-1#/");
+});
+
+test("sanitizeRoute falls back cleanly when spending feature flag is off", () => {
+  const off = { spending: false, emailAutomation: false };
+  const on = { spending: true, emailAutomation: false };
+  const spendTab = parseRoute("#/?project=p1&tab=spending&item=e1");
+  assert.deepEqual(sanitizeRoute(spendTab, off), { view: "roadmap", select: { type: "project", id: "p1", tab: "plan" } });
+  assert.deepEqual(sanitizeRoute(spendTab, on), spendTab);
+
+  const reqSub = parseRoute("#/?project=p1&tab=plan&request=e1");
+  assert.deepEqual(sanitizeRoute(reqSub, off), { view: "roadmap", select: { type: "project", id: "p1", tab: "plan" } });
+
+  const standaloneReq = parseRoute("#/?request=e1");
+  assert.deepEqual(sanitizeRoute(standaloneReq, off), { view: "roadmap" });
 });

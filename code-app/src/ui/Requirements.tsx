@@ -180,11 +180,11 @@ export function RefLink({ url, what, canEdit, onSave }: {
   );
 }
 
-/** Only http(s) links become clickable anchors. */
+/** Only https links become clickable anchors. */
 export function safeHref(url: string): string | undefined {
   try {
     const u = new URL(url.trim());
-    return u.protocol === "https:" || u.protocol === "http:" ? u.href : undefined;
+    return u.protocol === "https:" ? u.href : undefined;
   } catch { return undefined; }
 }
 

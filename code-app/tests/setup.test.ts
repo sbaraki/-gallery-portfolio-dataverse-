@@ -416,12 +416,13 @@ test("files: a project links to its SharePoint library, pasted from the browser 
   assert.deepEqual(parseLibraryUrl(`${lib}/Forms/AllItems.aspx?id=%2Fsites%2FS500D30-RAMVE%2FHockey&viewid=abc`), { ok: true, url: lib, name: "Hockey Faster Than Ever" });
   assert.deepEqual(parseLibraryUrl(`  ${lib}/Design/Drawings  `), { ok: true, url: lib, name: "Hockey Faster Than Ever" }, "a folder links its library");
   assert.deepEqual(parseLibraryUrl("https://ABGOV.sharepoint.com/sites/s500d30-ramve/Dance"), { ok: true, url: `${site}/Dance`, name: "Dance" });
+  assert.deepEqual(parseLibraryUrl("https://teams.microsoft.com/l/channel/19%3aabc/General"), { ok: true, url: "https://teams.microsoft.com/l/channel/19%3aabc/General", name: "teams.microsoft.com" });
+  assert.deepEqual(parseLibraryUrl("https://abgov.sharepoint.com/sites/OtherSite/Docs"), { ok: true, url: "https://abgov.sharepoint.com/sites/OtherSite/Docs", name: "abgov.sharepoint.com" });
   assert.deepEqual(parseLibraryUrl(""), { ok: true }, "empty clears the link");
   for (const [bad, why] of [
     ["not a url", /starts with https/],
+    ["http://example.com/docs", /starts with https/],
     ["https://abgov.sharepoint.com/:f:/s/S500D30-RAMVE/EabcXYZ", /sharing link/],
-    ["https://abgov.sharepoint.com/sites/OtherSite/Docs", /exhibitions site/],
-    ["https://evil.example/sites/S500D30-RAMVE/Docs", /exhibitions site/],
     [`${site}/Lists/Tasks/AllItems.aspx`, /isn't a document library/],
     [`${site}/SitePages/Home.aspx`, /isn't a document library/],
     [`${site}/`, /home page/]

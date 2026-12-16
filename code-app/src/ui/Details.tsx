@@ -5,6 +5,7 @@
 import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, Option, Textarea, Tooltip } from "@fluentui/react-components";
 import { Add16Regular, ArrowUndo16Regular, Checkmark16Regular, CheckmarkCircle16Filled, ChevronRight16Regular, Circle16Regular, Delete16Regular, Dismiss12Regular, Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
+import { FEATURES } from "../config/features.ts";
 import { tempId } from "../data/store.ts";
 import {
   BUDGET_LINE_LABEL, BUILD_ROUTE_LABEL, CommentTarget, DELIVERABLE_STATUS_LABEL, DeliverableStatus,
@@ -197,7 +198,7 @@ function GalleryDetails({ ctx, data, programmes, selection, today, canEdit, onOp
                 <b>{pr.name}{pr.type === ProjectType.Permanent && <span className="gp-pill is-perm">Permanent</span>}</b>
                 <span className="gp-muted">
                   {open ? "Open" : plan?.opening ? `Opens ${fmtDay(plan.opening.date, true)}` : RECORD_STATUS_LABEL[pr.status ?? 0]}
-                  {" · "}{money(s.approvedSpend)}
+                  {FEATURES.spending ? ` · ${money(s.approvedSpend)}` : ""}
                 </span>
               </button></li>
             );
@@ -752,7 +753,7 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
         )}
       </section>
 
-      {linkedExpenses.length > 0 && (
+      {FEATURES.spending && linkedExpenses.length > 0 && (
         <section className="gp-sec">
           <h3>
             Linked spending

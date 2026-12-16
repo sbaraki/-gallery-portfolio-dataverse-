@@ -20,7 +20,7 @@ import { RoadmapScreen } from "./RoadmapScreen.tsx";
 import { MyWorkSidebar } from "./MyWorkSidebar.tsx";
 import { SetupDialog } from "./SetupDialog.tsx";
 import { NewProjectForm } from "./setupForms.tsx";
-import { routeFromParams, useRoute, withoutInspector, withOpen, type Open, type Route } from "./route.ts";
+import { routeFromParams, sanitizeRoute, useRoute, withoutInspector, withOpen, type Open, type Route } from "./route.ts";
 import { notifyAssignees } from "./notify.ts";
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { useSharedFilter } from "./Filters.tsx";
@@ -43,7 +43,8 @@ function recordProjectId(data: Portfolio, o: Open): string | undefined {
 
 export function App({ source }: { source: Source }) {
   const store = useStore(source.adapter);
-  const [route, goRoute] = useRoute();
+  const [rawRoute, goRoute] = useRoute();
+  const route = useMemo(() => sanitizeRoute(rawRoute), [rawRoute]);
   // Any routing counts as a choice made: the member landing (below) fires only while the opening screen is still untouched.
   const routed = useRef(false);
   const go = useCallback((r: Route) => { routed.current = true; goRoute(r); }, [goRoute]);

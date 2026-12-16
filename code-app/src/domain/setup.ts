@@ -352,24 +352,30 @@ export interface DetailsInput {
 /** The exhibitions SharePoint site: every project's library lives here . */
 export const EXHIBITIONS_SITE = "https://abgov.sharepoint.com/sites/S500D30-RAMVE";
 
-/** A library address an admin pasted, checked and trimmed to the library itself: the browser address of the library or
- *  any folder or view in it. Sharing links, lists and pages elsewhere are refused with what to copy instead. */
+/** A project link an admin pasted (SharePoint library, Teams channel, or any https:// URL).
+ *  URLs on the exhibitions SharePoint site are trimmed to their document library; any other valid https:// URL is kept as-is. */
 export function parseLibraryUrl(raw: string, site = EXHIBITIONS_SITE): { ok: true; url?: string; name?: string } | { ok: false; reason: string } {
   const text = raw.trim();
   if (!text) return { ok: true };
   let u: URL;
-  try { u = new URL(text); } catch { return { ok: false, reason: "Paste the library's address from your browser (it starts with https://)." }; }
+  try { u = new URL(text); } catch { return { ok: false, reason: "Paste a link that starts with https://" }; }
+  if (u.protocol !== "https:") return { ok: false, reason: "Paste a link that starts with https://" };
   const s = new URL(site);
-  if (u.protocol !== "https:" || u.host.toLowerCase() !== s.host.toLowerCase()) return { ok: false, reason: `Use a library on the exhibitions site (${s.host}${s.pathname}).` };
-  if (/^\/:[a-z]:\//i.test(u.pathname)) return { ok: false, reason: "That's a sharing link. Open the library in SharePoint and copy the address from the browser instead." };
-  const base = s.pathname.replace(/\/$/, "").toLowerCase();
-  if (!u.pathname.toLowerCase().startsWith(base + "/")) return { ok: false, reason: `Use a library on the exhibitions site (${s.host}${s.pathname}).` };
-  const segment = u.pathname.slice(base.length + 1).split("/")[0];
-  let name: string;
-  try { name = decodeURIComponent(segment); } catch { name = segment; }
-  if (!segment) return { ok: false, reason: "That's the site's home page. Open the project's library and copy its address." };
-  if (/^(lists|sitepages|_layouts|_api|siteassets)$/i.test(name)) return { ok: false, reason: "That isn't a document library. Open the project's library in SharePoint and copy its address." };
-  return { ok: true, url: `${s.origin}${s.pathname.replace(/\/$/, "")}/${segment}`, name };
+  if (u.host.toLowerCase() === s.host.toLowerCase()) {
+    if (/^\/:[a-z]:\//i.test(u.pathname)) return { ok: false, reason: "That's a sharing link. Open the library in SharePoint and copy the address from the browser instead." };
+    const base = s.pathname.replace(/\/$/, "").toLowerCase();
+    if (u.pathname.toLowerCase() === base || u.pathname.toLowerCase() === base + "/") {
+      return { ok: false, reason: "That's the site's home page. Open the project's library and copy its address." };
+    }
+    if (u.pathname.toLowerCase().startsWith(base + "/")) {
+      const segment = u.pathname.slice(base.length + 1).split("/")[0];
+      let name: string;
+      try { name = decodeURIComponent(segment); } catch { name = segment; }
+      if (/^(lists|sitepages|_layouts|_api|siteassets)$/i.test(name)) return { ok: false, reason: "That isn't a document library. Open the project's library in SharePoint and copy its address." };
+      return { ok: true, url: `${s.origin}${s.pathname.replace(/\/$/, "")}/${segment}`, name };
+    }
+  }
+  return { ok: true, url: u.href, name: u.hostname };
 }
 
 /** Edit a project's details. Moving the opening or closing is an admin's explicit act: it never happens by itself. */

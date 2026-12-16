@@ -1,7 +1,8 @@
 /* Portfolio-wide data health: aggregates project plan warnings and Dataverse load diagnostics. */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assessDataHealth, collectionLabel } from "../src/domain/dataHealth.ts";
+import { assessDataHealth, collectionLabel, weeklyHygiene } from "../src/domain/dataHealth.ts";
+import { GateStatus, RaidStatus } from "../src/domain/choices.ts";
 import { indexPortfolio, planProject } from "../src/domain/stageGate.ts";
 import { ProjectType } from "../src/domain/choices.ts";
 import type { Portfolio } from "../src/domain/types.ts";
@@ -77,4 +78,26 @@ test("assessDataHealth includes dropped rows, missing columns, and skipped table
   assert.deepEqual(report.skippedTables, ["keyDates"]);
   assert.equal(collectionLabel("keyDates"), "Key dates");
   assert.equal(collectionLabel("expenses"), "Spending requests");
+});
+
+test("weeklyHygiene flags overdue gates, missing openings, unassigned active items, and stale projects", () => {
+  const data = basePortfolio();
+  data.projects[0].opening = undefined;
+  data.phases[0].start = "2026-10-01";
+  data.gates[0].due = "2026-11-01";
+  data.gates[0].status = GateStatus.Upcoming;
+  data.raidItems.push({ id: "r1", name: "Unassigned risk", projectId: "p1", status: RaidStatus.Open });
+  data.comments.push({ id: "c1", name: "Fresh update", projectId: "p2", targetType: 100000000, targetId: "gt2", body: "Fresh", createdOn: "2026-11-24T12:00:00Z" });
+  const ix = indexPortfolio(data);
+  const programmes = data.projects.map((p) => planProject(p, ix, "2026-11-26"));
+  const h = weeklyHygiene(data, programmes, "2026-11-26");
+
+  assert.equal(h.overdueGates.length, 1);
+  assert.equal(h.missingOpenings.length, 1);
+  assert.equal(h.missingOpenings[0].projectId, "p1");
+  assert.equal(h.unassignedItems.length, 1);
+  assert.equal(h.unassignedItems[0].projectId, "p1");
+  assert.equal(h.staleProjects.length, 1);
+  assert.equal(h.staleProjects[0].projectId, "p1");
+  assert.equal(h.total, 4);
 });

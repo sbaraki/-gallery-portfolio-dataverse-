@@ -4938,3 +4938,38 @@ a.gp-wp-spo-link:focus-visible {
   display: flex;
   gap: 6px;
 }
+
+@media (min-width: 1024px) and (max-width: 1480px) {
+  .gp-theme {
+    --gp-outline: min(506px, 34vw);
+  }
+}
+
+.gp-healthpop {
+  width: min(360px, 90vw);
+  max-height: 70dvh;
+  overflow-y: auto;
+}
+.gp-healthpop-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gp-healthpop-item {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: var(--gp-radius-sm);
+  text-align: left;
+  font-size: 12.5px;
+}
+.gp-healthpop-item:hover {
+  background: var(--gp-hover);
+  text-decoration: none;
+}

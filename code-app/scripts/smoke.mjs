@@ -88,7 +88,8 @@ async function main() {
     const projModal = page.getByRole("region", { name: /408 special exhibition/i });
     await projModal.waitFor({ state: "visible", timeout: 15000 });
     check(await page.getByRole("button", { name: "Exhibitions Roadmap" }).isVisible(), "Exhibitions Roadmap header link stays visible on full-screen Project Page");
-    check((await projModal.getByRole("tab").count()) === 3, "Project Page shows 3 workspace tabs (Scope, Spending, Log)");
+    check((await projModal.getByRole("tab").count()) === 2, "Project Page shows 2 workspace tabs (Scope, Log) with Spending parked");
+    check((await projModal.getByRole("tab", { name: /^Spending/ }).count()) === 0, "Spending tab is hidden while parked");
     const addItemBtn = projModal.getByRole("button", { name: "New scope" });
     await addItemBtn.waitFor({ state: "visible", timeout: 5000 });
     check(await addItemBtn.isVisible(), "Project Page lands on Scope tab by default");
@@ -101,13 +102,6 @@ async function main() {
     await wpSheet.waitFor({ state: "hidden", timeout: 5000 });
     check((await projModal.getByRole("complementary", { name: "Project summary" }).count()) === 0,
       "Project Page omits the right-hand summary rail");
-    await projModal.getByRole("tab", { name: /^Spending/ }).click();
-    const newExpBtn = projModal.getByRole("button", { name: "New expense" });
-    await newExpBtn.waitFor({ state: "visible", timeout: 5000 });
-    check(await projModal.getByRole("region", { name: "Budget summary" }).isVisible(),
-      "Spending tab shows Budget summary");
-    check(await newExpBtn.isVisible() && await projModal.getByRole("button", { name: "New request" }).isVisible(),
-      "Spending tab shows New expense next to New request");
     await projModal.getByRole("button", { name: /^Project team/ }).click();
     const teamSheet = projModal.getByRole("region", { name: "Project team" });
     await teamSheet.waitFor({ state: "visible", timeout: 5000 });
@@ -129,24 +123,6 @@ async function main() {
     await raidSheet.waitFor({ state: "hidden", timeout: 5000 });
     check(await projModal.isVisible(), "Closing Details Sheet leaves the 2-column Project Modal open");
 
-    // Pending spending request on the Spending tab opens Details Sheet + Approve EO dialog
-    await projModal.getByRole("tab", { name: /^Spending/ }).click();
-    await projModal.getByRole("button", { name: /^Pending/ }).click();
-    const pendingRow = projModal.locator(".gp-sb-spend-list .gp-sb-rowbtn").first();
-    await pendingRow.waitFor({ state: "visible", timeout: 5000 });
-    await pendingRow.click();
-    const reqSheet = projModal.locator(".gp-details-sheet");
-    await reqSheet.waitFor({ state: "visible", timeout: 5000 });
-    const approveBtn = reqSheet.getByRole("button", { name: "Approve", exact: true }).first();
-    await approveBtn.waitFor({ state: "visible", timeout: 5000 });
-    await approveBtn.click();
-    const confirmApprove = reqSheet.getByRole("button", { name: /^Approve / });
-    await confirmApprove.waitFor({ state: "visible", timeout: 5000 });
-    check(!(await confirmApprove.isDisabled()), "Approve EO dialog does not block on file attachment");
-    await reqSheet.getByRole("button", { name: "Cancel" }).click();
-    await confirmApprove.waitFor({ state: "hidden", timeout: 5000 });
-    await reqSheet.getByRole("button", { name: "Close details" }).click();
-    await reqSheet.waitFor({ state: "hidden", timeout: 5000 });
     await page.getByRole("button", { name: "Exhibitions Roadmap" }).click();
     await projModal.waitFor({ state: "hidden", timeout: 5000 });
     check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "clicking Exhibitions Roadmap title returns to the Gantt chart");
@@ -205,9 +181,8 @@ async function main() {
     await myWorkBtn.click();
     const myWorkPanel = page.getByRole("dialog", { name: "My work" });
     await myWorkPanel.waitFor({ state: "visible", timeout: 10000 });
-    const hasReview = await myWorkPanel.getByRole("region", { name: "Needs review" }).isVisible();
-    const hasWithEo = await myWorkPanel.getByRole("region", { name: "Pending" }).isVisible();
-    check(hasReview || hasWithEo, "My work shows Needs review / Pending section for PM");
+    check((await myWorkPanel.getByRole("region", { name: "Needs review" }).count()) === 0, "My work hides Needs review while Spending is parked");
+    check((await myWorkPanel.getByRole("region", { name: "Pending" }).count()) === 0, "My work hides Pending while Spending is parked");
     check(await myWorkPanel.getByRole("region", { name: "Flagged items" }).isVisible(), "My work shows Flagged items section for PM");
     check((await myWorkPanel.getByRole("tab").count()) === 0, "My work has no tab bar");
     // Clicking an item opens it in an in-modal DetailsSheet without leaving My work.
@@ -255,7 +230,9 @@ async function main() {
       check(await settingsDlg.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `Settings dialog: ${tab} tab`);
     }
     await settingsDlg.getByRole("tab", { name: /^Configuration/ }).click();
-    check(await settingsDlg.getByText(/PM|EO/, { exact: false }).first().isVisible().catch(() => false), "Settings dialog: EO/PM email settings render");
+    check(await settingsDlg.getByText("App link", { exact: false }).first().isVisible().catch(() => false), "Settings dialog: App link renders");
+    check((await settingsDlg.getByText("Expenditure Officer", { exact: false }).count()) === 0, "Settings dialog: Spending EO setting hidden while parked");
+    check((await settingsDlg.getByText("Email notifications", { exact: false }).count()) === 0, "Settings dialog: Email notifications toggle hidden while parked");
     await settingsDlg.getByRole("button", { name: "Close Settings" }).click();
     await settingsDlg.waitFor({ state: "hidden", timeout: 5000 });
     check(!page.url().includes("#/settings"), "closing the Settings dialog does not navigate");
@@ -288,19 +265,16 @@ async function main() {
     check(/Decisions/.test(gateText), "gate deep link shows the decision trail");
 
     await page.goto(`${BASE}/?request=ex-408m-case`, { waitUntil: "networkidle" });
-    const reqDeepModal = page.locator(".gp-project-page");
-    await reqDeepModal.waitFor({ state: "visible", timeout: 20000 });
-    const reqDeep = reqDeepModal.locator(".gp-details-sheet");
-    await reqDeep.waitFor({ state: "visible", timeout: 20000 });
-    check(await reqDeep.getByText("Museum-grade glass", { exact: false }).first().isVisible(), "spending request deep link opens in Details Sheet with logged expenses");
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    check((await page.locator(".gp-project-page").count()) === 0, "standalone spending request deep link fails gracefully to Roadmap while parked");
 
-    // 4b. Flow-style deep link (?work=1&project=…&tab=spending&item=…) resolves: project modal on Spending, My hub behind it.
+    // 4b. Flow-style deep link (?work=1&project=…&tab=spending&item=…) falls back to Scope tab, My work behind it.
     await page.goto(`${BASE}/?work=1&project=prj-408&tab=spending&item=ex-408m-case`, { waitUntil: "networkidle" });
     await page.locator('.gp-tl[role="grid"]').waitFor({ state: "visible", timeout: 15000 });
     check(page.url().includes("work=1"), "?work=1 stays in the link");
     const flowModal = page.locator(".gp-project-page");
     await flowModal.waitFor({ state: "visible", timeout: 15000 });
-    check(/Spending/i.test(await flowModal.innerText()), "flow deep link opens the project modal on its Spending tab");
+    check(await flowModal.getByRole("button", { name: "New scope" }).isVisible(), "spending tab deep link falls back cleanly to Scope tab");
     await page.keyboard.press("Escape");
     const flowWork = page.getByRole("dialog", { name: "My work" });
     await flowWork.waitFor({ state: "visible", timeout: 10000 });
@@ -322,7 +296,7 @@ async function main() {
     const memberWork = page.getByRole("dialog", { name: "My work" });
     await memberWork.waitFor({ state: "visible", timeout: 10000 });
     check((await memberWork.getByRole("tab").count()) === 0, "member My work drops the 3-tab wall in favour of a flat list");
-    check(await memberWork.getByRole("button", { name: "Spending request" }).isVisible(), "member My work offers direct Spending request action");
+    check((await memberWork.getByRole("button", { name: "Spending request" }).count()) === 0, "member My work hides Spending request while parked");
     check((await memberWork.getByRole("button", { name: "Expense" }).count()) === 0, "member My work omits duplicate Expense action");
     check((await memberWork.getByRole("button", { name: "Log risk/issue" }).count()) === 0, "member My work omits Log risk/issue action");
     await shot(page, "member-roadmap-mywork-1440");
@@ -367,7 +341,8 @@ async function main() {
     await page.goto(`${BASE}/?role=member&project=prj-408&tab=spending`, { waitUntil: "networkidle" });
     const memberSpendModal = page.locator(".gp-project-page");
     await memberSpendModal.waitFor({ state: "visible", timeout: 15000 });
-    check((await memberSpendModal.getByRole("region", { name: "Budget plan" }).count()) === 0, "member view hides Budget plan chart");
+    check((await memberSpendModal.getByRole("tab", { name: /^Spending/ }).count()) === 0, "member spending deep link hides Spending tab");
+    check(await memberSpendModal.getByText("Central feature vitrines & plinths").isVisible(), "member spending deep link falls back to Scope");
 
     await page.goto(`${BASE}/?role=member&project=prj-sga&tab=raid`, { waitUntil: "networkidle" });
     const unassignedModal = page.locator(".gp-project-modal");

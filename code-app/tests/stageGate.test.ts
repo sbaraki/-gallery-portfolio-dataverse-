@@ -791,3 +791,63 @@ test("deliberate fast-tracking: allowOverlap permits overlapping dates with visi
   assert.ok(prog.warnings.some((w) => /fast-tracks/i.test(w)));
   assert.equal(programmeHealth(prog), "watch", "active fast-tracked phase surfaces as watch/at-risk");
 });
+
+test("Conditional Go unlocks phase N+1 while keeping unresolved Gate N conditions flagged", () => {
+  const pf = normalizePortfolio({
+    projects: [{ id: "P", name: "CondShow", galleryId: "G", type: ProjectType.Traveller, opening: "2027-06-01", closing: "2027-09-01" }],
+    phases: [
+      { id: "a", name: "Design", projectId: "P", type: PhaseType.DesignDevelopment, sequence: 1, start: "2027-01-04", end: "2027-01-29" },
+      { id: "b", name: "Implementation", projectId: "P", type: PhaseType.Implementation, sequence: 2, start: "2027-02-01", end: "2027-03-15" }
+    ],
+    gates: [
+      { id: "ga", name: "Design gate", label: "Gate 3", projectId: "P", phaseId: "a", due: "2027-01-29", status: GateStatus.Passed, decision: GateDecisionValue.Conditional, decisionDate: "2027-01-28", decisionBy: "Committee" },
+      { id: "gb", name: "Impl gate", label: "Gate 4", projectId: "P", phaseId: "b", due: "2027-03-15", status: GateStatus.Upcoming }
+    ],
+    gateCriteria: [
+      { id: "c1", name: "Lighting sign-off", gateId: "ga", status: CriterionStatus.Pending }
+    ]
+  });
+  const prog = planProject(pf.projects[0], indexPortfolio(pf), "2027-02-05");
+  assert.equal(prog.phases[0].assessment?.state, "conditional");
+  assert.equal(prog.phases[0].assessment?.open, true);
+  assert.equal(prog.phases[0].assessment?.tone, "warning");
+  assert.equal(prog.phases[1].locked, false, "Phase N+1 is unlocked after Conditional Go");
+  const startNext = setPhaseStatus(prog.phases[1], RecordStatus.InProgress);
+  assert.ok(startNext.ok, "team can log concurrent work in Phase N+1");
+  const openCond = openGateConditions(prog);
+  assert.equal(openCond.length, 1);
+  assert.equal(openCond[0].gate?.id, "ga");
+  assert.equal(openCond[0].assessment?.blockers.length, 1);
+});
+
+test("partial-phase travelling and permanent projects run cleanly without phantom overdue gates", () => {
+  const pf = normalizePortfolio({
+    projects: [
+      { id: "T", name: "Traveller", galleryId: "G", type: ProjectType.Traveller, opening: "2027-06-01", closing: "2027-09-01" },
+      { id: "Perm", name: "Permanent Rotation", galleryId: "G", type: ProjectType.Permanent, opening: "2027-06-01" }
+    ],
+    phases: [
+      { id: "t1", name: "Implementation", projectId: "T", type: PhaseType.Implementation, sequence: 1, start: "2027-04-01", end: "2027-05-15" },
+      { id: "t2", name: "Deinstall", projectId: "T", type: PhaseType.Deinstall, sequence: 2, start: "2027-09-02", end: "2027-09-15" },
+      { id: "p1", name: "Design", projectId: "Perm", type: PhaseType.DesignDevelopment, sequence: 1, start: "2027-02-01", end: "2027-03-15" },
+      { id: "p2", name: "Implementation", projectId: "Perm", type: PhaseType.Implementation, sequence: 2, start: "2027-03-16", end: "2027-05-15" }
+    ],
+    gates: [
+      { id: "gt1", name: "Implementation gate", label: "Gate 4", projectId: "T", phaseId: "t1", due: "2027-05-15", status: GateStatus.Upcoming },
+      { id: "gp1", name: "Design gate", label: "Gate 3", projectId: "Perm", phaseId: "p1", due: "2027-03-15", status: GateStatus.Upcoming },
+      { id: "gp2", name: "Implementation gate", label: "Gate 4", projectId: "Perm", phaseId: "p2", due: "2027-05-15", status: GateStatus.Upcoming }
+    ]
+  });
+  const localIx = indexPortfolio(pf);
+  const tProg = planProject(pf.projects[0], localIx, "2027-03-01");
+  assert.equal(tProg.phases[0].locked, false, "first phase of a mid-lifecycle traveller is unlocked");
+  assert.equal(tProg.currentGate?.gate?.id, "gt1");
+  assert.equal(tProg.opening?.atRisk, false);
+  assert.deepEqual(tProg.warnings, []);
+
+  const permProg = planProject(pf.projects[1], localIx, "2027-03-01");
+  assert.equal(permProg.phases.length, 2);
+  assert.equal(permProg.phases[0].locked, false);
+  assert.equal(permProg.phases[1].locked, true);
+  assert.deepEqual(permProg.warnings, []);
+});

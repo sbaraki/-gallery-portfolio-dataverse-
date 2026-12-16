@@ -3,8 +3,14 @@
  * Dataverse load diagnostics (orphan rows dropped, optional schema tables/columns missing).
  * Pure, unit-tested (tests/dataHealth.test.ts).
  */
+import { isDeliverableComplete } from "./choices.ts";
+import { isSubtaskDone } from "./components.ts";
+import { daysBetween } from "./dates.ts";
+import { isFinished } from "./list.ts";
+import { isOpenRaid } from "./project.ts";
+import { isSettled } from "./requirements.ts";
 import type { Programme } from "./stageGate.ts";
-import type { Collection, Project } from "./types.ts";
+import type { Collection, ISODay, Portfolio, Project } from "./types.ts";
 
 export interface LoadDiagnostics {
   /** Rows skipped at load because their parent record was inactive or unreadable. */
@@ -71,4 +77,136 @@ export function assessDataHealth(programmes: Programme[], load?: LoadDiagnostics
     skippedTables,
     hasIssues: warningCount > 0 || dropped > 0 || hasSchemaGaps
   };
+}
+
+export const STALE_PROJECT_DAYS = 14;
+
+export type HygieneKind = "overdue-gate" | "missing-opening" | "unassigned" | "stale";
+
+export interface HygieneItem {
+  kind: HygieneKind;
+  projectId: string;
+  projectName: string;
+  label: string;
+  detail: string;
+  target: { type: "project" | "gate"; id: string };
+}
+
+export interface WeeklyHygieneReport {
+  overdueGates: HygieneItem[];
+  missingOpenings: HygieneItem[];
+  unassignedItems: HygieneItem[];
+  staleProjects: HygieneItem[];
+  total: number;
+}
+
+/** Compute weekly-review hygiene signals for active (non-finished) projects so leads can triage from the Roadmap. */
+export function weeklyHygiene(data: Portfolio, programmes: Programme[], today: ISODay): WeeklyHygieneReport {
+  const activeProjects = new Map(data.projects.filter((p) => !isFinished(p)).map((p) => [p.id, p]));
+  const overdueGates: HygieneItem[] = [];
+  const missingOpenings: HygieneItem[] = [];
+  const unassignedItems: HygieneItem[] = [];
+  const staleProjects: HygieneItem[] = [];
+
+  for (const prog of programmes) {
+    const pr = activeProjects.get(prog.project.id);
+    if (!pr) continue;
+    const g = prog.currentGate?.gate;
+    const a = prog.currentGate?.assessment;
+    if (g && a && (a.state === "overdue" || a.state === "hold")) {
+      overdueGates.push({
+        kind: "overdue-gate",
+        projectId: pr.id,
+        projectName: pr.name,
+        label: g.name?.trim() || "Gate",
+        detail: a.state === "hold" ? "On hold" : `Overdue (${Math.abs(a.daysToDecision ?? 0)}d)`,
+        target: { type: "gate", id: g.id }
+      });
+    }
+    if (!pr.opening && prog.phases.length > 0) {
+      missingOpenings.push({
+        kind: "missing-opening",
+        projectId: pr.id,
+        projectName: pr.name,
+        label: pr.name,
+        detail: "Missing opening date",
+        target: { type: "project", id: pr.id }
+      });
+    }
+  }
+
+  // Unassigned active items (deliverables, open gate requirements, subtasks, open RAID)
+  const gateById = new Map(data.gates.map((g) => [g.id, g]));
+  const critById = new Map(data.gateCriteria.map((c) => [c.id, c]));
+  const unassignedByProject = new Map<string, number>();
+  const bumpUnassigned = (projectId: string) => {
+    if (!activeProjects.has(projectId)) return;
+    unassignedByProject.set(projectId, (unassignedByProject.get(projectId) ?? 0) + 1);
+  };
+  for (const c of data.gateCriteria) {
+    const g = gateById.get(c.gateId);
+    if (!g) continue;
+    const open = c.deliverableStatus !== undefined ? !isDeliverableComplete(c) : !isSettled(c);
+    if (open && !c.assignee?.trim()) bumpUnassigned(g.projectId);
+  }
+  for (const s of data.acceptanceCriteria) {
+    const parent = critById.get(s.requirementId);
+    const g = parent ? gateById.get(parent.gateId) : undefined;
+    if (g && !isSubtaskDone(s) && !s.assignee?.trim()) bumpUnassigned(g.projectId);
+  }
+  for (const r of data.raidItems) {
+    if (isOpenRaid(r) && !r.assignee?.trim()) bumpUnassigned(r.projectId);
+  }
+  for (const [projectId, count] of unassignedByProject) {
+    const pr = activeProjects.get(projectId)!;
+    unassignedItems.push({
+      kind: "unassigned",
+      projectId,
+      projectName: pr.name,
+      label: pr.name,
+      detail: `${count} unassigned item${count === 1 ? "" : "s"}`,
+      target: { type: "project", id: projectId }
+    });
+  }
+
+  // Stale active projects: projects with updates older than STALE_PROJECT_DAYS (or no updates while active/started)
+  const latestUpdateByProject = new Map<string, ISODay>();
+  for (const c of data.comments) {
+    const day = c.createdOn?.slice(0, 10);
+    if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
+    const prev = latestUpdateByProject.get(c.projectId);
+    if (!prev || day > prev) latestUpdateByProject.set(c.projectId, day);
+  }
+  for (const prog of programmes) {
+    const pr = activeProjects.get(prog.project.id);
+    if (!pr) continue;
+    const hasStarted = prog.phases.some((pl) => pl.phase.start && pl.phase.start <= today);
+    if (!hasStarted) continue;
+    const last = latestUpdateByProject.get(pr.id);
+    if (!last) {
+      staleProjects.push({
+        kind: "stale",
+        projectId: pr.id,
+        projectName: pr.name,
+        label: pr.name,
+        detail: "No updates logged yet",
+        target: { type: "project", id: pr.id }
+      });
+    } else {
+      const age = daysBetween(last, today);
+      if (age >= STALE_PROJECT_DAYS) {
+        staleProjects.push({
+          kind: "stale",
+          projectId: pr.id,
+          projectName: pr.name,
+          label: pr.name,
+          detail: `Last update ${age}d ago`,
+          target: { type: "project", id: pr.id }
+        });
+      }
+    }
+  }
+
+  const total = overdueGates.length + missingOpenings.length + unassignedItems.length + staleProjects.length;
+  return { overdueGates, missingOpenings, unassignedItems, staleProjects, total };
 }

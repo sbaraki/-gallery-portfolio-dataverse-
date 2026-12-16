@@ -7,11 +7,11 @@ then follow the doc links. When in doubt: run `npm run check` and keep every che
 
 One product: **the Exhibitions Roadmap** — a tactical Power Apps **code app** (`code-app/`, React + TypeScript + Fluent UI 9,
 built with Vite) over the `muse_` Dataverse tables, living in the `dataverse-pmo` solution (publisher `muse`) and
-released to PROD as a managed solution by `scripts/release.ps1`. Built primarily for one owner/PM managing a museum
-exhibition team: **features are locked** (polish and real-use fixes only; no feature bloat). The only active backlog
-item is Power BI reporting over Dataverse (`docs/roadmap.md`, `docs/reporting.md`). Home is the stage-gated **Roadmap**
-with a docked Project Drawer and My Work rail (direction and decisions: `docs/app-strategy.md`). The stage-gate rules
-live in `code-app/src/domain/stageGate.ts`.
+released to PROD as a managed solution by `scripts/release.ps1`. Currently in **v1 live pilot** — real-use friction
+fixes are prioritized, while Spending and Outlook email automation are parked behind `code-app/src/config/features.ts`
+and Power BI reporting (`docs/roadmap.md`, `docs/reporting.md`) is parked post-rollout. Home is the stage-gated **Roadmap**
+with a full-viewport Project Workspace, in-workspace Details Sheet, and My Work modal (direction and decisions:
+`docs/app-strategy.md`). The stage-gate rules live in `code-app/src/domain/stageGate.ts`.
 
 The schema (`schema/model.json`), seed data (`data/seed.json`), deploy/verify scripts (`scripts/*.ps1`) and the
 browser bridge (`tools/browser-bridge/`) are the data backbone. `code-app/src/dataverse.ts` is the create/update/
@@ -40,11 +40,11 @@ remove adapter; the sample adapter (`code-app/src/data/sources.ts`) follows the 
   schema, seed, code app push, solution import — merge the work into `main` and push `main` to origin.
   What runs in an environment must always be a commit on `origin/main`; never deploy from a side
   branch or a dirty working tree. (`scripts/release.ps1` enforces this.)
-- **Releasing to PROD is one command, on request.** PROD has a single user (the owner) until it is shared,
-  so "deploy to PROD" from the owner is the release authorization: run `./scripts/release.ps1` (DEV app push →
-  version bump → managed export → PROD stage-and-upgrade → readback → ledger commit). No separate review or
-  unpack step. Still never edit PROD directly, and still never run schema/seed/reset scripts against it —
-  the schema reaches PROD only inside the managed solution. Revisit this rule before PROD is shared with real users.
+- **Releasing to PROD requires DEV verification + readiness check.** PROD is transitioning to a shared multi-user
+  team: before running `./scripts/release.ps1` (DEV app push → version bump → managed export → PROD stage-and-upgrade →
+  readback → ledger commit), complete a clean DEV verification (`.\scripts\verify-env.ps1`) and confirm a current
+  PROD data backup / readiness check with the owner. Still never edit PROD directly, and still never run
+  schema/seed/reset scripts against it — the schema reaches PROD only inside the managed solution.
 - **Only touch the `dataverse-pmo` solution.** The DEV and PROD environments may host other work.
   Scripts and manual changes may create, change or delete only `dataverse-pmo` components (publisher `muse`,
   the `muse_` tables/choices, the Exhibitions Roadmap code app) and rows in those tables. If a change would

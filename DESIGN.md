@@ -204,7 +204,7 @@ Rules:
 - The Exhibition Catalog Surface & Hairline Rule. Pure paper-neutral surfaces (`#fafafa` page, `#f7f7f8` canvas, `#ffffff` work surfaces and timeline axis header with a `1.5px` `#18181b` bottom rule, `#f4f4f5` site bands, `#e9e9ec` soft hairlines, `#d4d4d8` structural hairlines) replace cool blue-grey chrome so the exhibition timeline reads like an authored museum catalog.
 - The Quiet Workspace Control Rule. High-density toolbar filters, segmented triage controls, and `LiveGrid` inputs stay borderless or softly tinted at rest (`control-quiet`) and reveal crisp strokes on hover/focus.
 - The Spreadsheet-First Workspace Rule. Data-dense management surfaces (Roadmap left table, Plan schedule grid, Settings tables) share one full-width 1px cell hairline language: sticky `--gp-canvas` column headers, slim 1-line summary strips, pinned `--gp-band` `<tfoot>` totals rows, explicit ✓/× inline cell editing (never saving on blur), keyboard row navigation, and toggleable conditional formatting (`Highlights`) paired with text/glyphs.
-- The Docked Record Rail Rule. The Roadmap is the single workspace; clicking a project opens the docked right-side record rail (Action Drawer, 440px default, frameless hairlines on white) for 1-click gate check-offs, open item resolution, inline quick-adds, and in-place drill-down into gates and phases, while cross-project rollups live in Power BI over Dataverse.
+- The Project Workspace & Slide-Over Sheet Rule. The Roadmap is the home surface; clicking a project opens a full-viewport **Project Workspace** (`.gp-project-page`) over the Roadmap with an in-workspace slide-over **Details Sheet** (`.gp-details-sheet`, `min(60%, 740px)`, `min-width: 460px`, full-width below `1024px`) for gates, phases, deliverables, and log items, while **My Work** opens as a mutually exclusive centered modal (`min(94vw, 920px)`). Cross-project reporting moves to Power BI over Dataverse post-rollout.
 Elevation:
 - Resting lift: `shadow2` (allowed on primary KPI tiles, hero header cards, and decision cards)
 - Floating: `shadow16` (popovers, menus, drawers, dialogs, drag chips)
@@ -217,13 +217,13 @@ Don't:
 - Don't use Communication Blue (#0f6cbd) for timeline phase bars or passive data—keep it exclusively for interactive actions, focus, and selection.
 - Phase bars take their type's hue (Idea development grey #71717a, Content development blue #2563eb, Design development green #1b7a43, Implementation orange #e06d06 with a #9a4700 ring, other phases grey #71717a); state is the treatment: current solid, done a pale tint, locked stripes, late solid with a crimson ring.
 - Don't turn dark mode on piecemeal; it is parked behind one flag in `code-app/src/main.tsx`.
-- Projects open in a docked, resizable right-side **Project Sidebar** (620–720 px default, resizable 480–960 px, with top horizontal Fluent 2 tabs for Overview, Plan, Project log, Spending, and Team) so the Roadmap stays live underneath; sub-records (Gates, Phases, Spending requests, and RAID items) drill in-place inside that sidebar (or open in a compact Inspector drawer when opened standalone from the Roadmap or other screens) so you never lose your place; centered Dialogs are reserved strictly for explicit action forms and confirmations (Cancel left, Primary right).
+- Projects open in a full-viewport **Project Workspace** (`.gp-project-page`, with top horizontal Fluent 2 tabs for Scope and Log — plus Spending when enabled — and a Team trigger) so sub-records (Gates, Phases, Deliverables, Log items, and Team) drill in-place inside `.gp-details-sheet` without stacking modals; **My Work** opens in a mutually exclusive centered modal (`.gp-mywork-dialog`) so laptop viewports (`1366×768`, `1440×900`) are never crushed by double rails; centered Dialogs are reserved strictly for explicit action forms and confirmations (Cancel left, Primary right).
 - Don't save text on blur: typing in place has explicit Save/Add and Cancel (Enter saves, Escape cancels) via `InlineText` or `LiveGrid`.
 Do:
 - Do take every colour through the `--gp-*` aliases in `styles.css`; add a new alias before adding a new value.
 - Do tailor surface warmth, spacing density, and quiet border treatments on Fluent toolbars, tabs, dropdowns, and `LiveGrid` cells so high-density workspaces feel effortless (Asana/Notion craft bar).
-- Do keep Gallery Amethyst (#7a5bb5) for the public run and opening/closing milestones only.
-- Do use Marigold Ink (#8a5b00) and Gallery Amethyst Ink (#5e4389) for amber and violet text.
+- Do keep Gallery Amethyst (#5b3a9e) for the public run and opening/closing milestones only.
+- Do use Marigold Ink (#854d0e) and Gallery Amethyst Ink (#45297c) for amber and violet text.
 - Do pair every status colour with a glyph or a word, and give custom marks an `aria-label`.
 - Do draw a gate with the Gate Mark component, never an ad-hoc icon.
 - Do keep tooltips Fluent everywhere except dense timeline marks, which keep native `title` attributes for performance — never both on one element.

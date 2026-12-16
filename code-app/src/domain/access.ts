@@ -118,8 +118,10 @@ const ADMIN_PATCH_FIELDS: Record<string, string[]> = {
 const MEMBER_WRITABLE_COLLECTIONS = new Set(["raidItems", "expenses", "expenseLines", "comments", "gateCriteria", "acceptanceCriteria", "milestones"]);
 const MEMBER_NO_CREATE_COLLECTIONS = new Set(["gateCriteria", "milestones"]);
 
-/** Collections a member may touch only on these fields: gate requirement rows (reference links and success criteria). */
+/** Collections a member may touch only on these fields: gate requirement rows (reference links and success criteria),
+ *  plus deliverable lifecycle status on Scope deliverable rows (`deliverableStatus !== undefined`). */
 const MEMBER_LINK_ONLY: Record<string, string[]> = { gateCriteria: ["documentUrl", "description"] };
+const MEMBER_DELIVERABLE_FIELDS = new Set(["documentUrl", "description", "deliverableStatus", "status", "reviewedOn", "reviewedBy"]);
 
 /** May this person make this change? Customizer can do everything; Admin runs governance without touching
  *  setup or master schedule; Member works on assigned projects and never deletes shared tables. */
@@ -145,6 +147,12 @@ export function mayApply(role: Role, data: Portfolio, change: Pick<Changes, "pat
   if ((change.removes ?? []).length) return false;
   for (const p of change.patches) {
     if (!MEMBER_WRITABLE_COLLECTIONS.has(p.collection)) return false;
+    if (p.collection === "gateCriteria") {
+      const existing = data.gateCriteria.find((c) => c.id === p.id);
+      const allowed = existing?.deliverableStatus !== undefined ? MEMBER_DELIVERABLE_FIELDS : new Set(MEMBER_LINK_ONLY.gateCriteria);
+      if (!Object.keys(p.set).every((k) => allowed.has(k))) return false;
+      continue;
+    }
     const fields = MEMBER_LINK_ONLY[p.collection];
     if (fields && !Object.keys(p.set).every((k) => fields.includes(k))) return false;
   }

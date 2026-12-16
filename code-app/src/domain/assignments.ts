@@ -70,7 +70,12 @@ export interface Assignment {
 }
 
 /** Every assignment in the portfolio's current projects (finished projects are left out), soonest due first. */
-export function assignments(data: Portfolio, programmes: Programme[], today: ISODay): Assignment[] {
+export function assignments(
+  data: Portfolio,
+  programmes: Programme[],
+  today: ISODay,
+  opts?: { includeSpending?: boolean }
+): Assignment[] {
   const out: Assignment[] = [];
   const live = new Map(data.projects.filter((p) => !isFinished(p)).map((p) => [p.id, p]));
   const late = (due: ISODay | undefined, state: AssignmentState) => !!due && state !== "done" && due < today;
@@ -162,34 +167,37 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
     });
   }
 
-  const expByProject = new Map<string, Expense[]>();
-  for (const e of data.expenses) {
-    if (!live.has(e.projectId)) continue;
-    const list = expByProject.get(e.projectId);
-    if (list) list.push(e);
-    else expByProject.set(e.projectId, [e]);
-  }
-  const budgetByProject = new Map(
-    [...live.values()].map((pr) => [pr.id, budgetOf(pr.budget, expByProject.get(pr.id) ?? [])])
-  );
+  const includeSpending = opts?.includeSpending ?? true;
+  if (includeSpending) {
+    const expByProject = new Map<string, Expense[]>();
+    for (const e of data.expenses) {
+      if (!live.has(e.projectId)) continue;
+      const list = expByProject.get(e.projectId);
+      if (list) list.push(e);
+      else expByProject.set(e.projectId, [e]);
+    }
+    const budgetByProject = new Map(
+      [...live.values()].map((pr) => [pr.id, budgetOf(pr.budget, expByProject.get(pr.id) ?? [])])
+    );
 
-  for (const e of data.expenses) {
-    const pr = live.get(e.projectId);
-    if (!pr) continue;
-    const st = stageOf(e);
-    const state: AssignmentState = st === "approved" ? "done" : st === "returned" ? "returned" : "review";
-    const pb = budgetByProject.get(pr.id)!;
-    const amount = e.amount ?? 0;
-    out.push({
-      key: "exp:" + e.id, kind: "request", name: e.name, owner: e.assignee, projectId: pr.id, project: pr.name,
-      partOf: e.reference, due: undefined, state, status: STAGE_LABEL[st], overdue: false,
-      amount,
-      overBudget: pb.budget > 0 && st !== "approved" && amount > pb.remaining,
-      waitingDays: waitingDays(e, today),
-      stale: isStale(e, today),
-      submittedOn: e.submittedOn ?? e.date,
-      target: { type: "project", id: pr.id, tab: "spending", item: e.id }
-    });
+    for (const e of data.expenses) {
+      const pr = live.get(e.projectId);
+      if (!pr) continue;
+      const st = stageOf(e);
+      const state: AssignmentState = st === "approved" ? "done" : st === "returned" ? "returned" : "review";
+      const pb = budgetByProject.get(pr.id)!;
+      const amount = e.amount ?? 0;
+      out.push({
+        key: "exp:" + e.id, kind: "request", name: e.name, owner: e.assignee, projectId: pr.id, project: pr.name,
+        partOf: e.reference, due: undefined, state, status: STAGE_LABEL[st], overdue: false,
+        amount,
+        overBudget: pb.budget > 0 && st !== "approved" && amount > pb.remaining,
+        waitingDays: waitingDays(e, today),
+        stale: isStale(e, today),
+        submittedOn: e.submittedOn ?? e.date,
+        target: { type: "project", id: pr.id, tab: "spending", item: e.id }
+      });
+    }
   }
 
   return out.sort(byDue);
@@ -197,7 +205,7 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
 
 /** A gate's status in one word, as its mark says it. */
 const GATE_STATUS: Record<GateState, string> = {
-  passed: "Passed", conditional: "Passed", hold: "On hold", failed: "Sent back", overdue: "Overdue", "due-soon": "Upcoming", "in-review": "Upcoming", upcoming: "Upcoming"
+  passed: "Passed", conditional: "Conditional", hold: "On hold", failed: "Sent back", overdue: "Overdue", "due-soon": "Upcoming", "in-review": "Upcoming", upcoming: "Upcoming"
 };
 
 /** Soonest due first; undated items last (sorted oldest submittedOn first); then by project and name. */

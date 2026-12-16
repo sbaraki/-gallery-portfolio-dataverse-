@@ -1,6 +1,7 @@
 /** Settings → Configuration → Email notifications toggle (Customizer-only, off by default) & App link. */
 import { Button, Field, Input, Switch } from "@fluentui/react-components";
 import { useEffect, useState } from "react";
+import { FEATURES } from "../config/features.ts";
 import { emailNotificationsEnabled, saveSetting, SETTING, settingOf } from "../domain/emailApproval.ts";
 import { tempId } from "../data/store.ts";
 import type { Ctx } from "./ctx.ts";
@@ -26,26 +27,28 @@ export function NotificationSettings({ ctx }: { ctx: Ctx }) {
 
   return (
     <>
-      <div className="gp-cfg-row">
-        <div className="gp-cfg-info">
-          <div className="gp-cfg-label">Email notifications</div>
-          <div className="gp-muted gp-small">
-            Off by default. Turn on to send automatic assignment and spending decision emails.
+      {FEATURES.emailAutomation && (
+        <div className="gp-cfg-row">
+          <div className="gp-cfg-info">
+            <div className="gp-cfg-label">Email notifications</div>
+            <div className="gp-muted gp-small">
+              Off by default. Turn on to send automatic assignment and spending decision emails.
+            </div>
+          </div>
+          <div className="gp-cfg-control">
+            {!customizer ? (
+              <span className="gp-cfg-roval">{enabled ? "On" : "Off"}</span>
+            ) : (
+              <Switch
+                checked={enabled}
+                label={enabled ? "On" : "Off"}
+                aria-label="Enable email notifications"
+                onChange={(_, d) => toggleEmail(d.checked)}
+              />
+            )}
           </div>
         </div>
-        <div className="gp-cfg-control">
-          {!customizer ? (
-            <span className="gp-cfg-roval">{enabled ? "On" : "Off"}</span>
-          ) : (
-            <Switch
-              checked={enabled}
-              label={enabled ? "On" : "Off"}
-              aria-label="Enable email notifications"
-              onChange={(_, d) => toggleEmail(d.checked)}
-            />
-          )}
-        </div>
-      </div>
+      )}
 
       <div className="gp-cfg-row">
         <div className="gp-cfg-info">

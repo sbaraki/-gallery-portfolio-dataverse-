@@ -12,6 +12,7 @@
  *  #/project/<id>[/tab] and #/my-work open the Project Sidebar / My Work over the Roadmap.
  *  Filters ride along as f.site / f.gallery / f.project / f.mine / f.attention. */
 import { useCallback, useEffect, useState } from "react";
+import { FEATURES, type FeatureFlags } from "../config/features.ts";
 import type { AssignmentTarget } from "../domain/assignments.ts";
 
 export interface RouteFilter { site?: string; gallery?: string; project?: string; mine?: boolean; attention?: boolean }
@@ -159,6 +160,33 @@ export function withOpen(r: Route, select: Open | undefined, replace = false): R
     return { ...rest, select: { ...prev, inspect: select } } as Route;
   }
   return { ...rest, select } as Route;
+}
+
+/** Normalize a route against active feature flags so deep links to parked features fail gracefully. */
+export function sanitizeRoute(r: Route, features: FeatureFlags = FEATURES): Route {
+  if (features.spending || !r.select) return r;
+  const s = r.select;
+  if (s.type === "request") {
+    const { select: _s, ...rest } = r;
+    return rest as Route;
+  }
+  if (s.type === "project") {
+    const tab = s.tab === "spending" ? "plan" : s.tab;
+    const inspect = s.inspect?.type === "request" ? undefined : s.inspect;
+    const item = s.tab === "spending" ? undefined : s.item;
+    if (tab === s.tab && inspect === s.inspect && item === s.item) return r;
+    return {
+      ...r,
+      select: {
+        type: "project",
+        id: s.id,
+        ...(tab ? { tab } : {}),
+        ...(item ? { item } : {}),
+        ...(inspect ? { inspect } : {})
+      }
+    };
+  }
+  return r;
 }
 
 /** Close only the drilled-in sub-inspector, preserving the open Project Sidebar behind it. */

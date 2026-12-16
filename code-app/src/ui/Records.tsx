@@ -5,6 +5,7 @@
 import { Button, Dialog, DialogSurface, DialogTitle, Tooltip } from "@fluentui/react-components";
 import { ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Dismiss20Regular, Edit16Regular, Folder16Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { FEATURES } from "../config/features.ts";
 import { tempId } from "../data/store.ts";
 import { buildNonWorkingSet } from "../domain/dates.ts";
 import { canLogExpenses, isAwaiting, nextReference, projectChecklistOptions, projectView, spentOf } from "../domain/project.ts";
@@ -83,6 +84,9 @@ export function RecordInspectorBody({
     ? projectView(data, parentProject, today)
     : undefined;
 
+  if (sub.type === "request" && !FEATURES.spending) {
+    return <p className="gp-muted">Spending is not enabled in this release.</p>;
+  }
   if (sub.type === "request" && expense && reqProjectView) {
     if (expEdit) {
       return (
@@ -288,9 +292,9 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       );
     }
 
-    const inferredSubTab: ProjectTab = open.type === "request" ? "spending" : open.type === "raid" ? "raid" : "plan";
+    const inferredSubTab: ProjectTab = FEATURES.spending && open.type === "request" ? "spending" : open.type === "raid" ? "raid" : "plan";
     const rawTab = open.type === "project" ? (open.tab ?? "plan") : inferredSubTab;
-    const activeTab: ProjectTab = rawTab === "spending" || rawTab === "raid" ? rawTab : "plan";
+    const activeTab: ProjectTab = (FEATURES.spending && rawTab === "spending") || rawTab === "raid" ? rawTab : "plan";
 
     const view = projectView(data, project, today, programme.end);
     const approvedRequests = view.expenses.filter(canLogExpenses);

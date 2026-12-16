@@ -6,6 +6,7 @@
  *  3. The EO replies in the PM's mailbox. When the approval arrives, the PM records it (optionally attaching the
  *     EO's email now or later), and the requester is emailed the decision as the PM.
  *  4. Returning a request requires a note and emails the requester so they can edit and resubmit. */
+import { FEATURES } from "../config/features.ts";
 import {
   SETTING, attachApprovalFile, decisionNotice, emailNotificationsEnabled, eoUser, forApprovalEmail, isSpendingPm,
   markDrafted, recordEoApproval, returnRequest, settingOf
@@ -57,7 +58,8 @@ async function markSentToEo(ctx: Ctx, e: Expense, successToast: string): Promise
 }
 
 /** Send the "FOR APPROVAL" email directly to the EO from the PM's own Outlook mailbox, and mark the request With EO. */
-export async function sendEoEmail(ctx: Ctx, e: Expense, note?: string): Promise<boolean> {
+export async function sendEoEmail(ctx: Ctx, e: Expense, note?: string, emailAutomation = FEATURES.emailAutomation): Promise<boolean> {
+  if (!emailAutomation) { ctx.toast("Email automation is disabled.", "warning"); return false; }
   if (!isPm(ctx)) { ctx.toast("Only the PM can send EO approval emails.", "warning"); return false; }
   if (!ctx.source.mail) { ctx.toast("Outlook isn't connected.", "error"); return false; }
   let m: Awaited<ReturnType<typeof forApprovalDraft>>;
@@ -84,7 +86,7 @@ export interface EoApprovalExtras { approvedDate?: ISODay; budgetReference?: str
 
 /** Approve, recording the EO's emailed approval: attaches the file first if provided, records the decision,
  *  and emails the requester. */
-export async function approveEo(ctx: Ctx, e: Expense, budget: Budget, extras: EoApprovalExtras): Promise<boolean> {
+export async function approveEo(ctx: Ctx, e: Expense, budget: Budget, extras: EoApprovalExtras, emailAutomation = FEATURES.emailAutomation): Promise<boolean> {
   if (!isPm(ctx)) { ctx.toast("Only the PM can record EO approvals.", "warning"); return false; }
   const name = extras.file?.name;
   const out = recordEoApproval(e, budget, {
@@ -109,7 +111,7 @@ export async function approveEo(ctx: Ctx, e: Expense, budget: Budget, extras: Eo
     ctx.apply(`${e.name}: approved by ${approved.decisionBy}`, out, "admin", { final: true, unchecked: !!name, onDone: resolve })
   );
   if (!ok) return false;
-  await notifyRequester(ctx, approved, { approved: true, budgetReference: extras.budgetReference, note: extras.note });
+  await notifyRequester(ctx, approved, { approved: true, budgetReference: extras.budgetReference, note: extras.note }, emailAutomation);
   return true;
 }
 
@@ -132,7 +134,7 @@ export async function attachEoApproval(ctx: Ctx, e: Expense, file: File): Promis
 }
 
 /** Return a request to its requester, with the reason why; the requester is emailed the decision. */
-export async function returnOf(ctx: Ctx, e: Expense, budget: Budget, note?: string): Promise<boolean> {
+export async function returnOf(ctx: Ctx, e: Expense, budget: Budget, note?: string, emailAutomation = FEATURES.emailAutomation): Promise<boolean> {
   if (!isPm(ctx)) { ctx.toast("Only the PM can return spending requests.", "warning"); return false; }
   const out = returnRequest(e, budget, { by: ctx.user ?? "PM", at: new Date().toISOString(), note });
   if (!out.ok) { ctx.toast(out.reason, "warning"); return false; }
@@ -141,7 +143,7 @@ export async function returnOf(ctx: Ctx, e: Expense, budget: Budget, note?: stri
     ctx.apply(`${e.name}: returned`, out, "admin", { onDone: resolve })
   );
   if (!ok) return false;
-  await notifyRequester(ctx, returned, { approved: false, note });
+  await notifyRequester(ctx, returned, { approved: false, note }, emailAutomation);
   return true;
 }
 
@@ -173,7 +175,8 @@ export async function viewApproval(ctx: Ctx, e: Expense): Promise<void> {
 
 /** Email the requester their request's decision, as the signed-in PM. Best-effort: the decision stands even when
  *  the email can't go. */
-async function notifyRequester(ctx: Ctx, e: Expense, d: { approved: boolean; budgetReference?: string; note?: string }): Promise<void> {
+async function notifyRequester(ctx: Ctx, e: Expense, d: { approved: boolean; budgetReference?: string; note?: string }, emailAutomation = FEATURES.emailAutomation): Promise<void> {
+  if (!emailAutomation) return;
   if (!emailNotificationsEnabled(ctx.data.settings ?? [])) return;
   const m = decisionNotice(e, projectName(ctx, e), requesterOf(ctx, e), {
     approved: d.approved, by: ctx.user ?? "PM", note: d.note, budgetReference: d.budgetReference,

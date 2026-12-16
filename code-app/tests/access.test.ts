@@ -148,3 +148,28 @@ test("teamUsers returns only the project's members resolved against the director
   assert.deepEqual(teamUsers(data, dir, "p3"), [{ id: "m4", name: "Marcus Webb" }], "falls back when a member has no directory row");
   assert.deepEqual(teamUsers(data, dir, "missing"), []);
 });
+
+test("members can update deliverable status on assigned projects, but never confirm gate requirements", async () => {
+  const { mayApply } = await import("../src/domain/access.ts");
+  const { normalizePortfolio } = await import("../src/domain/types.ts");
+  const { DeliverableStatus } = await import("../src/domain/choices.ts");
+  const { setDeliverableStatus } = await import("../src/domain/components.ts");
+  const d = normalizePortfolio({
+    projects: data.projects, projectMembers: members,
+    phases: [{ id: "ph1", name: "Ph", projectId: "p1" }, { id: "ph3", name: "Ph3", projectId: "p3" }],
+    gates: [{ id: "g1", name: "G1", phaseId: "ph1", projectId: "p1" }, { id: "g3", name: "G3", phaseId: "ph3", projectId: "p3" }],
+    gateCriteria: [
+      { id: "del1", name: "Crate build", gateId: "g1", status: 0, deliverableStatus: DeliverableStatus.Open },
+      { id: "del3", name: "Other show", gateId: "g3", status: 0, deliverableStatus: DeliverableStatus.Open },
+      { id: "req1", name: "Gate req", gateId: "g1", status: 0 }
+    ]
+  } as never);
+  const okOut = setDeliverableStatus(d.gateCriteria[0], DeliverableStatus.InProgress, { by: "Avery Chen", today: "2026-12-16" });
+  assert.ok(okOut.ok);
+  assert.ok(mayApply("member", d, okOut, avery, "member"), "assigned member can update deliverable status");
+  const otherOut = setDeliverableStatus(d.gateCriteria[1], DeliverableStatus.InProgress, { by: "Avery Chen", today: "2026-12-16" });
+  assert.ok(otherOut.ok);
+  assert.ok(!mayApply("member", d, otherOut, avery, "member"), "member cannot update deliverable on unassigned project");
+  const reqPatch = { patches: [{ collection: "gateCriteria" as const, id: "req1", set: { status: 1 }, prev: {} }], creates: [] };
+  assert.ok(!mayApply("member", d, reqPatch, avery, "member"), "member still cannot mark formal gate requirement Met");
+});

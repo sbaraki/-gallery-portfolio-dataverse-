@@ -8,6 +8,7 @@ import {
   Delete16Regular, Dismiss16Regular, Dismiss20Regular, Edit16Regular
 } from "@fluentui/react-icons";
 import { Fragment, useMemo, useState } from "react";
+import { FEATURES } from "../config/features.ts";
 import { KEY_DATE_TYPE_LABEL, KeyDateType, keyDateKind } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { isFinished } from "../domain/list.ts";
@@ -149,9 +150,9 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
 
             {tab === "email" && (
               <div className="gp-config-stack">
-                <section className="gp-panel gp-panel-flush" aria-label="Email and notifications">
+                <section className="gp-panel gp-panel-flush" aria-label="Configuration">
                   <div className="gp-cfg-rows">
-                    <SpendingSettings ctx={ctx} />
+                    {FEATURES.spending && <SpendingSettings ctx={ctx} />}
                     <NotificationSettings ctx={ctx} />
                   </div>
                 </section>

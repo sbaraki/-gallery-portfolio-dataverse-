@@ -1,6 +1,7 @@
 /** The "you've been assigned" email (domain/assignmentMail.ts): sent as the signed-in user once the change that
  *  assigned the work has saved, so an email never describes work that didn't land. Sample mode logs it instead
  *  (data/sampleMail.ts). Failures are reported, never thrown: the assignment itself is already saved. */
+import { FEATURES } from "../config/features.ts";
 import { isEmail } from "../domain/approvalRecord.ts";
 import { assignmentNotices } from "../domain/assignmentMail.ts";
 import { emailNotificationsEnabled, SETTING, settingOf } from "../domain/emailApproval.ts";
@@ -30,6 +31,7 @@ export interface NotifyReport {
 
 export async function notifyAssignees(input: NotifyInput, change: Changes): Promise<NotifyReport> {
   const report: NotifyReport = { told: [], failed: [], noEmail: [] };
+  if (!FEATURES.emailAutomation) return report;
   if (!input.mail) return report;
   if (!emailNotificationsEnabled(input.data.settings ?? [])) return report;
   const dev = await input.mail.dev().catch(() => false);

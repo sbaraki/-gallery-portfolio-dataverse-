@@ -192,3 +192,12 @@ test("capacityTimeline: groups person-owned assignments across -3..+6 months", (
   assert.equal(tl.months.find((m) => m.month === "2027-02")?.owners[0]?.name, "Ben Ode");
   assert.ok(tl.totalInWindow >= 2, "only in-window assignments counted");
 });
+
+test("assignments: includeSpending=false omits spending requests cleanly for parked v1 mode", () => {
+  const d = small();
+  const list = assignments(d, plan(d), TODAY, { includeSpending: false });
+  assert.ok(!list.some((x) => x.kind === "request"), "no spending request assignments");
+  assert.ok(list.some((x) => x.kind === "requirement"));
+  assert.ok(list.some((x) => x.kind === "raid"));
+  assert.equal(assignmentCounts(list).review, 0);
+});
