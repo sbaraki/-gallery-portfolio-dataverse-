@@ -4505,6 +4505,44 @@ button.gp-req-raidlink.is-closed {
   font-size: 11.5px;
   color: var(--gp-muted);
 }
+.gp-wp-ind-btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--gp-r-sm);
+  padding: 1px 5px;
+  margin-left: -5px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 100ms ease, border-color 100ms ease, color 100ms ease;
+}
+.gp-wp-ind-btn:hover {
+  background: var(--gp-hover);
+  border-color: var(--gp-line-soft);
+  color: var(--gp-ink);
+}
+.gp-wp-ind-btn:focus-visible,
+.gp-wp-due-btn:focus-visible {
+  outline: 2px solid var(--gp-brand);
+  outline-offset: 1px;
+}
+.gp-wp-due-btn {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.gp-wp-due-btn:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .gp-workplan-table .gp-wp-col-owner {
   width: 1%;
   max-width: 148px;

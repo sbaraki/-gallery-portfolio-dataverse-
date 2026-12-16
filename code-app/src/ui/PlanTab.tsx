@@ -19,7 +19,7 @@ import {
   deliverableStatusOf
 } from "../domain/choices.ts";
 import {
-  addDeliverable, effectiveDueOf, isSubtaskDone, isWorkplanItemOpen,
+  addDeliverable, assignDeliverable, effectiveDueOf, isSubtaskDone, isWorkplanItemOpen,
   nextWorkplanCode, setDeliverableStatus, subtasksOf
 } from "../domain/components.ts";
 import { tempId } from "../data/store.ts";
@@ -28,6 +28,7 @@ import { matchesSearch, pageOf, SEARCH_FROM, TABLE_PAGE } from "../domain/list.t
 import { itemUpdates } from "../domain/project.ts";
 import { parseSuccessCriteriaItems, type Actor } from "../domain/requirements.ts";
 import { sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { assignableNames } from "../domain/setup.ts";
 import type { AcceptanceCriterion, Gate, GateRequirement, Project, User } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { FindBox, ItemLink, money, Person, ShowAll, useShowAll } from "./bits.tsx";
@@ -165,9 +166,10 @@ export function PlanTab({
   const [localSearch, setLocalSearch] = useState("");
   const search = onSearch ? (propSearch ?? "") : localSearch;
   const setSearch = onSearch ?? setLocalSearch;
-  const [sort, setSort] = useState<WorkplanSort>("build");
+  const [sort, setSort] = useState<WorkplanSort>("phase");
   const [foldedGroups, setFoldedGroups] = useState<Record<string, boolean>>({});
   const [phaseDrafts, setPhaseDrafts] = useState<Record<string, string>>({});
+  const team = useMemo(() => assignableNames(data, project.id), [data, project.id]);
 
   const phases = programme.phases;
   const gatedPhases = useMemo(
@@ -314,7 +316,7 @@ export function PlanTab({
       if (groupedBy === "build") {
         const route = row.item.buildRoute ?? UNASSIGNED_ROUTE_KEY;
         key = String(route);
-        label = route === UNASSIGNED_ROUTE_KEY ? "Unassigned build plan" : (BUILD_ROUTE_LABEL[route] ?? "Other");
+        label = route === UNASSIGNED_ROUTE_KEY ? "Build plan TBD" : (BUILD_ROUTE_LABEL[route] ?? "Other");
       } else {
         const who = row.item.assignee?.trim() ?? "";
         key = who || "__unassigned__";
@@ -386,7 +388,7 @@ export function PlanTab({
                   iconPosition="after"
                   className={"gp-scope-menu-btn" + (phaseFilter ? " is-active" : "")}
                 >
-                  Phase tasks: {activePhaseName ?? "All"}
+                  Subtasks in phase: {activePhaseName ?? "All"}
                 </Button>
               </MenuTrigger>
               <MenuPopover>
@@ -406,17 +408,6 @@ export function PlanTab({
           )}
 
           <div className="gp-tab-head-acts gp-tab-filters-end">
-            {admin && gatedPhases.length > 0 && (
-              <Button
-                size="small"
-                appearance="subtle"
-                className={"gp-scope-menu-btn" + (sort === "phase" ? " is-active" : "")}
-                aria-pressed={sort === "phase"}
-                onClick={() => setSort((cur) => (cur === "phase" ? "build" : "phase"))}
-              >
-                Plan by phase
-              </Button>
-            )}
             {(allRows.length > 0 || gatedPhases.length > 0) && (
               <Menu positioning="below-end">
                 <MenuTrigger disableButtonEnhancement>
@@ -467,10 +458,18 @@ export function PlanTab({
                   <tr>
                     <th className="gp-wp-col-status">Status</th>
                     <th>Scope</th>
-                    <th className="gp-col-md gp-wp-col-spo">SPO</th>
+                    <th className="gp-col-md gp-wp-col-spo">
+                      <Tooltip content="SharePoint Online document" relationship="description">
+                        <span>SPO</span>
+                      </Tooltip>
+                    </th>
                     {showOwner && <th className="gp-col-lg gp-wp-col-owner">Owner</th>}
                     {showBuildRoute && <th className="gp-col-md gp-wp-col-route">Build plan</th>}
-                    <th className="gp-col-md gp-wp-col-fy">FY</th>
+                    <th className="gp-col-md gp-wp-col-fy">
+                      <Tooltip content="Fiscal year" relationship="description">
+                        <span>FY</span>
+                      </Tooltip>
+                    </th>
                     <th className="gp-col-num gp-wp-col-est">Estimate</th>
                     <th className="gp-col-date">Due</th>
                     <th className="gp-col-act" aria-label="Actions" />
@@ -510,6 +509,7 @@ export function PlanTab({
                           key={row.item.id}
                           ctx={ctx}
                           row={row}
+                          team={team}
                           run={run}
                           showBuildRoute={showBuildRoute}
                           showOwner={showOwner}
@@ -545,6 +545,7 @@ export function PlanTab({
                       key={row.item.id}
                       ctx={ctx}
                       row={row}
+                      team={team}
                       run={run}
                       showBuildRoute={showBuildRoute}
                       showOwner={showOwner}
@@ -552,22 +553,24 @@ export function PlanTab({
                     />
                   ))}
                 </tbody>
-                <tfoot>
-                  <tr>
-                    <td />
-                    <td className="gp-wp-foot-count">
-                      {visibleRows.length} {visibleRows.length === 1 ? "item" : "items"}
-                      {visibleOpenCount > 0 && <span className="gp-muted"> · {visibleOpenCount} open</span>}
-                    </td>
-                    <td className="gp-col-md" />
-                    {showOwner && <td className="gp-col-lg" />}
-                    {showBuildRoute && <td className="gp-col-md" />}
-                    <td className="gp-col-md" />
-                    <td className="gp-col-num gp-num gp-wp-col-est">{visibleEstimateTotal > 0 ? money(visibleEstimateTotal) : ""}</td>
-                    <td className="gp-col-date" />
-                    <td className="gp-col-act" />
-                  </tr>
-                </tfoot>
+                {(more > 0 || visibleEstimateTotal > 0) && (
+                  <tfoot>
+                    <tr>
+                      <td />
+                      <td className="gp-wp-foot-count">
+                        {visibleRows.length} {visibleRows.length === 1 ? "item" : "items"}
+                        {visibleOpenCount > 0 && <span className="gp-muted"> · {visibleOpenCount} open</span>}
+                      </td>
+                      <td className="gp-col-md" />
+                      {showOwner && <td className="gp-col-lg" />}
+                      {showBuildRoute && <td className="gp-col-md" />}
+                      <td className="gp-col-md" />
+                      <td className="gp-col-num gp-num gp-wp-col-est">{visibleEstimateTotal > 0 ? money(visibleEstimateTotal) : ""}</td>
+                      <td className="gp-col-date" />
+                      <td className="gp-col-act" />
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
             <ShowAll more={more} total={visibleRows.length} onShow={onShowAll} />
@@ -602,9 +605,10 @@ export function PlanTab({
 
 /* ----------------------------------------------------- Scope table row */
 
-function ScopeTableRow({ ctx, row, run, showBuildRoute, showOwner, selected }: {
+function ScopeTableRow({ ctx, row, team, run, showBuildRoute, showOwner, selected }: {
   ctx: Ctx;
   row: ScopeRowData;
+  team: string[];
   run: Run;
   showBuildRoute: boolean;
   showOwner: boolean;
@@ -657,7 +661,14 @@ function ScopeTableRow({ ctx, row, run, showBuildRoute, showOwner, selected }: {
         {(taskTotal > 0 || updatesCount > 0) && (
           <div className="gp-td-sub gp-wp-indicators">
             {taskTotal > 0 && (
-              <span className="gp-wp-ind"><TaskListLtrRegular fontSize={14} aria-hidden="true" /> {taskDone}/{taskTotal}</span>
+              <button
+                type="button"
+                className="gp-wp-ind gp-wp-ind-btn"
+                onClick={openDetail}
+                aria-label={`Open ${taskTotal} subtasks for ${r.name} (${taskDone} complete)`}
+              >
+                <TaskListLtrRegular fontSize={14} aria-hidden="true" /> {taskDone}/{taskTotal}
+              </button>
             )}
             {updatesCount > 0 && (
               <span className="gp-wp-ind"><Comment16Regular fontSize={14} aria-hidden="true" /> {updatesCount}</span>
@@ -717,7 +728,14 @@ function ScopeTableRow({ ctx, row, run, showBuildRoute, showOwner, selected }: {
 
       {showOwner && (
         <td className="gp-col-lg gp-wp-col-owner">
-          {r.assignee ? <Person name={r.assignee} users={ctx.users} size={16} className="gp-muted" /> : <span className="gp-muted">—</span>}
+          <AssignMenu
+            value={r.assignee}
+            team={team}
+            users={ctx.users}
+            canAssign={admin}
+            what={r.name}
+            onAssign={(whoName) => run(whoName ? `${r.name} assigned to ${whoName}` : `${r.name} unassigned`, assignDeliverable(r, team, whoName))}
+          />
         </td>
       )}
 
@@ -745,9 +763,9 @@ function ScopeTableRow({ ctx, row, run, showBuildRoute, showOwner, selected }: {
         {effectiveDue.date ? (
           dueTip ? (
             <Tooltip content={dueTip} relationship="description">
-              <span className="gp-wp-due-val">
+              <button type="button" className="gp-wp-due-btn" onClick={openDetail}>
                 {fmtDay(effectiveDue.date, true)}{late ? " · late" : ""}
-              </span>
+              </button>
             </Tooltip>
           ) : (
             <span>{fmtDay(effectiveDue.date, true)}{late ? " · late" : ""}</span>

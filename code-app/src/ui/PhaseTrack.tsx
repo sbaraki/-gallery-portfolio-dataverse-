@@ -139,6 +139,12 @@ export function PhaseTrack({
                   <path d="M2.5 6.3 5 8.8 9.5 3.5" />
                 </svg>
               )}
+              {st.state === "locked" && (
+                <svg viewBox="0 0 12 12" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2.5" y="5.5" width="7" height="5" rx="1" />
+                  <path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" />
+                </svg>
+              )}
               {(st.state === "cond" || st.state === "late") && "!"}
             </span>
           );
@@ -146,6 +152,7 @@ export function PhaseTrack({
             <>
               {dot}
               <span className="gp-pm-node-labelwrap">
+                {st.hueClass && <span className="gp-pm-node-phase" aria-hidden="true" />}
                 <span className="gp-pm-node-label">{st.label}</span>
               </span>
             </>
@@ -164,7 +171,7 @@ export function PhaseTrack({
                     {inner}
                   </button>
                 ) : (
-                  <span className="gp-pm-node-static" tabIndex={0} role="note" aria-label={st.tip} aria-current={isCurrent ? "step" : undefined}>
+                  <span className="gp-pm-node-static" role="note" aria-label={st.tip} aria-current={isCurrent ? "step" : undefined}>
                     {inner}
                   </span>
                 )}
