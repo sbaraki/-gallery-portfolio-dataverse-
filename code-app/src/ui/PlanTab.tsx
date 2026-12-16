@@ -1,6 +1,6 @@
 /** A project's Scope (Deliverables): one unified ledger table matching Spending and Log.
  *  - Grouped by Build Plan (Vendor / Hybrid / In-House / TBD) by default, never by Phase.
- *  - Parent rows carry a lightweight Deliverable Status pill (Open / In Progress / Needs Review / Ready for Production / Complete),
+ *  - Parent rows carry a lightweight Deliverable Status pill (Open / In Progress / Needs Technical Review / Ready for Production / Complete),
  *    Deliverable Lead (Owner), and an automatic DUE roll-up of the next open subtask's due date (fallback: target delivery date).
  *  - Optional Phase filter shows deliverables with open subtasks tagged to that phase. */
 import {
@@ -40,7 +40,7 @@ export type Run = (label: string, o: Outcome, need?: "customizer" | "admin" | "m
 export function deliverableStatusTone(status: number): "muted" | "info" | "review" | "warn" | "ok" {
   if (status === DeliverableStatus.Complete) return "ok";
   if (status === DeliverableStatus.ReadyForProduction) return "warn";
-  if (status === DeliverableStatus.NeedsReview) return "review";
+  if (status === DeliverableStatus.NeedsTechnicalReview) return "review";
   if (status === DeliverableStatus.InProgress) return "info";
   return "muted";
 }

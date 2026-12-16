@@ -197,19 +197,19 @@ export const DeliverableStatus = {
   InProgress: 100000001,
   ReadyForProduction: 100000002,
   Complete: 100000003,
-  NeedsReview: 100000004
+  NeedsTechnicalReview: 100000004
 } as const;
 export const DELIVERABLE_STATUS_LABEL: Record<number, string> = {
   [DeliverableStatus.Open]: "Open",
   [DeliverableStatus.InProgress]: "In Progress",
-  [DeliverableStatus.NeedsReview]: "Needs Review",
+  [DeliverableStatus.NeedsTechnicalReview]: "Needs Technical Review",
   [DeliverableStatus.ReadyForProduction]: "Ready for Production",
   [DeliverableStatus.Complete]: "Complete"
 };
 export const DELIVERABLE_STATUS_ORDER: number[] = [
   DeliverableStatus.Open,
   DeliverableStatus.InProgress,
-  DeliverableStatus.NeedsReview,
+  DeliverableStatus.NeedsTechnicalReview,
   DeliverableStatus.ReadyForProduction,
   DeliverableStatus.Complete
 ];
