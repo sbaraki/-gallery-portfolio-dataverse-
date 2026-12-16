@@ -149,3 +149,21 @@ test("openLink: always includes work=1 so My Work sidebar opens", () => {
     "https://apps.powerapps.com/play/e/env-1/app/app-1?tenantId=t1&work=1&gate=g1#/?work=1&gate=g1"
   );
 });
+
+test("subtask assignments (acceptanceCriteria) notify their assignee and link to the parent deliverable", () => {
+  const c = change({
+    creates: [{
+      collection: "acceptanceCriteria",
+      record: { id: "sub1", name: "Send RFQ to fabricator", requirementId: "r", phaseId: "ph", assignee: "Ana Ruiz", due: "2026-12-01" }
+    }]
+  });
+  const assigned = newlyAssigned(data(), c);
+  assert.equal(assigned.length, 1);
+  assert.equal(assigned[0].work.open, "#/?work=1&workplan=r");
+  assert.equal(assigned[0].work.partOf, "Final drawings · Design");
+  const { emails } = notice(c, { appUrl: "https://apps.example/" });
+  assert.equal(emails.length, 1);
+  assert.equal(emails[0].to, "ana.ruiz@gov.ab.ca");
+  assert.match(emails[0].subject, /Send RFQ to fabricator/);
+  assert.ok(emails[0].html.includes("Final drawings"));
+});

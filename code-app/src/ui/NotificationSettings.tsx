@@ -1,13 +1,14 @@
-/** Settings → Configuration → App link for assignment emails. */
-import { Button, Field, Input } from "@fluentui/react-components";
+/** Settings → Configuration → Email notifications toggle (Customizer-only, off by default) & App link. */
+import { Button, Field, Input, Switch } from "@fluentui/react-components";
 import { useEffect, useState } from "react";
-import { saveSetting, SETTING, settingOf } from "../domain/emailApproval.ts";
+import { emailNotificationsEnabled, saveSetting, SETTING, settingOf } from "../domain/emailApproval.ts";
 import { tempId } from "../data/store.ts";
 import type { Ctx } from "./ctx.ts";
 
 export function NotificationSettings({ ctx }: { ctx: Ctx }) {
   const saved = settingOf(ctx.data.settings, SETTING.appUrl) ?? "";
-  const admin = ctx.can("customizer");
+  const enabled = emailNotificationsEnabled(ctx.data.settings);
+  const customizer = ctx.can("customizer");
   const [error, setError] = useState<string>();
   const store = (url: string) => {
     const out = saveSetting(ctx.data.settings, SETTING.appUrl, url, () => tempId("setting"));
@@ -15,20 +16,50 @@ export function NotificationSettings({ ctx }: { ctx: Ctx }) {
     setError(undefined);
     if (out.patches.length || out.creates.length) ctx.apply(url ? "App link saved" : "App link removed", out, "customizer");
   };
+  const toggleEmail = (next: boolean) => {
+    const out = saveSetting(ctx.data.settings, SETTING.emailEnabled, next ? "true" : "", () => tempId("setting"));
+    if (!out.ok) return;
+    if (out.patches.length || out.creates.length) {
+      ctx.apply(next ? "Email notifications enabled" : "Email notifications disabled", out, "customizer");
+    }
+  };
 
   return (
-    <div className="gp-cfg-row">
-      <div className="gp-cfg-info">
-        <div className="gp-cfg-label">App link</div>
+    <>
+      <div className="gp-cfg-row">
+        <div className="gp-cfg-info">
+          <div className="gp-cfg-label">Email notifications</div>
+          <div className="gp-muted gp-small">
+            Off by default. Turn on to send automatic assignment and spending decision emails.
+          </div>
+        </div>
+        <div className="gp-cfg-control">
+          {!customizer ? (
+            <span className="gp-cfg-roval">{enabled ? "On" : "Off"}</span>
+          ) : (
+            <Switch
+              checked={enabled}
+              label={enabled ? "On" : "Off"}
+              aria-label="Enable email notifications"
+              onChange={(_, d) => toggleEmail(d.checked)}
+            />
+          )}
+        </div>
       </div>
-      <div className="gp-cfg-control">
-        {!admin ? (
-          <span className="gp-cfg-roval">{saved || "Not set"}</span>
-        ) : (
-          <AppAddress saved={saved} error={error} onSave={store} />
-        )}
+
+      <div className="gp-cfg-row">
+        <div className="gp-cfg-info">
+          <div className="gp-cfg-label">App link</div>
+        </div>
+        <div className="gp-cfg-control">
+          {!customizer ? (
+            <span className="gp-cfg-roval">{saved || "Not set"}</span>
+          ) : (
+            <AppAddress saved={saved} error={error} onSave={store} />
+          )}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 

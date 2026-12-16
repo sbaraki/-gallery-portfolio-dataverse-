@@ -763,9 +763,10 @@ export function DecisionDialogs({ ctx, view, d, budget, inline, onClose }: {
 /** One request in full inside the shared InspectorDrawer: what was asked, in one quiet line, and then its work.
  *  A waiting request is a proposal — its facts and why are what the PM reads, then drafts the EO email or returns it.
  *  An approved request is a commitment — the expense log it exists to feed comes first, and the paper trail follows below. */
-export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
+export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog, onSelect }: {
   ctx: Ctx; view: ProjectView; e: Expense;
   onDecide(kind: "draft" | "approve" | "return"): void; onEdit(): void; onLog(line?: ExpenseLine): void;
+  onSelect?(next: import("./route.ts").InspectorOpen): void;
 }) {
   const st = stageOf(e);
   const isAdmin = ctx.can("admin");
@@ -817,7 +818,11 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
               <div>
                 <dt>Deliverable</dt>
                 <dd>
-                  <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "workplan", id: del.id })}>
+                  <button
+                    type="button"
+                    className="gp-link-btn"
+                    onClick={() => (onSelect ? onSelect({ type: "workplan", id: del.id }) : ctx.open({ type: "workplan", id: del.id }))}
+                  >
                     {del.code ? `${del.code} · ${del.name}` : del.name}
                   </button>
                 </dd>

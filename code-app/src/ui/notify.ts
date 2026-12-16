@@ -3,7 +3,7 @@
  *  (data/sampleMail.ts). Failures are reported, never thrown: the assignment itself is already saved. */
 import { isEmail } from "../domain/approvalRecord.ts";
 import { assignmentNotices } from "../domain/assignmentMail.ts";
-import { SETTING, settingOf } from "../domain/emailApproval.ts";
+import { emailNotificationsEnabled, SETTING, settingOf } from "../domain/emailApproval.ts";
 import type { Mailbox } from "../data/sources.ts";
 import type { Changes } from "../domain/stageGate.ts";
 import type { ISODay, Portfolio, User } from "../domain/types.ts";
@@ -31,6 +31,7 @@ export interface NotifyReport {
 export async function notifyAssignees(input: NotifyInput, change: Changes): Promise<NotifyReport> {
   const report: NotifyReport = { told: [], failed: [], noEmail: [] };
   if (!input.mail) return report;
+  if (!emailNotificationsEnabled(input.data.settings ?? [])) return report;
   const dev = await input.mail.dev().catch(() => false);
   const { emails, noEmail } = assignmentNotices(input.data, change, input.users, {
     today: input.today, dev,

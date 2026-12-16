@@ -125,6 +125,7 @@ export function RecordInspectorBody({
     }
     return (
       <RequestDetails ctx={ctx} view={reqProjectView} e={expense}
+        onSelect={onSelect}
         onDecide={(kind) => setReqDeciding({ expense, kind })}
         onEdit={() => setExpEdit(expense)}
         onLog={(line) => setLineEdit({ expense, line })} />

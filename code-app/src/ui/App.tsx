@@ -230,7 +230,7 @@ export function App({ source }: { source: Source }) {
     if (!c.patches.length && !c.creates.length && !c.removes?.length) { opts?.onDone?.(true); return; }
     const done = opts?.onDone;
     // Members have no Delete privilege on shared tables, so undoing a shared create would 403 in Dataverse.
-    const memberSharedCreate = role === "member" && c.creates.some((x) => x.collection !== "personalTasks");
+    const memberSharedCreate = role === "member" && c.creates.length > 0;
     const isFinal = !!opts?.final || memberSharedCreate;
     store.apply(label, c, { ...opts, final: isFinal, onDone: (ok) => {
       done?.(ok);

@@ -115,7 +115,7 @@ const ADMIN_PATCH_FIELDS: Record<string, string[]> = {
 };
 
 /** Collections a member may patch (and create, except gateCriteria/milestones): mirrors schema/security.json. */
-const MEMBER_WRITABLE_COLLECTIONS = new Set(["raidItems", "expenses", "expenseLines", "comments", "gateCriteria", "acceptanceCriteria", "milestones", "personalTasks"]);
+const MEMBER_WRITABLE_COLLECTIONS = new Set(["raidItems", "expenses", "expenseLines", "comments", "gateCriteria", "acceptanceCriteria", "milestones"]);
 const MEMBER_NO_CREATE_COLLECTIONS = new Set(["gateCriteria", "milestones"]);
 
 /** Collections a member may touch only on these fields: gate requirement rows (reference links and success criteria). */
@@ -141,13 +141,6 @@ export function mayApply(role: Role, data: Portfolio, change: Pick<Changes, "pat
     return true;
   }
   if (need === "admin") return false;
-  // Private personal tasks are owned per user (Dataverse Basic privileges): any signed-in user may create, edit, and delete their own.
-  const allPersonal =
-    change.patches.every((p) => p.collection === "personalTasks") &&
-    change.creates.every((c) => c.collection === "personalTasks") &&
-    (change.removes ?? []).every((r) => r.collection === "personalTasks") &&
-    (change.patches.length + change.creates.length + (change.removes ?? []).length > 0);
-  if (allPersonal) return true;
   // The member role has no Delete privilege on shared tables: removals are admin/customizer-only.
   if ((change.removes ?? []).length) return false;
   for (const p of change.patches) {

@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ExpenseStatus, PaymentMethod } from "../src/domain/choices.ts";
 import {
-  attachApprovalFile, decisionNotice, draftName, edmontonDay, eoChoices, emlOf, forApprovalEmail, isSpendingPm, isStale,
+  attachApprovalFile, decisionNotice, draftName, edmontonDay, emailNotificationsEnabled, eoChoices, emlOf, forApprovalEmail, isSpendingPm, isStale,
   markDrafted, recallDraft, recordEoApproval, requestRef, returnRequest, saveSetting, SETTING, settingOf, waitingDays
 } from "../src/domain/emailApproval.ts";
 import { approvalActions, budgetOf, spendCounts, spendRows, stageOf } from "../src/domain/project.ts";
@@ -231,4 +231,14 @@ test("the EO is picked from the user list: people with an address, found by name
   const page = eoChoices(many, "person");
   assert.equal(page.shown.length, 50);
   assert.equal(page.more, 10, "the rest wait for more typing");
+});
+
+test("emailNotificationsEnabled defaults to false (off) until explicitly enabled", () => {
+  assert.equal(emailNotificationsEnabled([]), false);
+  assert.equal(emailNotificationsEnabled([{ id: "s1", name: SETTING.emailEnabled, value: "" }]), false);
+  assert.equal(emailNotificationsEnabled([{ id: "s1", name: SETTING.emailEnabled, value: "false" }]), false);
+  assert.equal(emailNotificationsEnabled([{ id: "s1", name: SETTING.emailEnabled, value: "true" }]), true);
+  const on = saveSetting([], SETTING.emailEnabled, "true", () => "s1");
+  assert.equal(on.ok, true);
+  if (on.ok) assert.equal(on.creates[0].record.value, "true");
 });

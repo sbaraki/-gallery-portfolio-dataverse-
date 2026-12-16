@@ -24,10 +24,17 @@ export const SETTING = {
   eoEmail: "spending.eoEmail",
   /** Where intake notices go: the PM who triages new requests (the spending-intake-notice flow emails it). */
   pmEmail: "spending.pmEmail",
-  appUrl: "notifications.appUrl"
+  appUrl: "notifications.appUrl",
+  /** Customizer-only master switch for automatic in-app email notifications ("true" = on; unset/anything else = off). */
+  emailEnabled: "notifications.emailEnabled"
 } as const;
 
 export const settingOf = (settings: Setting[], key: string) => settings.find((s) => s.name === key)?.value?.trim() || undefined;
+
+/** Automatic in-app email notifications (assignment notices & spending decision emails) are OFF by default
+ *  until a Customizer explicitly turns them on in Settings -> Configuration. */
+export const emailNotificationsEnabled = (settings: Setting[]): boolean =>
+  settingOf(settings, SETTING.emailEnabled) === "true";
 
 const normId = (id?: string) => id?.trim().replace(/^\{|\}$/g, "").toLowerCase();
 

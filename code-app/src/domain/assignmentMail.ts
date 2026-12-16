@@ -16,7 +16,12 @@ const BLUE = "#0f6cbd";
 const GREY = "#616161";
 
 /** The work collections that send immediate assignment emails (excludes spending requests, which notify on EO approval). */
-const WORK: Partial<Record<string, AssignmentKind>> = { gateCriteria: "requirement", milestones: "milestone", raidItems: "raid" };
+const WORK: Partial<Record<string, AssignmentKind>> = {
+  gateCriteria: "requirement",
+  acceptanceCriteria: "requirement",
+  milestones: "milestone",
+  raidItems: "raid"
+};
 
 /** The work as the email says it: what it is, where, when it's due, and the hash that opens it. */
 export interface AssignedWork {
@@ -89,6 +94,17 @@ function workOf(kind: AssignmentKind, row: Record<string, unknown>, data: Portfo
   const name = String(row.name ?? "");
   const id = String(row.id ?? "");
   if (kind === "requirement") {
+    if (typeof row.requirementId === "string") {
+      const parent = data.gateCriteria.find((c) => c.id === row.requirementId);
+      const gate = parent ? data.gates.find((g) => g.id === parent.gateId) : undefined;
+      const phase = typeof row.phaseId === "string" ? data.phases.find((p) => p.id === row.phaseId) : undefined;
+      return {
+        kind, name, ...projectMeta(gate?.projectId),
+        partOf: parent ? (phase ? `${parent.name} · ${phase.name}` : parent.name) : phase?.name,
+        due: str(row.due) as ISODay | undefined,
+        open: parent ? routeHash({ workplan: parent.id }) : ASSIGNMENTS_HASH
+      };
+    }
     const gate = data.gates.find((g) => g.id === row.gateId);
     const due = (str(row.due) as ISODay | undefined) ?? gate?.due;
     const gateDue = str(row.due) && gate?.due && row.due !== gate.due ? gate.due : undefined;
@@ -100,7 +116,7 @@ function workOf(kind: AssignmentKind, row: Record<string, unknown>, data: Portfo
       description: str(row.description),
       documentUrl: str(row.documentUrl),
       waitingOnExternal: row.waitingOnExternal ? true : undefined,
-      open: routeHash({ gate: String(row.gateId ?? "") })
+      open: routeHash({ workplan: id })
     };
   }
   if (kind === "milestone") {

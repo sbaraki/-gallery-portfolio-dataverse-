@@ -15,13 +15,14 @@ const waiting: Expense = {
   paymentMethod: PaymentMethod.PO, sourceOfFunds: "1009093", assignee: "Krystal Newcombe", ownerId: "u-kn", requestedById: "u-kn", budgetLine: 100000011
 };
 
-function fakeCtx({ eo = "michael.thome@gov.ab.ca", pm = "sana.iqbal@gov.ab.ca", role = "admin" as "admin" | "member", saves = true, mailWorks = true } = {}) {
+function fakeCtx({ eo = "michael.thome@gov.ab.ca", pm = "sana.iqbal@gov.ab.ca", emailEnabled = true, role = "admin" as "admin" | "member", saves = true, mailWorks = true } = {}) {
   const applied: { label: string; set: Record<string, unknown>; opts?: ApplyOptions }[] = [];
   const files = new Map<string, Uint8Array>();
   const sent: { to: string; subject: string; html: string }[] = [];
   const settings = [
     ...(eo ? [{ id: "s-eo", name: SETTING.eoEmail, value: eo }] : []),
-    ...(pm ? [{ id: "s-pm", name: SETTING.pmEmail, value: pm }] : [])
+    ...(pm ? [{ id: "s-pm", name: SETTING.pmEmail, value: pm }] : []),
+    ...(emailEnabled ? [{ id: "s-em", name: SETTING.emailEnabled, value: "true" }] : [])
   ];
   const ctx = {
     today: "2026-11-21", role, user: "Sana Iqbal", me: { id: "u-si", name: "Sana Iqbal" },

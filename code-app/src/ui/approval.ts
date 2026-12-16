@@ -7,7 +7,7 @@
  *     EO's email now or later), and the requester is emailed the decision as the PM.
  *  4. Returning a request requires a note and emails the requester so they can edit and resubmit. */
 import {
-  SETTING, attachApprovalFile, decisionNotice, eoUser, forApprovalEmail, isSpendingPm,
+  SETTING, attachApprovalFile, decisionNotice, emailNotificationsEnabled, eoUser, forApprovalEmail, isSpendingPm,
   markDrafted, recordEoApproval, returnRequest, settingOf
 } from "../domain/emailApproval.ts";
 import type { Budget } from "../domain/project.ts";
@@ -174,6 +174,7 @@ export async function viewApproval(ctx: Ctx, e: Expense): Promise<void> {
 /** Email the requester their request's decision, as the signed-in PM. Best-effort: the decision stands even when
  *  the email can't go. */
 async function notifyRequester(ctx: Ctx, e: Expense, d: { approved: boolean; budgetReference?: string; note?: string }): Promise<void> {
+  if (!emailNotificationsEnabled(ctx.data.settings ?? [])) return;
   const m = decisionNotice(e, projectName(ctx, e), requesterOf(ctx, e), {
     approved: d.approved, by: ctx.user ?? "PM", note: d.note, budgetReference: d.budgetReference,
     appUrl: settingOf(ctx.data.settings ?? [], SETTING.appUrl)
