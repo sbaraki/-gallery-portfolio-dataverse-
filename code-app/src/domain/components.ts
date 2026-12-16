@@ -242,6 +242,16 @@ export function setDeliverableLink(c: GateCriterion, url: string): Outcome {
   );
 }
 
+/** Set or clear Notes (brief details) on a Scope item (never frozen by gate decisions). */
+export function setDeliverableNotes(c: GateCriterion, notes: string): Outcome {
+  const clean = notes.trim() || undefined;
+  if (clean === (c.description?.trim() || undefined)) return ok([], []);
+  return ok(
+    [{ collection: "gateCriteria", id: c.id, set: { description: clean }, prev: { description: c.description } }],
+    [clean ? `Notes saved on ${c.name}.` : `Notes cleared on ${c.name}.`]
+  );
+}
+
 /** Remove a Deliverable and its subtasks. */
 export function removeDeliverable(c: GateCriterion, subtasks: readonly AcceptanceCriterion[]): Outcome {
   const removes: Removal[] = [

@@ -4,7 +4,7 @@ import { BuildRoute, CheckStatus, CriterionStatus, DeliverableStatus, ExpenseSta
 import {
   addDeliverable, addSubtask,
   effectiveDueOf, estimatesByCategory, estimatesByYear, fourLayerSummary, isSubtaskFrozen, isWorkplanItemOpen,
-  nextWorkplanCode, removeDeliverable, setDeliverableStatus, spendingFiscalYears, toggleSubtask, updateDeliverable, updateSubtask
+  nextWorkplanCode, removeDeliverable, setDeliverableNotes, setDeliverableStatus, spendingFiscalYears, toggleSubtask, updateDeliverable, updateSubtask
 } from "../src/domain/components.ts";
 import { indexPortfolio, planProject } from "../src/domain/stageGate.ts";
 import { fiscalPlanOf } from "../src/domain/project.ts";
@@ -225,4 +225,16 @@ test("updateDeliverable moves a deliverable to another phase gate", () => {
   assert.equal(moved.patches.length, 1);
   assert.deepEqual(moved.patches[0].set, { gateId: "gt2" });
   assert.deepEqual(moved.patches[0].prev, { gateId: "gt1" });
+});
+
+test("setDeliverableNotes saves and clears brief details", () => {
+  const del: GateCriterion = { id: "d1", name: "Concept package", gateId: "gt1", deliverableStatus: DeliverableStatus.Open };
+  const saved = setDeliverableNotes(del, "  Line 1\nLine 2  ");
+  assert.equal(saved.ok, true);
+  if (!saved.ok) return;
+  assert.equal(saved.patches[0].set.description, "Line 1\nLine 2");
+  const cleared = setDeliverableNotes({ ...del, description: "Line 1\nLine 2" }, "   ");
+  assert.equal(cleared.ok, true);
+  if (!cleared.ok) return;
+  assert.equal(cleared.patches[0].set.description, undefined);
 });

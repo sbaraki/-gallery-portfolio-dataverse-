@@ -824,7 +824,7 @@ export function WorkplanItemForm({
         </Field>
       </div>
       <Field label="Notes">
-        <Textarea value={notes} onChange={(_, d) => setNotes(d.value)} rows={3} placeholder="Scope notes, constraints, or vendor context…" />
+        <Textarea value={notes} onChange={(_, d) => setNotes(d.value)} rows={6} resize="vertical" placeholder="Brief details, scope notes, constraints, or vendor context…" />
       </Field>
       {!out.ok && tried && !saving && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
       {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}

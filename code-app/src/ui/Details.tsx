@@ -4,7 +4,7 @@
  *  - Gallery & RAID item (distilled copy, in-place Edit mode) */
 import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, Option, Textarea, Tooltip } from "@fluentui/react-components";
 import { Add16Regular, ArrowUndo16Regular, Checkmark16Regular, CheckmarkCircle16Filled, ChevronRight16Regular, Circle16Regular, Delete16Regular, Dismiss12Regular, Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
 import {
   BUDGET_LINE_LABEL, BUILD_ROUTE_LABEL, CommentTarget, DELIVERABLE_STATUS_LABEL, DeliverableStatus,
@@ -13,7 +13,7 @@ import {
 } from "../domain/choices.ts";
 import {
   addSubtask, assignDeliverable, effectiveDueOf, isSubtaskDone, isSubtaskFrozen, removeDeliverable,
-  removeSubtask, setDeliverableLink, setDeliverableStatus, subtasksOf, toggleSubtask, updateSubtask
+  removeSubtask, setDeliverableLink, setDeliverableNotes, setDeliverableStatus, subtasksOf, toggleSubtask, updateSubtask
 } from "../domain/components.ts";
 import { daysBetween, fiscalLabel, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
 import {
@@ -389,7 +389,13 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
 
 function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: DetailsProps) {
   const [editing, setEditing] = useState(false);
+  const [editingNotes, setEditingNotes] = useState(false);
+  const [notesDraft, setNotesDraft] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  useEffect(() => {
+    setEditing(false);
+    setEditingNotes(false);
+  }, [selection.id]);
   const [newTask, setNewTask] = useState("");
   const [newAssignee, setNewAssignee] = useState("");
   const [newDue, setNewDue] = useState("");
@@ -518,8 +524,8 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
           <DeliverableStatusPill
             status={delStatus}
             name={r.name}
-            canEdit={admin}
-            onChange={(next) => run(`${r.name} → ${DELIVERABLE_STATUS_LABEL[next]}`, setDeliverableStatus(r, next, who))}
+            canEdit={canWork}
+            onChange={(next) => run(`${r.name} → ${DELIVERABLE_STATUS_LABEL[next]}`, setDeliverableStatus(r, next, who), admin ? "admin" : "member")}
           />
           {when && (
             <span className="gp-stage-strip-when">
@@ -779,12 +785,52 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
         </section>
       )}
 
-      {r.description && (
-        <section className="gp-sec">
+      <section className="gp-sec">
+        <div className="gp-sc-head">
           <h3>Notes</h3>
+          {canWork && !editingNotes && (
+            <Button
+              size="small"
+              appearance="subtle"
+              onClick={() => { setNotesDraft(r.description ?? ""); setEditingNotes(true); }}
+            >
+              {r.description ? "Edit" : "Add notes"}
+            </Button>
+          )}
+        </div>
+        {editingNotes ? (
+          <form
+            className="gp-notes-edit"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const out = setDeliverableNotes(r, notesDraft);
+              if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
+              if (!out.patches.length) { setEditingNotes(false); return; }
+              ctx.apply(out.summary[0] ?? `Notes saved on ${r.name}`, out, admin ? "admin" : "member", {
+                onDone: (ok) => { if (ok) setEditingNotes(false); }
+              });
+            }}
+          >
+            <Textarea
+              value={notesDraft}
+              onChange={(_, d) => setNotesDraft(d.value)}
+              rows={6}
+              resize="vertical"
+              placeholder="Brief details, scope notes, constraints, or vendor context…"
+              aria-label={`Notes for ${r.name}`}
+              autoFocus
+            />
+            <div className="gp-subtask-form-acts">
+              <Button size="small" appearance="primary" type="submit">Save</Button>
+              <Button size="small" appearance="subtle" type="button" onClick={() => setEditingNotes(false)}>Cancel</Button>
+            </div>
+          </form>
+        ) : r.description ? (
           <p className="gp-notes">{r.description}</p>
-        </section>
-      )}
+        ) : (
+          <p className="gp-muted gp-small">No notes yet.</p>
+        )}
+      </section>
 
       <UpdatesSection
         ctx={ctx}

@@ -612,6 +612,7 @@ function ScopeTableRow({ ctx, row, run, showBuildRoute, showOwner, selected }: {
 }) {
   const { item: r, subtasks, effectiveDue, status } = row;
   const admin = ctx.can("admin");
+  const canWork = admin || ctx.can("member", row.gate.projectId);
   const complete = status === DeliverableStatus.Complete;
   const who: Actor = { by: myName(ctx) ?? "", today: ctx.today };
 
@@ -642,8 +643,8 @@ function ScopeTableRow({ ctx, row, run, showBuildRoute, showOwner, selected }: {
         <DeliverableStatusPill
           status={status}
           name={r.name}
-          canEdit={admin}
-          onChange={(next) => run(`${r.name} → ${DELIVERABLE_STATUS_LABEL[next]}`, setDeliverableStatus(r, next, who))}
+          canEdit={canWork}
+          onChange={(next) => run(`${r.name} → ${DELIVERABLE_STATUS_LABEL[next]}`, setDeliverableStatus(r, next, who), admin ? "admin" : "member")}
         />
       </td>
 

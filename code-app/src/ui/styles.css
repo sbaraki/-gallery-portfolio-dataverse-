@@ -4595,6 +4595,26 @@ button.gp-req-raidlink.is-closed {
 .gp-wp-foot-count {
   font-variant-numeric: tabular-nums;
 }
+.gp-notes {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--gp-canvas);
+  border: 1px solid var(--gp-line-soft);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--gp-text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.gp-notes-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gp-notes-edit textarea {
+  min-height: 120px;
+}
 .gp-wp-quick-row td {
   padding-top: 4px;
   padding-bottom: 6px;
