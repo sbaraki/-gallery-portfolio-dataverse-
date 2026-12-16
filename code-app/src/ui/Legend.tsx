@@ -14,7 +14,6 @@ export function LegendContent() {
       <LegendGroup label="Phase state" items={[
         [<i className="gp-key-bar is-active gp-hue-content" />, "Current"],
         [<i className="gp-key-bar is-done gp-hue-content" />, "Done"],
-        [<i className="gp-key-bar is-locked gp-hue-content" />, "Locked"],
         [<i className="gp-key-bar is-late gp-hue-content" />, "Running late"],
         [<i className="gp-key-bar is-ghost" />, "Original dates"],
         [<i className="gp-key-bar gp-key-run" />, "Open to public"]
@@ -22,7 +21,7 @@ export function LegendContent() {
       <LegendGroup label="Gates" items={[
         [<GateMark state="passed" size={14} />, "Passed"],
         [<GateMark state="conditional" size={14} />, "With conditions"],
-        [<GateMark state="upcoming" readiness={40} size={14} />, "Upcoming"],
+        [<GateMark state="upcoming" size={14} />, "Upcoming"],
         [<GateMark state="overdue" size={14} />, "Overdue or on hold"]
       ]} />
       <LegendGroup label="Key dates" items={[

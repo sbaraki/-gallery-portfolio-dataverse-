@@ -529,7 +529,6 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
       </div>
 
       <dl className="gp-meta-grid">
-        <div><dt>ID</dt><dd>{r.code ? <span className="gp-comp-pill">{r.code}</span> : <span className="gp-muted">—</span>}</dd></div>
         <div>
           <dt>Deliverable lead</dt>
           <dd>
@@ -550,14 +549,6 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
             {r.due ? fmtDay(r.due) : <span className="gp-muted">—</span>}
           </dd>
         </div>
-        {effDue.source === "subtask" && effDue.date && (
-          <div>
-            <dt>Next subtask due</dt>
-            <dd className={effDue.date < today ? "gp-cell-bad" : undefined}>
-              {fmtDay(effDue.date, true)}
-            </dd>
-          </div>
-        )}
         <div><dt>Category</dt><dd>{r.budgetLine !== undefined ? (BUDGET_LINE_LABEL[r.budgetLine] ?? <span className="gp-muted">—</span>) : <span className="gp-muted">—</span>}</dd></div>
         <div><dt>FY</dt><dd>{r.targetFy !== undefined ? fiscalLabel(r.targetFy) : <span className="gp-muted">—</span>}</dd></div>
         <div><dt>Estimate</dt><dd>{r.estimate !== undefined ? money(r.estimate) : <span className="gp-muted">—</span>}</dd></div>

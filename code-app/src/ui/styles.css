@@ -301,12 +301,6 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 
 /* The exhibition: up to two lines, with room for descenders before the criteria bar. */
 
-.gp-critbar { display: flex; gap: 2px; height: 6px; border-radius: 3px; overflow: hidden; background: var(--gp-subtle); }
-.gp-critbar span { display: block; min-width: 4px; }
-.gp-critbar .is-met { background: var(--gp-ok); }
-.gp-critbar .is-waived { background: var(--gp-warn); }
-.gp-critbar .is-notmet { background: var(--gp-bad); }
-.gp-critbar .is-pending { background: #c2c2c2; }
 
 /* --------------------------------------------------------------- timeline */
 /* The frame fills the space under the toolbar whatever the rows: the chart stretches to its width (the scale is
@@ -899,7 +893,6 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 /* Dialog commitment context: one quiet line under the title. */
 .gp-dialog-sub { margin: -4px 0 0; font-size: 12px; color: var(--gp-muted); }
 .gp-dialog-crit { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
-.gp-dialog-crit .gp-critbar { width: 120px; height: 8px; border-radius: 4px; }
 .gp-dialog-open { color: var(--gp-text); font-weight: 600; }
 /* Decision choices: a 2×2 of tiles, each carrying the gate mark it will leave. The chosen tile takes its state's wash
    and edge; the radio itself is Fluent's, untouched. */
@@ -1153,7 +1146,6 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
   .gp-phasemark { width: 28px; height: 12px; margin-top: 8px; }
   
 }
-.gp-summary-lock { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--gp-warn-strong); }
 .gp-sec-rule { border-top: 1px solid var(--gp-line); padding-top: 12px; }
 /* Decisions in the gate panel use the same pills as requirements (a word, not a coloured dot). */
 .gp-trail-pills li { border-left: 0; margin-left: 0; padding-left: 0; }
@@ -1303,60 +1295,7 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
   margin-top: 4px;
 }
 .gp-check-form-meta { display: flex; gap: 6px; align-items: center; }
-.gp-check-form-catwrap { flex: 1; min-width: 0; display: flex; gap: 4px; align-items: center; }
-.gp-check-form-cat { flex: 1; min-width: 0; }
 .gp-check-form-due { width: 138px; flex: none; }
-.gp-swatch-btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid var(--gp-line);
-  border-radius: 4px;
-  background: var(--gp-surface);
-  cursor: pointer;
-}
-.gp-swatch-btn:hover { background: var(--gp-hover); border-color: var(--gp-muted); }
-.gp-swatch-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
-.gp-swatch-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--gp-subtle);
-  border: 1px solid var(--gp-line);
-}
-.gp-swatch-btn.has-tone .gp-swatch-dot {
-  background: var(--gp-swatch);
-  border-color: transparent;
-}
-.gp-swatch-pop.fui-PopoverSurface {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-}
-.gp-swatch-opt {
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid transparent;
-  background: var(--gp-swatch);
-  cursor: pointer;
-  transition: transform .1s ease;
-}
-.gp-swatch-opt.is-none {
-  background: var(--gp-subtle);
-  border-color: var(--gp-line);
-}
-.gp-swatch-opt:hover { transform: scale(1.12); }
-.gp-swatch-opt.is-selected {
-  outline: 2px solid var(--gp-surface);
-  box-shadow: 0 0 0 3px var(--gp-brand);
-}
 .gp-check-form-acts { display: flex; gap: 6px; align-items: center; padding-top: 2px; }
 
 /* Structured Success Criteria display on checklist rows + inline list builder in Add/Edit form. */
@@ -1428,77 +1367,6 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 .gp-sc.is-muted .gp-sc-label,
 .gp-sc.is-muted .gp-sc-item { color: var(--gp-muted); }
 .gp-sc.is-muted .gp-sc-item.is-done .gp-sc-box { color: var(--gp-muted); }
-
-.gp-sc-builder {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-top: 2px;
-}
-.gp-sc-form-label {
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 15px;
-  letter-spacing: 0.02em;
-  color: var(--gp-muted);
-}
-.gp-sc-edit-list {
-  list-style: none;
-  margin: 0;
-  padding: 2px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  background: var(--gp-surface);
-  border: 1px solid var(--gp-line-soft);
-  border-radius: 4px;
-}
-.gp-sc-edit-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 1px 4px 1px 8px;
-}
-.gp-sc-edit-row + .gp-sc-edit-row { border-top: 1px solid var(--gp-line-soft); }
-.gp-sc-dot {
-  flex: none;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--gp-muted);
-}
-.gp-sc-edit-input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  font-size: 12.5px;
-  line-height: 22px;
-  color: var(--gp-text);
-  padding: 1px 2px;
-}
-.gp-sc-edit-input:focus { outline: none; }
-.gp-sc-edit-row:focus-within { background: var(--gp-hover); }
-.gp-sc-remove {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--gp-muted);
-  cursor: pointer;
-}
-.gp-sc-remove:hover { background: var(--gp-subtle); color: var(--gp-text); }
-.gp-sc-remove:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
-.gp-sc-add-row { display: flex; gap: 4px; align-items: center; }
-.gp-sc-add-input { flex: 1; min-width: 0; }
-.gp-sc-add-btn.fui-Button { flex: none; min-width: 26px; width: 26px; height: 24px; padding: 0; }
 
 /* Hover-reveal trailing utilities (🔗, ⋯, Edit link) at the row edge so checklists stay calm without mid-row gaps. */
 .gp-more.fui-Button { flex: none; min-width: 24px; width: 24px; height: 24px; padding: 0; margin: 0; color: var(--gp-muted); }
@@ -1858,7 +1726,6 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 .gp-stage-strip.is-run .gp-stage-strip-state { color: var(--gp-run-strong); }
 .gp-stage-strip-when { font-size: 12.5px; color: var(--gp-text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gp-stage-strip-count { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--gp-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.gp-stage-strip-bar.gp-critbar { height: 5px; border-radius: 3px; background: rgba(0, 0, 0, 0.08); }
 .gp-stage-strip-note { margin: 0; font-size: 12.5px; line-height: 17px; color: var(--gp-text2); }
 .gp-request-strip-amt { font-size: 18px; line-height: 24px; font-weight: 600; color: var(--gp-text); font-variant-numeric: tabular-nums; }
 .gp-inspector.is-mywork .gp-rail-body { padding: 0; }
@@ -3061,7 +2928,6 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-ad-gatelink:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 2px; }
 .gp-ad-gatemeta { font-size: 12px; color: var(--gp-muted); }
 .gp-ad-critbar { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
-.gp-ad-critbar .gp-critbar { flex: 1; height: 4px; }
 .gp-ad-critcount { font-size: 11.5px; font-weight: 500; color: var(--gp-text2); font-variant-numeric: tabular-nums; }
 
 .gp-ad-checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
@@ -4647,40 +4513,6 @@ button.gp-req-raidlink.is-closed {
 .gp-workplan-table .gp-wp-col-owner .gp-person {
   max-width: 140px;
 }
-.gp-workplan-table .gp-wp-col-link {
-  width: 1%;
-  max-width: 230px;
-  white-space: nowrap;
-}
-.gp-wp-doc-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 220px;
-  color: var(--colorBrandForegroundLink);
-  text-decoration: none;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 18px;
-}
-.gp-wp-doc-link:hover {
-  text-decoration: underline;
-}
-.gp-wp-doc-link:focus-visible {
-  outline: 2px solid var(--colorStrokeFocus2);
-  outline-offset: 1px;
-  border-radius: 3px;
-}
-.gp-wp-doc-link > svg {
-  flex: none;
-  width: 13px;
-  height: 13px;
-}
-.gp-wp-doc-link > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .gp-wp-groupbar {
   display: flex;
   align-items: center;
@@ -4729,38 +4561,6 @@ button.gp-req-raidlink.is-closed {
 .gp-wp-group-btn:focus-visible {
   outline: 2px solid var(--colorStrokeFocus2);
   outline-offset: 1px;
-}
-.gp-wp-gate-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 7px;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 12px;
-  background: var(--gp-surface);
-  color: var(--gp-muted);
-  border: 1px solid var(--gp-line-soft);
-}
-.gp-wp-gate-pill.is-ok {
-  background: var(--gp-ok-bg);
-  color: var(--gp-ok);
-  border-color: color-mix(in srgb, var(--gp-ok) 22%, transparent);
-}
-.gp-wp-gate-pill.is-warn {
-  background: var(--gp-warn-bg);
-  color: var(--gp-warn-strong);
-  border-color: color-mix(in srgb, var(--gp-warn-strong) 24%, transparent);
-}
-.gp-wp-gate-pill.is-bad {
-  background: var(--gp-bad-bg);
-  color: var(--gp-bad);
-  border-color: color-mix(in srgb, var(--gp-bad) 24%, transparent);
-}
-.gp-wp-gate-pill.is-info {
-  background: var(--gp-brand-soft);
-  color: var(--gp-brand);
-  border-color: color-mix(in srgb, var(--gp-brand) 22%, transparent);
 }
 .gp-wp-group-meta {
   font-size: 11.5px;

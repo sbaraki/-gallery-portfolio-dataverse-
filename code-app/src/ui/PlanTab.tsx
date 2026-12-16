@@ -9,7 +9,7 @@ import {
 } from "@fluentui/react-components";
 import {
   Add16Regular, ChevronDown16Regular, ChevronRight16Regular,
-  Comment16Regular, Dismiss12Regular,
+  Comment16Regular,
   Person16Regular, TaskListLtrRegular
 } from "@fluentui/react-icons";
 import { useMemo, useState, type ReactNode } from "react";
@@ -318,12 +318,6 @@ export function PlanTab({
                 </MenuList>
               </MenuPopover>
             </Menu>
-          )}
-
-          {activePhaseName && (
-            <button type="button" className="gp-filter-chip" onClick={() => setPhaseFilter("")}>
-              Open in {activePhaseName} <Dismiss12Regular aria-hidden="true" />
-            </button>
           )}
 
           {(allRows.length > SEARCH_FROM || search) && (
