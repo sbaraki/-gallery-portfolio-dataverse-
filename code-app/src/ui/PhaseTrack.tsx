@@ -48,7 +48,7 @@ const STATE_LABEL: Record<StepState, string> = {
   cond: "passed with conditions",
   active: "active",
   late: "overdue",
-  locked: "locked",
+  locked: "upcoming",
   "run-upcoming": "upcoming",
   "run-live": "open to public"
 };

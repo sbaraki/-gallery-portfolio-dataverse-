@@ -43,7 +43,7 @@ export function Requirements({
   return (
     <div className="gp-reqs">
       {!criteria.length ? (
-        <p className="gp-reqs-empty">No workplan items yet.</p>
+        <p className="gp-reqs-empty">No checklist items yet.</p>
       ) : (
         <ul className="gp-req-list">
           {criteria.map((r) => (

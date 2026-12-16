@@ -8,7 +8,7 @@ import { DEFAULT_WORKDAYS, subPhaseOf } from "../domain/setup.ts";
 import { buildAxis, CHAR_PX, milestoneLabels, phaseGroupStatusBadge, phaseStatusBadge, projectStatusBadge, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
 import { gateCardLines, gateMarkDay, gateTiming, gateUnlocks, openingGap, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Milestone } from "../domain/types.ts";
-import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
+import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { gateTitle, keyDateClass } from "./bits.tsx";
 import type { ProjectTab } from "./route.ts";
 import { useGlide } from "./glide.ts";
@@ -1318,10 +1318,11 @@ function GateCard({ pl, today }: { pl: PhasePlan; today: ISODay }) {
   const t = gateTiming(pl, today)!;
   const { lines, more } = gateCardLines(a);
   const who = a.latest?.by;
+  const rationale = a.latest?.rationale?.trim();
   return (
     <div className="gp-gatecard">
       <div className="gp-gc-head">
-        <GateMark state={a.state} readiness={a.readiness} size={14} locked={pl.locked} />
+        <GateMark state={a.state} readiness={a.readiness} size={14} />
         <b>{label}</b>
         <span className={"gp-pill " + TONE_PILL[a.tone]}>{GATE_STATE_LABEL[a.state]}</span>
       </div>
@@ -1332,12 +1333,12 @@ function GateCard({ pl, today }: { pl: PhasePlan; today: ISODay }) {
           {who ? ` · ${who}` : ""}
         </span>
       </div>
+      {rationale && <div className="gp-gc-muted">{rationale}</div>}
       {t.note && <div className="gp-gc-muted">{t.note[0].toUpperCase() + t.note.slice(1)}.</div>}
-      {a.total ? (
+      {a.total > 0 && (
         <>
           <div className="gp-gc-count">
-            <span>{a.met + a.waived} of {a.total} complete</span>
-            <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
+            <span>Scope context: {a.met + a.waived} of {a.total} complete</span>
           </div>
           <ul className="gp-gc-list">
             {lines.map((c) => {
@@ -1355,18 +1356,17 @@ function GateCard({ pl, today }: { pl: PhasePlan; today: ISODay }) {
           </ul>
           {more > 0 && <div className="gp-gc-muted">+{more} more</div>}
         </>
-      ) : <div className="gp-gc-muted">No requirements yet.</div>}
+      )}
     </div>
   );
 }
 
-/** A gate mark's accessible name: what its hover card leads with (name, state, when, requirements). */
+/** A gate mark's accessible name: name, state, when, and optional scope context count. */
 function gateButtonName(pl: PhasePlan, today: ISODay): string {
   const a = pl.assessment!;
   const t = gateTiming(pl, today);
   return [`${gateTitle(pl.gate!)}: ${GATE_STATE_LABEL[a.state]}`, t?.date ? `${t.dateLabel.toLowerCase()} ${fmtDay(t.date)}` : undefined,
-    a.total ? `${a.met + a.waived} of ${a.total} requirements complete` : undefined,
-    pl.locked ? `waits on ${gateTitle(pl.waitsOn)}` : undefined].filter(Boolean).join(", ");
+    a.total ? `${a.met + a.waived} of ${a.total} subtasks complete` : undefined].filter(Boolean).join(", ");
 }
 
 function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameless, onRun, extra, date, onPointerDown, onKeyDown }: {

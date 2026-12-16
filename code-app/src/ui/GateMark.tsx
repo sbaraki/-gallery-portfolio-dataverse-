@@ -38,18 +38,3 @@ export function GateMark({ state, readiness = 0, size = 18, locked = false }: { 
     </svg>
   );
 }
-
-/** Requirements as a segmented bar: complete, waived, incomplete, open. */
-export function CriteriaBar({ met, waived, notMet, pending, className }: {
-  met: number; waived: number; notMet: number; pending: number; className?: string;
-}) {
-  const total = met + waived + notMet + pending;
-  const cls = "gp-critbar" + (className ? " " + className : "");
-  if (!total) return <div className={cls + " gp-critbar-empty"} aria-hidden="true" />;
-  const seg = (n: number, c: string) => n ? <span className={c} style={{ flexGrow: n }} /> : null;
-  return (
-    <div className={cls} role="img" aria-label={`${met} complete, ${waived} waived, ${notMet} incomplete, ${pending} open`}>
-      {seg(met, "is-met")}{seg(waived, "is-waived")}{seg(notMet, "is-notmet")}{seg(pending, "is-pending")}
-    </div>
-  );
-}

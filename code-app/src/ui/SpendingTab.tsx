@@ -811,6 +811,19 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
         <dl className="gp-meta-grid">
           {e.assignee && <div><dt>Owner</dt><dd>{e.assignee}</dd></div>}
           {category(e) && <div><dt>Category</dt><dd>{category(e)}</dd></div>}
+          {e.criterionId && (() => {
+            const del = ctx.data.gateCriteria.find((c) => c.id === e.criterionId);
+            return del ? (
+              <div>
+                <dt>Deliverable</dt>
+                <dd>
+                  <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "workplan", id: del.id })}>
+                    {del.code ? `${del.code} · ${del.name}` : del.name}
+                  </button>
+                </dd>
+              </div>
+            ) : null;
+          })()}
           {e.vendor && <div><dt>Vendor</dt><dd>{e.vendor}</dd></div>}
           {PAYMENT_METHOD_LABEL[e.paymentMethod ?? -1] && <div><dt>Payment</dt><dd>{PAYMENT_METHOD_LABEL[e.paymentMethod ?? -1]}</dd></div>}
           {fundsLabel(e.sourceOfFunds) && <div><dt>Funds</dt><dd>{fundsLabel(e.sourceOfFunds)}</dd></div>}
