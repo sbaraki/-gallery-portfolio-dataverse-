@@ -213,6 +213,6 @@ test("isWorkplanItemOpen trusts DeliverableStatus Complete even with unchecked s
   const del: GateCriterion = { id: "d1", name: "Deck", gateId: "gt3", deliverableStatus: DeliverableStatus.Complete };
   const openSub = [{ id: "s1", name: "Leftover note", requirementId: "d1", status: CheckStatus.Open }];
   assert.equal(isWorkplanItemOpen(del, openSub), false);
-  const inReview: GateCriterion = { ...del, deliverableStatus: DeliverableStatus.TechnicalReview };
+  const inReview: GateCriterion = { ...del, deliverableStatus: DeliverableStatus.NeedsReview };
   assert.equal(isWorkplanItemOpen(inReview, []), true);
 });
