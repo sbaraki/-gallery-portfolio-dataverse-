@@ -4579,9 +4579,29 @@ button.gp-req-raidlink.is-closed {
 }
 .gp-workplan-table .gp-wp-col-route,
 .gp-workplan-table .gp-wp-col-fy,
-.gp-workplan-table .gp-wp-col-est {
+.gp-workplan-table .gp-wp-col-est,
+.gp-workplan-table .gp-wp-col-spo {
   white-space: nowrap;
   width: 1%;
+}
+.gp-wp-spo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  text-decoration: none;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 4px;
+}
+a.gp-wp-spo-link {
+  color: var(--gp-brand);
+}
+a.gp-wp-spo-link:hover {
+  background: var(--gp-hover);
+}
+a.gp-wp-spo-link:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 1px;
 }
 .gp-workplan-table .gp-wp-col-est {
   padding-right: 26px;

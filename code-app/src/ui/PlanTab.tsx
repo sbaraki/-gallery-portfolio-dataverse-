@@ -9,7 +9,7 @@ import {
 } from "@fluentui/react-components";
 import {
   Add16Regular, ChevronDown16Regular, ChevronRight16Regular,
-  Comment16Regular,
+  Comment16Regular, Document16Regular, Open12Regular,
   Person16Regular, TaskListLtrRegular
 } from "@fluentui/react-icons";
 import { useMemo, useState, type ReactNode } from "react";
@@ -30,7 +30,7 @@ import type { AcceptanceCriterion, Gate, GateRequirement, Project, User } from "
 import type { Ctx } from "./ctx.ts";
 import { FindBox, ItemLink, money, Person, ShowAll, useShowAll } from "./bits.tsx";
 import { inspectorOfRoute } from "./route.ts";
-import { myName } from "./Requirements.tsx";
+import { linkName, myName, safeHref } from "./Requirements.tsx";
 
 export type WorkplanStatusFilter = "open" | "done" | "all";
 export type WorkplanSort = "build" | "due" | "status" | "estimate" | "name";
@@ -378,6 +378,7 @@ export function PlanTab({
                     <th className="gp-col-md gp-wp-col-fy">FY</th>
                     <th className="gp-col-num gp-wp-col-est">Estimate</th>
                     <th className="gp-col-date">Due</th>
+                    <th className="gp-col-md gp-wp-col-spo">SPO</th>
                     <th className="gp-col-act" aria-label="Actions" />
                   </tr>
                 </thead>
@@ -389,7 +390,7 @@ export function PlanTab({
                     const isFolded = !search.trim() && !hasOpenSelection && !!foldedGroups[foldKey];
                     return [
                       <tr key={`bp:${grp.key}`} className="gp-sheet-grouphead gp-wp-grouphead">
-                        <td colSpan={7}>
+                        <td colSpan={8}>
                           <div className="gp-wp-groupbar">
                             <div className="gp-wp-group-lead">
                               <button
@@ -482,6 +483,8 @@ function ScopeTableRow({ ctx, row, run, showBuildRoute, selected }: {
   const updatesCount = itemUpdates(ctx.data.comments, CommentTarget.Requirement, r.id).length;
   const late = !complete && !!effectiveDue.date && effectiveDue.date < ctx.today;
   const openDetail = () => ctx.open({ type: "workplan", id: r.id });
+  const spoHref = r.documentUrl ? safeHref(r.documentUrl) : undefined;
+  const spoName = r.documentUrl ? linkName(r.documentUrl) : undefined;
 
   const dueTip = effectiveDue.source === "subtask" && effectiveDue.subtaskName
     ? `Next open subtask: ${effectiveDue.subtaskName}${r.due ? ` · Target delivery ${fmtDay(r.due, true)}` : ""}`
@@ -561,6 +564,31 @@ function ScopeTableRow({ ctx, row, run, showBuildRoute, selected }: {
             <span>{fmtDay(effectiveDue.date, true)}{late ? " · late" : ""}</span>
           )
         ) : "—"}
+      </td>
+
+      <td className="gp-col-md gp-wp-col-spo">
+        {spoHref ? (
+          <Tooltip content={spoName ?? r.documentUrl!} relationship="label">
+            <a
+              className="gp-wp-spo-link"
+              href={spoHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open SPO link for ${r.name}: ${spoName ?? r.documentUrl}`}
+            >
+              <Document16Regular aria-hidden="true" />
+              <Open12Regular aria-hidden="true" />
+            </a>
+          </Tooltip>
+        ) : r.documentUrl ? (
+          <Tooltip content={r.documentUrl} relationship="label">
+            <span className="gp-muted gp-wp-spo-link">
+              <Document16Regular aria-hidden="true" />
+            </span>
+          </Tooltip>
+        ) : (
+          <span className="gp-muted">—</span>
+        )}
       </td>
 
       <td className="gp-col-act">
