@@ -463,3 +463,13 @@ export function richTextToHtml(raw: string): string {
     }
   }).join("");
 }
+
+/** Collapse Markdown-lite formatting into clean single-line plain text for table row previews. */
+export function plainRichPreview(raw: string): string {
+  return raw
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/^\s{0,3}(#{1,3}\s+|>\s?|[-*]\s+(?:\[[ xX]\]\s+)?|\d+\.\s+|---+)/gm, "")
+    .replace(/(\*\*|\*|`|__|_)/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}

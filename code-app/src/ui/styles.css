@@ -4659,6 +4659,7 @@ button.gp-req-raidlink.is-closed {
 }
 
 /* Rich text rendered brief (.gp-rich) */
+.gp-rich { font-size: 13px; line-height: 1.55; color: var(--gp-text2); }
 .gp-rich > :first-child { margin-top: 0; }
 .gp-rich > :last-child { margin-bottom: 0; }
 .gp-rich p { margin: 0 0 8px; }

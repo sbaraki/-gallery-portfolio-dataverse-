@@ -15,6 +15,7 @@ import {
   canLogExpenses, isOpenRaid, isRaidAlert, isOverdueRaid, projectView,
   type ProjectView, type SpendFilter
 } from "../domain/project.ts";
+import { plainRichPreview } from "../domain/richText.ts";
 import { type Programme } from "../domain/stageGate.ts";
 import { scrollBehavior } from "./keys.ts";
 import type { Expense, Gallery, Location, Project } from "../domain/types.ts";
@@ -443,7 +444,7 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
                     <button type="button" ref={(el) => { itemRefs.current[i] = el; }} className="gp-sb-rowbtn gp-ledger-title-btn" onClick={openDetail} aria-label={label}>
                       <span className="gp-sb-title">{r.name}</span>
                     </button>
-                    {r.details && <p className="gp-sb-desc">{r.details}</p>}
+                    {r.details && <p className="gp-sb-desc">{plainRichPreview(r.details)}</p>}
                     <div className="gp-td-sub gp-only-sm">
                       <span className="gp-muted">{typeName}</span>
                       <span className={`gp-req-cat ${raidStatusTone}`}>{raidStatusLabel}</span>

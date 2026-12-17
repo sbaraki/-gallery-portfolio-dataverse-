@@ -319,7 +319,7 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
       <section className="gp-sec">
         <h3>Details</h3>
         {r.details ? (
-          <RichTextView text={r.details} className="gp-request-why" />
+          <RichTextView text={r.details} />
         ) : (
           <p className="gp-muted">No details yet.</p>
         )}

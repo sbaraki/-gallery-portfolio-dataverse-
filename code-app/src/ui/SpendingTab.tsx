@@ -1062,7 +1062,7 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onSelect }: {
         {st !== "approved" && e.justification && (
           <section className="gp-sec">
             <h3>Rationale</h3>
-            <RichTextView text={e.justification} className="gp-request-why" />
+            <RichTextView text={e.justification} />
           </section>
         )}
 
@@ -1160,13 +1160,13 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onSelect }: {
         {decided && (
           <section className="gp-sec gp-sec-rule">
             <h3>{st === "approved" ? "Approval" : "Decision"}</h3>
-            {st === "approved" && e.justification && <RichTextView text={e.justification} className="gp-request-why" />}
+            {st === "approved" && e.justification && <RichTextView text={e.justification} />}
             <dl className="gp-meta-grid">
               {e.decisionBy && <div><dt>{st === "approved" ? "Approved by" : "Returned by"}</dt><dd>{e.decisionBy}</dd></div>}
               {e.decisionDate && <div><dt>Date</dt><dd>{fmtDay(e.decisionDate, true)}</dd></div>}
               {e.budgetReference && <div><dt>Budget ref</dt><dd>{e.budgetReference}</dd></div>}
             </dl>
-            {e.decisionNote && <RichTextView text={e.decisionNote} className="gp-request-why" />}
+            {e.decisionNote && <RichTextView text={e.decisionNote} />}
             {st === "approved" && (e.approvalFileName || pm) && (
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                 {e.approvalFileName ? (

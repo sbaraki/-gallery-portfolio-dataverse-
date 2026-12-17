@@ -102,6 +102,16 @@ export function RichTextView({ text, className }: { text: string; className?: st
   );
 }
 
+const BLOCK_TAGS = new Set(["p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "blockquote", "hr"]);
+
+function wrapDelim(inner: string, delim: string): string {
+  if (!inner.trim()) return inner;
+  const lead = /^\s*/.exec(inner)?.[0] ?? "";
+  const trail = /\s*$/.exec(inner)?.[0] ?? "";
+  const core = inner.slice(lead.length, inner.length - trail.length);
+  return core ? `${lead}${delim}${core}${delim}${trail}` : inner;
+}
+
 function serializeInline(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) {
     return (node.textContent ?? "").replace(/\u00a0/g, " ").replace(/\r/g, "");
@@ -110,9 +120,13 @@ function serializeInline(node: Node): string {
   const el = node as HTMLElement;
   const tag = el.tagName.toLowerCase();
   if (tag === "br") return "\n";
+  if (BLOCK_TAGS.has(tag)) {
+    const inner = serializeBlocks(el);
+    return inner ? `\n${inner}\n` : "\n";
+  }
   const inner = Array.from(el.childNodes).map(serializeInline).join("");
-  if (tag === "strong" || tag === "b") return inner.trim() ? `**${inner}**` : inner;
-  if (tag === "em" || tag === "i") return inner.trim() ? `*${inner}*` : inner;
+  if (tag === "strong" || tag === "b") return wrapDelim(inner, "**");
+  if (tag === "em" || tag === "i") return wrapDelim(inner, "*");
   if (tag === "code") return inner.trim() ? `\`${inner}\`` : inner;
   if (tag === "a") {
     const href = safeRichHref(el.getAttribute("href") ?? "");
@@ -127,7 +141,7 @@ function serializeBlocks(root: HTMLElement): string {
   let inlineBuf = "";
 
   const flushInline = () => {
-    const trimmed = inlineBuf.replace(/\n+$/, "");
+    const trimmed = inlineBuf.replace(/^\n+|\n+$/g, "");
     if (trimmed.trim()) blocks.push(trimmed);
     inlineBuf = "";
   };
@@ -143,11 +157,11 @@ function serializeBlocks(root: HTMLElement): string {
 
     if (tag === "h1" || tag === "h2" || tag === "h3" || tag === "h4") {
       flushInline();
-      const txt = serializeInline(el).trim();
+      const txt = serializeInline(el).replace(/\s+/g, " ").trim();
       if (txt) blocks.push(`## ${txt}`);
     } else if (tag === "h5" || tag === "h6") {
       flushInline();
-      const txt = serializeInline(el).trim();
+      const txt = serializeInline(el).replace(/\s+/g, " ").trim();
       if (txt) blocks.push(`### ${txt}`);
     } else if (tag === "ul") {
       flushInline();
@@ -172,7 +186,10 @@ function serializeBlocks(root: HTMLElement): string {
       blocks.push("---");
     } else if (tag === "p" || tag === "div") {
       flushInline();
-      const txt = Array.from(el.childNodes).map(serializeInline).join("").replace(/\n+$/, "");
+      const hasNestedBlock = Array.from(el.children).some((c) => BLOCK_TAGS.has(c.tagName.toLowerCase()));
+      const txt = hasNestedBlock
+        ? serializeBlocks(el)
+        : Array.from(el.childNodes).map(serializeInline).join("").replace(/^\n+|\n+$/g, "");
       if (txt.trim()) blocks.push(txt);
     } else {
       inlineBuf += serializeInline(el);
