@@ -30,7 +30,8 @@ import {
   forApprovalDraft, isPm, requesterOf, returnOf, sendEoEmail, viewApproval, type EoApprovalExtras
 } from "./approval.ts";
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
-import { ItemLink, approveImpact, money } from "./bits.tsx";
+import { SEARCH_FROM } from "../domain/list.ts";
+import { FindBox, ItemLink, approveImpact, money } from "./bits.tsx";
 import { UpdatesSection } from "./UpdatesSection.tsx";
 import type { Ctx } from "./ctx.ts";
 import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
@@ -86,7 +87,7 @@ function UsedBar({ pct, over }: { pct?: number; over?: boolean }) {
 type BudgetSortKey = "item" | "category" | "owner" | "fy" | "status" | "forecast" | "committed" | "pending" | "actual" | "variance" | "used";
 
 export function SpendingTab({
-  ctx, view, item, filter: propFilter, onFilter, year, onEdit
+  ctx, view, item, filter: propFilter, onFilter, search: propSearch, onSearch, year, onEdit
 }: {
   ctx: Ctx; view: ProjectView; /** A request to open (from a link). */ item?: string;
   filter?: SpendFilter; onFilter?(f: SpendFilter): void;
@@ -101,6 +102,9 @@ export function SpendingTab({
   const [localFilter, setLocalFilter] = useState<SpendFilter>("all");
   const filter = onFilter ? (propFilter ?? "all") : localFilter;
   const setFilter = onFilter ?? setLocalFilter;
+  const [localSearch, setLocalSearch] = useState("");
+  const search = onSearch ? (propSearch ?? "") : localSearch;
+  const setSearch = onSearch ?? setLocalSearch;
   const [sort, setSort] = useState<{ key: BudgetSortKey; dir: "asc" | "desc" }>();
   const toggleSort = (key: BudgetSortKey) => setSort((prev) => {
     if (!prev || prev.key !== key) return { key, dir: key === "item" || key === "owner" || key === "fy" || key === "status" ? "asc" : "desc" };
@@ -158,7 +162,7 @@ export function SpendingTab({
   const activeInspect = inspectorOfRoute(ctx.route);
   const openReqId = activeInspect?.type === "request" ? activeInspect.id : undefined;
 
-  const rows = useMemo(() => spendRows(expenses, filter, "", category), [expenses, filter]);
+  const rows = useMemo(() => spendRows(expenses, filter, search, category), [expenses, filter, search]);
   const rowsByCat = useMemo(() => {
     const map = new Map<number, Expense[]>();
     for (const e of rows) {
@@ -393,26 +397,25 @@ export function SpendingTab({
     <div className="gp-sb-spend gp-budget-sheet-wrap">
 
       {/* 2. Toolbar */}
-      <div className="gp-budget-toolbar">
-        <div className="gp-budget-toolbar-left">
-          <div className="gp-seg" role="group" aria-label="Filter budget items">
-            <button type="button" className="gp-seg-btn" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
-              All <span className="gp-count">{counts.all}</span>
+      <div className="gp-tab-filters">
+        <div className="gp-seg" role="group" aria-label="Filter budget items">
+          <button type="button" className="gp-seg-btn" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
+            All <span className="gp-count">{counts.all}</span>
+          </button>
+          <button type="button" className="gp-seg-btn" aria-pressed={filter === "awaiting"} onClick={() => setFilter("awaiting")}>
+            Pending <span className="gp-count">{counts.awaiting}</span>
+          </button>
+          <button type="button" className="gp-seg-btn" aria-pressed={filter === "approved"} onClick={() => setFilter("approved")}>
+            Committed <span className="gp-count">{counts.approved}</span>
+          </button>
+          {counts.returned > 0 && (
+            <button type="button" className="gp-seg-btn" aria-pressed={filter === "returned"} onClick={() => setFilter("returned")}>
+              Returned <span className="gp-count">{counts.returned}</span>
             </button>
-            <button type="button" className="gp-seg-btn" aria-pressed={filter === "awaiting"} onClick={() => setFilter("awaiting")}>
-              Pending <span className="gp-count">{counts.awaiting}</span>
-            </button>
-            <button type="button" className="gp-seg-btn" aria-pressed={filter === "approved"} onClick={() => setFilter("approved")}>
-              Committed <span className="gp-count">{counts.approved}</span>
-            </button>
-            {counts.returned > 0 && (
-              <button type="button" className="gp-seg-btn" aria-pressed={filter === "returned"} onClick={() => setFilter("returned")}>
-                Returned <span className="gp-count">{counts.returned}</span>
-              </button>
-            )}
-          </div>
+          )}
         </div>
-        <div className="gp-budget-toolbar-right">
+        {(expenses.length > SEARCH_FROM || search) && <FindBox label="Find" value={search} onChange={setSearch} />}
+        <div className="gp-tab-head-acts gp-tab-filters-end">
           <Button
             size="small"
             appearance="subtle"
@@ -442,6 +445,18 @@ export function SpendingTab({
       </div>
 
       {/* 3. Main Spreadsheet-Style Budget Grid */}
+      {(!groupByCat && flatRows.length === 0) || (groupByCat && visibleGroups.length === 0) ? (
+        <div className="gp-empty-state">
+          <p className="gp-empty">
+            {expenses.length === 0 ? "No budget items yet." : "Nothing matches the current filters."}
+          </p>
+          {(filter !== "all" || !!search) && (
+            <Button size="small" appearance="subtle" onClick={() => { setFilter("all"); setSearch(""); }}>
+              Clear filters
+            </Button>
+          )}
+        </div>
+      ) : (
       <section className="gp-workplan-table-wrap gp-budget-grid-wrap" aria-label="Budget plan">
         <table className="gp-ledger-table gp-budget-sheet" aria-label="Exhibition budget spreadsheet">
           <thead>
@@ -519,6 +534,7 @@ export function SpendingTab({
                           {stale && <span className="gp-req-due is-late">Waiting {waitingDays(e, ctx.today)}d</span>}
                         </div>
                         <div className="gp-td-sub gp-only-sm">
+                          <span className={"gp-req-cat " + stageTone}>{stageLabel}</span>
                           {category(e) && <span className="gp-muted">{category(e)}</span>}
                           {!isCommitted && <span className="gp-num">{money(e.amount ?? 0)}</span>}
                           {[e.vendor, e.assignee].filter(Boolean).length > 0 && (
@@ -574,15 +590,7 @@ export function SpendingTab({
                         {actual > 0 ? money(actual) : <span className="gp-muted">—</span>}
                       </td>
                       <td className="gp-col-act">
-                        <Tooltip content="Open details" relationship="label">
-                          <Button
-                            size="small"
-                            appearance="subtle"
-                            icon={<ChevronRight16Regular />}
-                            aria-label={`Open ${e.name}`}
-                            onClick={() => ctx.open({ type: "request", id: e.id })}
-                          />
-                        </Tooltip>
+                        <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "request", id: e.id }} label={e.name} />
                       </td>
                     </tr>
                   );
@@ -862,6 +870,7 @@ export function SpendingTab({
             </tfoot>
           </table>
       </section>
+      )}
 
       {groupByCat && hiddenEmptyCount > 0 && (
         <div className="gp-budget-foot-toggle">

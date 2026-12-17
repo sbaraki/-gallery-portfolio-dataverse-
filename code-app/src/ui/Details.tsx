@@ -33,6 +33,7 @@ import type { Ctx } from "./ctx.ts";
 import { RaidForm, WorkplanItemForm } from "./forms.tsx";
 import { GatePanel } from "./GatePanel.tsx";
 import { AssignMenu, DeliverableStatusPill, runner } from "./PlanTab.tsx";
+import { RichTextEditor, RichTextView } from "./RichText.tsx";
 import { myName, RefLink } from "./Requirements.tsx";
 import { ConfirmDialog, EditPhaseForm, GalleryForm } from "./setupForms.tsx";
 import { UpdatesSection } from "./UpdatesSection.tsx";
@@ -782,13 +783,13 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
               });
             }}
           >
-            <Textarea
+            <RichTextEditor
               value={notesDraft}
-              onChange={(_, d) => setNotesDraft(d.value)}
-              rows={6}
-              resize="vertical"
-              placeholder="Brief details, scope notes, constraints, or vendor context…"
-              aria-label={`Notes for ${r.name}`}
+              onChange={setNotesDraft}
+              minRows={7}
+              showTemplateButton
+              placeholder="Write a brief — scope, deliverables, constraints, or vendor context…"
+              ariaLabel={`Notes for ${r.name}`}
               autoFocus
             />
             <div className="gp-subtask-form-acts">
@@ -797,9 +798,11 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
             </div>
           </form>
         ) : r.description ? (
-          <p className="gp-notes">{r.description}</p>
+          <div className="gp-notes">
+            <RichTextView text={r.description} />
+          </div>
         ) : (
-          <p className="gp-muted gp-small">No notes yet.</p>
+          <p className="gp-muted gp-small">No notes yet — add a brief, scope notes, or constraints.</p>
         )}
       </section>
 

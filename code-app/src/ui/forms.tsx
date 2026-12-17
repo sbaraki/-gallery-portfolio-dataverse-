@@ -16,6 +16,7 @@ import { tempId } from "../data/store.ts";
 import { money, useReturnFocus } from "./bits.tsx";
 import type { EoApprovalExtras } from "./approval.ts";
 import { DiscardDialog, FormModal, useFormDraft } from "./Modal.tsx";
+import { RichTextEditor } from "./RichText.tsx";
 
 /** Who is on the hook. Options come from the environment's user directory (M365); the
  * signed-in user is pre-selected; without a directory it degrades to free text. */
@@ -601,7 +602,15 @@ export function ExpenseLineForm({ expense, expenses, line, today, committed, spe
         </Field>
         <AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Recorded by" />
       </div>
-      <Field label="Notes"><Textarea value={notes} onChange={(_, d) => setNotes(d.value)} rows={2} resize="vertical" /></Field>
+      <Field label="Notes">
+        <RichTextEditor
+          value={notes}
+          onChange={setNotes}
+          minRows={3}
+          placeholder="Vendor context, receipt details, or allocation notes…"
+          ariaLabel="Notes"
+        />
+      </Field>
       {!out.ok && tried && !saving && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
       {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}
     </FormModal>
@@ -858,7 +867,14 @@ export function WorkplanItemForm({
         </Field>
       </div>
       <Field label="Notes">
-        <Textarea value={notes} onChange={(_, d) => setNotes(d.value)} rows={6} resize="vertical" placeholder="Brief details, scope notes, constraints, or vendor context…" />
+        <RichTextEditor
+          value={notes}
+          onChange={setNotes}
+          minRows={6}
+          showTemplateButton
+          placeholder="Write a brief — scope, deliverables, constraints, or vendor context…"
+          ariaLabel="Notes"
+        />
       </Field>
       <div className="gp-form-sec">
         <div className="gp-form-sec-title" role="heading" aria-level={inline ? 4 : 3}>Subtasks</div>

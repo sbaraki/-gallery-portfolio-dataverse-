@@ -169,10 +169,6 @@ export function PlanTab({
   const [sort, setSort] = useState<WorkplanSort>("due");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const toggleColSort = (key: "name" | "status" | "owner" | "build" | "estimate" | "due") => {
-    if (key === "build" || key === "owner") {
-      // Clicking column header sorts flat by that field; keep grouping in the Sort/Group menu.
-      setSort(key === "build" ? "due" : "name");
-    }
     if (sort === key) {
       setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     } else {
@@ -569,6 +565,13 @@ export function PlanTab({
                                 className="gp-wp-quick-input"
                                 value={quickVal}
                                 onChange={(e) => setPhaseDrafts((prev) => ({ ...prev, [grp.gate!.id]: e.target.value }))}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Escape") {
+                                    e.preventDefault();
+                                    setPhaseDrafts((prev) => ({ ...prev, [grp.gate!.id]: "" }));
+                                    e.currentTarget.blur();
+                                  }
+                                }}
                                 placeholder={`Add scope to ${grp.label}…`}
                                 aria-label={`Add scope to ${grp.label}`}
                               />
@@ -707,12 +710,28 @@ function ScopeTableRow({ ctx, row, team, run, showBuildRoute, showOwner, selecte
           </div>
         )}
         <div className="gp-td-sub gp-only-sm">
+          <DeliverableStatusPill
+            status={status}
+            name={r.name}
+            canEdit={canWork}
+            onChange={(next) => run(`${r.name} → ${DELIVERABLE_STATUS_LABEL[next]}`, setDeliverableStatus(r, next, who), admin ? "admin" : "member")}
+          />
           {[
             r.assignee,
             r.buildRoute !== undefined ? BUILD_ROUTE_LABEL[r.buildRoute] : undefined,
             r.targetFy !== undefined ? fiscalLabel(r.targetFy, true) : undefined,
             r.estimate !== undefined ? money(r.estimate) : undefined
-          ].filter(Boolean).join(" · ")}
+          ].filter(Boolean).length > 0 && (
+            <span>
+              {" · "}
+              {[
+                r.assignee,
+                r.buildRoute !== undefined ? BUILD_ROUTE_LABEL[r.buildRoute] : undefined,
+                r.targetFy !== undefined ? fiscalLabel(r.targetFy, true) : undefined,
+                r.estimate !== undefined ? money(r.estimate) : undefined
+              ].filter(Boolean).join(" · ")}
+            </span>
+          )}
           {spoHref && (
             <>
               {(r.assignee || r.buildRoute !== undefined || r.targetFy !== undefined || r.estimate !== undefined) && " · "}

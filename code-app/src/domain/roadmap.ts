@@ -4,6 +4,7 @@ import { myProjectIds, type Me } from "./access.ts";
 import { addDays, buildNonWorkingSet, daysBetween, dow, isISODay, todayISO, toMs, fromMs, DAY_MS, FISCAL_START_MONTH, fiscalYearOf, fiscalLabel } from "./dates.ts";
 import { budgetOf, isAwaiting, isRaidAlert, type Health } from "./project.ts";
 import { indexPortfolio, planProject, programmeHealth, type PhasePlan, type Programme } from "./stageGate.ts";
+import { isFinished } from "./list.ts";
 import type { Gallery, ISODay, KeyDate, Location, Portfolio, Project } from "./types.ts";
 
 export type Zoom = "day" | "week" | "month" | "quarter" | "year";
@@ -321,14 +322,15 @@ export interface FilterOption { id: string; name: string; hint?: string }
 export function filterOptions(data: Portfolio, f: RoadmapFilter): { sites: FilterOption[]; galleries: FilterOption[]; projects: FilterOption[] } {
   const byName = (a: FilterOption, b: FilterOption) => a.name.localeCompare(b.name) || (a.hint ?? "").localeCompare(b.hint ?? "");
   const siteName = new Map(data.locations.map((l) => [l.id, l.name]));
-  // Only places with projects: an empty choice would leave a blank roadmap.
-  const used = new Set(data.projects.map((p) => p.galleryId));
+  const active = data.projects.filter((p) => !isFinished(p));
+  // Only places with active projects: an empty choice would leave a blank roadmap.
+  const used = new Set(active.map((p) => p.galleryId));
   const withWork = data.galleries.filter((g) => used.has(g.id));
   const sites = data.locations.filter((l) => withWork.some((g) => g.locationId === l.id)).map((l) => ({ id: l.id, name: l.name })).sort(byName);
   const gals = withWork.filter((g) => !f.site || g.locationId === f.site);
   const galleries = gals.map((g) => ({ id: g.id, name: g.name, hint: f.site ? undefined : siteName.get(g.locationId) })).sort(byName);
   const galIds = new Set(gals.map((g) => g.id));
-  const projects = data.projects.filter((p) => (f.gallery ? p.galleryId === f.gallery : galIds.has(p.galleryId)))
+  const projects = active.filter((p) => (f.gallery ? p.galleryId === f.gallery : galIds.has(p.galleryId)))
     .map((p) => ({ id: p.id, name: p.name })).sort(byName);
   return { sites, galleries, projects };
 }
@@ -368,7 +370,7 @@ export function filterPortfolio(data: Portfolio, f: RoadmapFilter, opts?: { me?:
       return !!p && needsAttention(planProject(p, ix, opts.today!, nw), sums.get(id));
     }));
   }
-  const projects = data.projects.filter((p) => keep.has(p.id));
+  const projects = data.projects.filter((p) => !isFinished(p) && keep.has(p.id));
   const galIds = new Set(projects.map((p) => p.galleryId));
   const galleries = data.galleries.filter((g) => galIds.has(g.id));
   const siteIds = new Set(galleries.map((g) => g.locationId));
@@ -442,8 +444,9 @@ export function summarizeProjects(data: Portfolio, today: ISODay = ""): Map<stri
 export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; collapsed: Set<string>; expanded: Set<string>; filter?: RoadmapFilter; sort?: SortOrder; minWidth?: number; me?: Me }): Model {
   const ix = indexPortfolio(data);
   const nw = buildNonWorkingSet(data.keyDates);
-  // A programme per project: the project — almost always an exhibition — carries the phases and gates.
-  const programmes = data.projects.map((p) => planProject(p, ix, opts.today, nw));
+  // A programme per active project: archived (Complete) projects live in Settings → Archive, not on the roadmap.
+  const activeProjects = data.projects.filter((p) => !isFinished(p));
+  const programmes = activeProjects.map((p) => planProject(p, ix, opts.today, nw));
   const byProject = new Map(programmes.map((p) => [p.project.id, p]));
   const summaries = summarizeProjects(data, opts.today);
   const f = opts.filter ?? {};
@@ -480,7 +483,7 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
     || a.name.localeCompare(b.name));
   for (const site of sites) {
     const galleries = data.galleries.filter((g) => g.locationId === site.id)
-      .map((g) => ({ gallery: g, projects: data.projects.filter((x) => x.galleryId === g.id).map((x) => byProject.get(x.id)!).filter(Boolean).filter(matches) }))
+      .map((g) => ({ gallery: g, projects: activeProjects.filter((x) => x.galleryId === g.id).map((x) => byProject.get(x.id)!).filter(Boolean).filter(matches) }))
       .filter((entry) => entry.projects.length > 0);
     // Projects in the chosen order, then the galleries by their first project (Feature Gallery always first at RAM).
     for (const entry of galleries) entry.projects.sort(byKey);

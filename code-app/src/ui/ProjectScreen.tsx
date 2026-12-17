@@ -208,7 +208,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
           <div className="gp-project-tab">
             {activeTab === "plan" && (
               <>
-                <h2 className="gp-sr-only">Workplan</h2>
+                <h2 className="gp-sr-only">Scope</h2>
                 <ScheduleAndGatesTab
                   ctx={ctx} project={project} programme={programme} view={view}
                   filter={planFilter} onFilter={setPlanFilter}
@@ -232,7 +232,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
             )}
             {activeTab === "raid" && (
               <>
-                <h2 className="gp-sr-only">Project log</h2>
+                <h2 className="gp-sr-only">Log</h2>
                 <RaidTab ctx={ctx} view={view} filter={raidFilter} onFilter={setRaidFilter}
                   search={raidSearch} onSearch={setRaidSearch} onNew={() => onNewRaid()} spot={item} />
               </>
@@ -344,6 +344,9 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
     <section className="gp-sb-section">
       <div className="gp-tab-filters">
         <div className="gp-seg" role="group" aria-label="Filter log items">
+          <button type="button" className="gp-seg-btn" aria-pressed={filter === "all"} onClick={() => onFilter("all")}>
+            All <span className="gp-count">{view.raid.length}</span>
+          </button>
           <button type="button" className="gp-seg-btn" aria-pressed={filter === "open"} onClick={() => onFilter("open")}>
             Open <span className="gp-count">{view.counts.open}</span>
           </button>
@@ -353,22 +356,22 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
           <button type="button" className="gp-seg-btn" aria-pressed={filter === "closed"} onClick={() => onFilter("closed")}>
             Closed <span className="gp-count">{view.raid.length - view.counts.open}</span>
           </button>
-          <button type="button" className="gp-seg-btn" aria-pressed={filter === "all"} onClick={() => onFilter("all")}>
-            All <span className="gp-count">{view.raid.length}</span>
-          </button>
         </div>
         {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find" value={search} onChange={onSearch} />}
         {rows.length > 1 && (
           <Menu positioning="below-end">
             <MenuTrigger disableButtonEnhancement>
               <Button size="small" appearance="subtle" icon={<ChevronDown16Regular />} iconPosition="after" className="gp-spend-sort-btn">
-                Sort: {sort === "due" ? "Due" : sort === "priority" ? "Priority" : "Name (A–Z)"}
+                Sort: {sort === "due" ? "Due" : sort === "priority" ? "Priority" : sort === "type" ? "Type" : sort === "status" ? "Status" : sort === "owner" ? "Owner" : "Name (A–Z)"}
               </Button>
             </MenuTrigger>
             <MenuPopover>
-              <MenuList checkedValues={{ sort: [sort] }} onCheckedValueChange={(_, d) => setSort(d.checkedItems[0] as RaidSort)}>
+              <MenuList checkedValues={{ sort: [sort] }} onCheckedValueChange={(_, d) => { setSort(d.checkedItems[0] as RaidSort); setSortDir("asc"); }}>
                 <MenuItemRadio name="sort" value="due">Due date</MenuItemRadio>
                 <MenuItemRadio name="sort" value="priority">Priority</MenuItemRadio>
+                <MenuItemRadio name="sort" value="type">Type</MenuItemRadio>
+                <MenuItemRadio name="sort" value="status">Status</MenuItemRadio>
+                <MenuItemRadio name="sort" value="owner">Owner</MenuItemRadio>
                 <MenuItemRadio name="sort" value="name">Name (A–Z)</MenuItemRadio>
               </MenuList>
             </MenuPopover>
@@ -382,7 +385,8 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
       </div>
 
       {shown.length > 0 ? (
-        <table className="gp-ledger-table gp-log-list" aria-label="Project log">
+        <div className="gp-workplan-table-wrap">
+          <table className="gp-ledger-table gp-log-list" aria-label="Log">
           <thead>
             <tr>
               <th aria-sort={sort === "name" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
@@ -468,9 +472,10 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
             })}
           </tbody>
         </table>
+        </div>
       ) : (
         <div className="gp-empty-state">
-          <p className="gp-empty">{search ? "Nothing matches." : filter === "alerts" ? "No flagged items." : "Nothing here."}</p>
+          <p className="gp-empty">{search ? "Nothing matches the current filters." : filter === "alerts" ? "No flagged items." : view.raid.length === 0 ? "No log items yet." : "Nothing matches the current filters."}</p>
           {(filter !== "open" || !!search) && (
             <Button size="small" appearance="subtle" onClick={() => { onFilter("open"); onSearch(""); }}>Clear filters</Button>
           )}

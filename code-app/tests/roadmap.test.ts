@@ -154,8 +154,8 @@ test("runEnd: a closing day wins; a permanent run draws one year, faded", () => 
 
 test("buildModel: sites → galleries → project programmes; the filters drill down", () => {
   const all = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set() });
-  assert.equal(all.total, 6);
-  assert.equal(all.shown, 6);
+  assert.equal(all.total, 5);
+  assert.equal(all.shown, 5);
   assert.ok(all.rows.some((r) => r.kind === "location"), "the outline groups by site");
   assert.ok(all.rows.every((r) => r.kind !== "location" || r.projects > 0));
   assert.deepEqual([...new Set(all.rows.map((r) => r.kind))].sort(), ["location", "project"], "no gallery header rows: a project names its gallery");
@@ -178,15 +178,19 @@ test("buildModel: sites → galleries → project programmes; the filters drill 
   const g = buildModel(gap, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-408"]) });
   const gi = g.rows.findIndex((r) => r.kind === "project" && r.key === "prj:prj-408");
   assert.deepEqual(g.rows.slice(gi + 1, gi + 6).map((r) => r.kind), ["phase", "phase", "phase", "run", "phase"]);
-  const bare = { ...data, phases: data.phases.filter((p) => p.projectId !== "prj-e214") };
+  const bare = { ...data, phases: data.phases.filter((p) => p.projectId !== "prj-e308") };
   const b = buildModel(bare, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set() });
-  const bi = b.rows.findIndex((r) => r.key === "prj:prj-e214");
+  const bi = b.rows.findIndex((r) => r.key === "prj:prj-e308");
   assert.ok(b.rows[bi].kind === "project" && !b.rows[bi].expanded, "a project with no phases stays collapsed like the rest");
   const run = expanded.rows.find((r) => r.kind === "run")!;
   assert.ok(run.kind === "run" && run.programme.project.id === "prj-408", "run rows carry the project's public dates");
 
   // A permanent project has no run: a single opening milestone row instead.
-  const perm = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-e214"]) });
+  const withActivePerm = {
+    ...data,
+    projects: data.projects.map((p) => (p.id === "prj-e214" ? { ...p, status: RecordStatus.InProgress } : p))
+  };
+  const perm = buildModel(withActivePerm, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-e214"]) });
   const mi = perm.rows.findIndex((r) => r.kind === "milestone");
   assert.ok(mi >= 0, "a permanent project draws its opening milestone");
   assert.ok(perm.rows.every((r) => r.kind !== "run"), "no public-run bar for a permanent");
@@ -194,7 +198,7 @@ test("buildModel: sites → galleries → project programmes; the filters drill 
   assert.ok(ms.kind === "milestone" && ms.programme.project.opening === "2026-10-03", "the milestone sits on the opening date");
 
   // Filters drill down: site → gallery → project.
-  const p0 = data.projects[0];
+  const p0 = data.projects.find((p) => p.status !== RecordStatus.Complete)!;
   const g0 = data.galleries.find((g) => g.id === p0.galleryId)!;
   const bySite = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), filter: { site: g0.locationId } });
   assert.equal(bySite.rows.filter((r) => r.kind === "location").length, 0, "a chosen site needs no header row");
@@ -213,8 +217,8 @@ test("sort: projects and their galleries follow the chosen order; the grouping n
   // The default is the opening sort: an explicit "opening" reads the same.
   const def = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set() });
   assert.deepEqual(ids(def), ids(buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort: "opening" })));
-  assert.deepEqual(ids(def), ["prj-e214", "prj-e308", "prj-205", "prj-408", "prj-sga", "prj-vis"],
-    "East Wing (Oct 3, Dec 12), Main Building (Oct 17, Feb 12), North Annex (Jan 23, Jun 12)");
+  assert.deepEqual(ids(def), ["prj-e308", "prj-205", "prj-408", "prj-sga", "prj-vis"],
+    "East Wing (Dec 12), Main Building (Oct 17, Feb 12), North Annex (Jan 23, Jun 12)");
   const nm = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort: "name" });
   for (const m of [def, nm]) {
     const galOrder = m.rows.flatMap((r) => (r.kind === "project" ? [r.gallery.id] : []));
@@ -343,7 +347,7 @@ test("key dates: bands cover whole days, clip to the scale, and never widen it",
 
 test("filterOptions: each level is narrowed by the one above", () => {
   const all = filterOptions(data, {});
-  assert.equal(all.projects.length, data.projects.length);
+  assert.equal(all.projects.length, data.projects.filter((p) => p.status !== RecordStatus.Complete).length);
   const site = all.sites[0].id;
   const s = filterOptions(data, { site });
   assert.ok(s.galleries.every((g) => data.galleries.find((x) => x.id === g.id)!.locationId === site));
@@ -489,4 +493,23 @@ test("status badges: never auto-calculate At risk from opening risk or phase sli
 
   const manualProg = planProject(pf.projects[1], ix, "2026-12-07");
   assert.equal(needsAttention(manualProg), true, "manually At risk project surfaces in Needs attention");
+});
+
+test("archived (Complete) projects stay off the roadmap, filters, and counts", () => {
+  const before = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set() });
+  const archivedId = data.projects.find((p) => p.status !== RecordStatus.Complete)!.id;
+  const withArchived = {
+    ...data,
+    projects: data.projects.map((p) => (p.id === archivedId ? { ...p, status: RecordStatus.Complete } : p))
+  };
+  const m = buildModel(withArchived, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set([archivedId]) });
+  assert.equal(m.total, before.total - 1);
+  assert.equal(m.shown, before.shown - 1);
+  assert.ok(!m.programmes.some((p) => p.project.id === archivedId), "archived project is absent from programmes");
+  assert.ok(!m.rows.some((r) => r.kind === "project" && r.programme.project.id === archivedId), "archived project is absent from rows");
+
+  const opts = filterOptions(withArchived, {});
+  assert.ok(!opts.projects.some((p) => p.id === archivedId), "archived project is absent from project filter options");
+  assert.deepEqual(cleanFilter(withArchived, { project: archivedId }), {}, "filter on an archived project is dropped");
+  assert.deepEqual(filterPortfolio(withArchived, { project: archivedId }).projects, [], "filterPortfolio excludes archived projects");
 });
