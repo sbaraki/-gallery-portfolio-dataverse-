@@ -5,7 +5,7 @@ import {
   Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, ArrowDownload16Regular, ArrowUndo16Regular, Attach16Regular, Checkmark16Regular,
+  Add16Regular, ArrowUndo16Regular, Attach16Regular, Checkmark16Regular,
   ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, Dismiss16Regular,
   DocumentPdf20Regular, Edit16Regular, MoreHorizontal16Regular, Note16Regular, Warning16Filled
 } from "@fluentui/react-icons";
@@ -15,10 +15,9 @@ import { tempId } from "../data/store.ts";
 import { BUDGET_LINE_LABEL, CommentTarget, PAYMENT_METHOD_LABEL, PaymentMethod } from "../domain/choices.ts";
 import { estimatesByCategory, estimatesByYear, fourLayerSummary } from "../domain/components.ts";
 import { fiscalYearOf, fmtDay } from "../domain/dates.ts";
-import { projectFiscalXlsx, XLSX_MIME } from "../domain/exportXlsx.ts";
 import {
   applyApproval, approvalActions, canLogExpenses, fiscalLabel, fiscalPlanOf, fundsLabel, nextReference,
-  parseBudgetAllocations, projectCode, removeExpense, removeExpenseLine, requestLines, requestYear,
+  parseBudgetAllocations, removeExpense, removeExpenseLine, requestLines, requestYear,
   saveBudgetAllocations, saveExpense, saveLine, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
   type BudgetAllocations, type ProjectView, type SpendFilter
 } from "../domain/project.ts";
@@ -35,7 +34,6 @@ import { NotesSection, RichTextView } from "./RichText.tsx";
 import { UpdatesSection } from "./UpdatesSection.tsx";
 import type { Ctx } from "./ctx.ts";
 import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
-import { downloadBytes } from "./files.ts";
 import { inspectorOfRoute } from "./route.ts";
 import { ConfirmDialog } from "./setupForms.tsx";
 
@@ -422,18 +420,6 @@ export function SpendingTab({
             onClick={() => setGroupByCat((v) => !v)}
           >
             {groupByCat ? "Ungroup" : "Group: Category"}
-          </Button>
-          <Button
-            appearance="subtle"
-            size="small"
-            icon={<ArrowDownload16Regular />}
-            aria-label="Export budget to Excel"
-            onClick={() => {
-              const bytes = projectFiscalXlsx(view, plan, ctx.data.expenseLines, ctx.today);
-              downloadBytes(bytes, `${projectCode(view.project).toLowerCase()}-fiscal-plan-${ctx.today}.xlsx`, XLSX_MIME);
-            }}
-          >
-            Export Excel
           </Button>
           {isMember && (
             <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={() => onEdit("new")}>

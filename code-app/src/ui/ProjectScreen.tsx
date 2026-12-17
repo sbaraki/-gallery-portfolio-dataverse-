@@ -2,7 +2,7 @@
  *  - Top tab bar: Plan | Spending | Log, plus a compact Team trigger (opens TeamTab in DetailsSheet).
  *  - Full-width workspace scroll area for each tab. */
 import { Button, Dropdown, Field, Menu, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
-import { Add16Regular, ChevronDown16Regular, Delete16Regular, Person16Regular } from "@fluentui/react-icons";
+import { Add16Regular, ChevronDown16Regular, Delete16Regular, Note16Regular, Person16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FEATURES } from "../config/features.ts";
 import { tempId } from "../data/store.ts";
@@ -15,7 +15,6 @@ import {
   canLogExpenses, isOpenRaid, isRaidAlert, isOverdueRaid, projectView,
   type ProjectView, type SpendFilter
 } from "../domain/project.ts";
-import { RichTextView } from "./RichText.tsx";
 import { type Programme } from "../domain/stageGate.ts";
 import { scrollBehavior } from "./keys.ts";
 import type { Expense, Gallery, Location, Project } from "../domain/types.ts";
@@ -442,10 +441,21 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
                     + (spotted === r.id ? " is-spot" : "") + (openRaidId === r.id ? " is-selected" : "")}
                 >
                   <td className="gp-td-main">
-                    <button type="button" ref={(el) => { itemRefs.current[i] = el; }} className="gp-sb-rowbtn gp-ledger-title-btn" onClick={openDetail} aria-label={label}>
-                      <span className="gp-sb-title">{r.name}</span>
-                    </button>
-                    {r.details && <RichTextView text={r.details} plain className="gp-sb-desc gp-sb-desc-rich" />}
+                    <div className="gp-wp-title-line">
+                      <button type="button" ref={(el) => { itemRefs.current[i] = el; }} className="gp-sb-rowbtn gp-ledger-title-btn" onClick={openDetail} aria-label={label}>
+                        <span className="gp-sb-title">{r.name}</span>
+                      </button>
+                      {!!r.details?.trim() && (
+                        <button
+                          type="button"
+                          className="gp-wp-ind gp-wp-ind-btn"
+                          onClick={openDetail}
+                          aria-label={`Open notes for ${r.name}`}
+                        >
+                          <Note16Regular fontSize={14} aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
                     <div className="gp-td-sub gp-only-sm">
                       <span className="gp-muted">{typeName}</span>
                       <span className={`gp-req-cat ${raidStatusTone}`}>{raidStatusLabel}</span>
