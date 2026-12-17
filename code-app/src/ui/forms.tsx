@@ -704,6 +704,12 @@ export function WorkplanItemForm({
   const badEstimate = trimmedEst !== "" && (!Number.isFinite(parsedEst) || (parsedEst as number) < 0);
   const description = notes.trim() || undefined;
 
+  const trimmedSubDraft = subtaskDraft.trim();
+  const pendingSubtasks = useMemo(
+    () => (trimmedSubDraft ? [...draftSubtasks, trimmedSubDraft] : draftSubtasks),
+    [draftSubtasks, trimmedSubDraft]
+  );
+
   const dirty = name !== (item?.name ?? "")
     || (!!item && !!selectedGateId && selectedGateId !== item.gateId)
     || deliverableStatus !== (item ? deliverableStatusOf(item) : DeliverableStatus.Open)
@@ -714,7 +720,7 @@ export function WorkplanItemForm({
     || targetFy !== item?.targetFy
     || estimateRaw !== (item?.estimate !== undefined ? String(item.estimate) : "")
     || (description ?? "") !== (item?.description ?? "")
-    || draftSubtasks.length > 0;
+    || pendingSubtasks.length > 0;
 
   const out = useMemo(() => {
     if (!targetGate) return { ok: false as const, reason: "Add a phase to this project first." };
@@ -735,14 +741,14 @@ export function WorkplanItemForm({
     const base = !item
       ? addDeliverable(targetGate, existingInProject, fields, tempId)
       : updateDeliverable(item, existingInProject, fields);
-    if (!base.ok || draftSubtasks.length === 0) return base;
+    if (!base.ok || pendingSubtasks.length === 0) return base;
     const parentDeliverable = !item
       ? (base.creates[0]?.record as unknown as GateCriterion | undefined)
       : item;
     if (!parentDeliverable) return base;
     const runningSubs: AcceptanceCriterion[] = [...(existingSubtasks ?? [])];
     const subCreates: typeof base.creates = [];
-    for (const subName of draftSubtasks) {
+    for (const subName of pendingSubtasks) {
       const subOut = addSubtask(parentDeliverable, runningSubs, { name: subName }, tempId);
       if (!subOut.ok) return subOut;
       for (const c of subOut.creates) {
@@ -751,7 +757,7 @@ export function WorkplanItemForm({
       }
     }
     return { ...base, creates: [...base.creates, ...subCreates] };
-  }, [targetGate, badEstimate, deliverableStatus, due, description, assignee, autoCode, budgetLine, buildRoute, parsedEst, targetFy, item, existingInProject, name, draftSubtasks, existingSubtasks]);
+  }, [targetGate, badEstimate, deliverableStatus, due, description, assignee, autoCode, budgetLine, buildRoute, parsedEst, targetFy, item, existingInProject, name, pendingSubtasks, existingSubtasks]);
 
   return (
     <FormModal
