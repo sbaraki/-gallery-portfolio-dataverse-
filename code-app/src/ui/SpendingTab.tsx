@@ -19,7 +19,7 @@ import { projectFiscalXlsx, XLSX_MIME } from "../domain/exportXlsx.ts";
 import {
   applyApproval, approvalActions, canLogExpenses, fiscalLabel, fiscalPlanOf, fundsLabel, nextReference,
   parseBudgetAllocations, projectCode, removeExpense, removeExpenseLine, requestLines, requestYear,
-  saveBudgetAllocations, saveExpense, spendCounts, spendRows, stageOf, STAGE_LABEL,
+  saveBudgetAllocations, saveExpense, saveLine, spendCounts, spendRows, stageOf, STAGE_LABEL,
   type BudgetAllocations, type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import { recordMoment } from "../domain/approvalRecord.ts";
@@ -755,9 +755,9 @@ export function DecisionDialogs({ ctx, view, d, budget, inline, onClose }: {
 /** One request in full inside the shared InspectorDrawer: what was asked, in one quiet line, and then its work.
  *  A waiting request is a proposal — its facts and why are what the PM reads, then drafts the EO email or returns it.
  *  An approved request is a commitment — the expense log it exists to feed comes first, and the paper trail follows below. */
-export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog, onSelect }: {
+export function RequestDetails({ ctx, view, e, onDecide, onEdit, onSelect }: {
   ctx: Ctx; view: ProjectView; e: Expense;
-  onDecide(kind: "draft" | "approve" | "return"): void; onEdit(): void; onLog(line?: ExpenseLine): void;
+  onDecide(kind: "draft" | "approve" | "return"): void; onEdit(): void; onLog?(line?: ExpenseLine): void;
   onSelect?(next: import("./route.ts").InspectorOpen): void;
 }) {
   const st = stageOf(e);
@@ -772,8 +772,57 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog, onSelect
   const editable = ((st === "submitted" || st === "returned") && member) || (st === "witheo" && pm);
   const [confirm, setConfirm] = useState(false);
   const [removingLine, setRemovingLine] = useState<ExpenseLine>();
+  const [newLineName, setNewLineName] = useState("");
+  const [newLineCost, setNewLineCost] = useState("");
+  const [editLine, setEditLine] = useState<{ id: string; name: string; cost: string }>();
   const logging = canLogExpenses(e) && member;
   const lines = requestLines(e, ctx.data.expenseLines);
+
+  const parseCost = (raw: string) => Number(raw.replace(/[$,\s]/g, ""));
+
+  const submitNewLine = (ev: React.FormEvent) => {
+    ev.preventDefault();
+    const amount = parseCost(newLineCost);
+    const out = saveLine(
+      e,
+      {
+        name: newLineName,
+        amount,
+        date: ctx.today,
+        assignee: ctx.me.name ?? ctx.user ?? "Team",
+        fiscalYear: requestYear(e, ctx.today)
+      },
+      () => tempId("line")
+    );
+    if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
+    ctx.apply(`${newLineName.trim()} added to ${e.name}`, out, isAdmin ? "admin" : "member", {
+      onDone: (ok) => {
+        if (ok) { setNewLineName(""); setNewLineCost(""); }
+      }
+    });
+  };
+
+  const commitEditLine = (l: ExpenseLine) => {
+    if (!editLine) return;
+    const amount = parseCost(editLine.cost);
+    const out = saveLine(
+      e,
+      {
+        name: editLine.name,
+        amount,
+        date: l.date ?? ctx.today,
+        assignee: l.assignee ?? ctx.me.name ?? ctx.user ?? "Team",
+        fiscalYear: l.fiscalYear ?? requestYear(e, ctx.today)
+      },
+      () => tempId("line"),
+      l
+    );
+    if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
+    if (!out.patches.length) { setEditLine(undefined); return; }
+    ctx.apply(`${editLine.name.trim()} updated`, out, isAdmin ? "admin" : "member", {
+      onDone: (ok) => { if (ok) setEditLine(undefined); }
+    });
+  };
   const decided = st === "approved" || st === "returned";
   const stripTone = st === "approved" ? "is-passed" : st === "returned" ? "is-hold" : st === "witheo" ? "is-due-soon" : "is-current";
   const timingText = st === "witheo"
@@ -834,41 +883,94 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog, onSelect
           </section>
         )}
 
-        {lines.lines.length > 0 && (
+        {(lines.lines.length > 0 || logging) && (
           <section className="gp-expzone gp-rail-expzone" aria-label={`Expenses for ${e.name}`}>
             <div className="gp-expzone-head">
-              <h3 className="gp-expzone-title">Logged expenses ({lines.lines.length})</h3>
+              <h3 className="gp-expzone-title">
+                Expenses{lines.lines.length > 0 ? ` (${lines.lines.length})` : ""}
+              </h3>
               <span className={lines.over ? "gp-expzone-total is-over" : "gp-expzone-total"}>
                 {money(lines.spent, true)} / {money(e.amount ?? 0, true)}
               </span>
             </div>
-            <ul className="gp-rail-explist">
-              {lines.lines.map((l) => (
-                <li key={l.id} className="gp-rail-exprow">
-                  <button
-                    type="button"
-                    className="gp-rail-expbtn"
-                    disabled={!logging}
-                    onClick={() => logging && onLog(l)}
-                  >
-                    <span className="gp-rail-expmain">
-                      <span className="gp-rail-expname">{l.name}</span>
-                      <span className="gp-rail-expmeta">
-                        {[l.date ? fmtDay(l.date, true) : undefined, l.vendor, l.reference].filter(Boolean).join(" · ") || "—"}
-                      </span>
-                    </span>
-                    <span className="gp-rail-expamt gp-num">{money(l.amount ?? 0, true)}</span>
-                  </button>
-                  {isAdmin && (
-                    <span className="gp-rail-expacts">
-                      <Tooltip relationship="label" content={`Delete ${l.name}`}>
-                        <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Delete ${l.name}`} onClick={() => setRemovingLine(l)} />
-                      </Tooltip>
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
+            {lines.lines.length > 0 && (
+              <ul className="gp-rail-explist">
+                {lines.lines.map((l) => (
+                  <li key={l.id} className="gp-rail-exprow">
+                    {editLine?.id === l.id ? (
+                      <form
+                        className="gp-rail-expedit"
+                        onSubmit={(ev) => { ev.preventDefault(); commitEditLine(l); }}
+                      >
+                        <Input
+                          size="small"
+                          value={editLine.name}
+                          onChange={(_, d) => setEditLine((prev) => prev && { ...prev, name: d.value })}
+                          placeholder="Item"
+                          aria-label="Edit expense item"
+                          autoFocus
+                        />
+                        <Input
+                          size="small"
+                          className="gp-rail-expcost"
+                          inputMode="decimal"
+                          contentBefore="$"
+                          value={editLine.cost}
+                          onChange={(_, d) => setEditLine((prev) => prev && { ...prev, cost: d.value })}
+                          placeholder="0"
+                          aria-label="Edit expense cost"
+                        />
+                        <Button size="small" appearance="primary" type="submit">Save</Button>
+                        <Button size="small" appearance="subtle" onClick={() => setEditLine(undefined)}>Cancel</Button>
+                      </form>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="gp-rail-expbtn"
+                          disabled={!logging}
+                          onClick={() => logging && setEditLine({ id: l.id, name: l.name, cost: String(l.amount ?? 0) })}
+                        >
+                          <span className="gp-rail-expname">{l.name}</span>
+                          <span className="gp-rail-expamt gp-num">{money(l.amount ?? 0, true)}</span>
+                        </button>
+                        {isAdmin && (
+                          <span className="gp-rail-expacts">
+                            <Tooltip relationship="label" content={`Delete ${l.name}`}>
+                              <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Delete ${l.name}`} onClick={() => setRemovingLine(l)} />
+                            </Tooltip>
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {logging && (
+              <form className="gp-rail-expadd" onSubmit={submitNewLine}>
+                <Input
+                  size="small"
+                  value={newLineName}
+                  onChange={(_, d) => setNewLineName(d.value)}
+                  placeholder="Item…"
+                  aria-label="Expense item"
+                />
+                <Input
+                  size="small"
+                  className="gp-rail-expcost"
+                  inputMode="decimal"
+                  contentBefore="$"
+                  value={newLineCost}
+                  onChange={(_, d) => setNewLineCost(d.value)}
+                  placeholder="0"
+                  aria-label="Cost"
+                />
+                <Button size="small" appearance="primary" type="submit" icon={<Add16Regular />} disabled={!newLineName.trim() || !newLineCost.trim()}>
+                  Add
+                </Button>
+              </form>
+            )}
           </section>
         )}
 

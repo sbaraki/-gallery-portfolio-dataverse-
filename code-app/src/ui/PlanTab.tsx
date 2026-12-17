@@ -456,8 +456,8 @@ export function PlanTab({
               <table className="gp-ledger-table gp-workplan-table" aria-label="Scope">
                 <thead>
                   <tr>
-                    <th className="gp-wp-col-status">Status</th>
                     <th>Scope</th>
+                    <th className="gp-wp-col-status">Status</th>
                     <th className="gp-col-md gp-wp-col-spo" title="SharePoint files">Files</th>
                     {showOwner && <th className="gp-col-lg gp-wp-col-owner">Owner</th>}
                     {showBuildRoute && <th className="gp-col-md gp-wp-col-route">Build plan</th>}
@@ -635,15 +635,6 @@ function ScopeTableRow({ ctx, row, team, run, showBuildRoute, showOwner, selecte
 
   return (
     <tr className={"gp-ledger-row gp-wp-row" + (complete ? " is-closed" : "") + (selected ? " is-selected" : "")}>
-      <td className="gp-wp-col-status">
-        <DeliverableStatusPill
-          status={status}
-          name={r.name}
-          canEdit={canWork}
-          onChange={(next) => run(`${r.name} → ${DELIVERABLE_STATUS_LABEL[next]}`, setDeliverableStatus(r, next, who), admin ? "admin" : "member")}
-        />
-      </td>
-
       <td className="gp-td-main">
         <div className="gp-wp-title-line">
           <button type="button" className="gp-sb-rowbtn gp-ledger-title-btn" onClick={openDetail} aria-label={rowAriaLabel}>
@@ -689,6 +680,15 @@ function ScopeTableRow({ ctx, row, team, run, showBuildRoute, showOwner, selecte
             </>
           )}
         </div>
+      </td>
+
+      <td className="gp-wp-col-status">
+        <DeliverableStatusPill
+          status={status}
+          name={r.name}
+          canEdit={canWork}
+          onChange={(next) => run(`${r.name} → ${DELIVERABLE_STATUS_LABEL[next]}`, setDeliverableStatus(r, next, who), admin ? "admin" : "member")}
+        />
       </td>
 
       <td className="gp-col-md gp-wp-col-spo">

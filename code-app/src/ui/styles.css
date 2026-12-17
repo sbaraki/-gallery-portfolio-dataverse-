@@ -5270,3 +5270,25 @@ a.gp-wp-spo-link:focus-visible {
 .gp-wp-link-row {
   margin: 8px 0 4px;
 }
+
+.gp-rail-expadd,
+.gp-rail-expedit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.gp-rail-expedit {
+  flex: 1 1 auto;
+  margin-top: 0;
+  padding: 4px 0;
+}
+.gp-rail-expadd > :first-child,
+.gp-rail-expedit > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.gp-rail-expcost {
+  width: 96px;
+  flex: 0 0 96px;
+}
