@@ -400,12 +400,10 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
   const [newTask, setNewTask] = useState("");
   const [newAssignee, setNewAssignee] = useState("");
   const [newDue, setNewDue] = useState("");
-  const [newPhaseId, setNewPhaseId] = useState("");
   const [editingSubId, setEditingSubId] = useState<string | undefined>(undefined);
   const [editSubName, setEditSubName] = useState("");
   const [editSubAssignee, setEditSubAssignee] = useState("");
   const [editSubDue, setEditSubDue] = useState("");
-  const [editSubPhaseId, setEditSubPhaseId] = useState("");
 
   const r = data.gateCriteria.find((x) => x.id === selection.id);
   const gate = r ? data.gates.find((g) => g.id === r.gateId) : undefined;
@@ -475,8 +473,7 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
       {
         name: newTask,
         assignee: newAssignee || undefined,
-        due: (newDue || undefined) as ISODay | undefined,
-        phaseId: newPhaseId || undefined
+        due: (newDue || undefined) as ISODay | undefined
       },
       tempId,
       ix.gateByPhase
@@ -487,7 +484,6 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
         if (ok) {
           setNewTask("");
           setNewDue("");
-          setNewPhaseId("");
         }
       }
     });
@@ -498,7 +494,6 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
     setEditSubName(sub.name);
     setEditSubAssignee(sub.assignee ?? "");
     setEditSubDue(sub.due ?? "");
-    setEditSubPhaseId(sub.phaseId ?? "");
   };
 
   const saveEditSub = (sub: AcceptanceCriterion) => {
@@ -507,8 +502,7 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
       {
         name: editSubName,
         assignee: editSubAssignee || undefined,
-        due: (editSubDue || undefined) as ISODay | undefined,
-        phaseId: editSubPhaseId || undefined
+        due: (editSubDue || undefined) as ISODay | undefined
       },
       ix.gateByPhase
     );
@@ -519,9 +513,17 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
     });
   };
 
+  const phaseName = gate?.phaseId ? phaseById.get(gate.phaseId)?.name : undefined;
+  const metaParts: { key: string; label: string; bad?: boolean }[] = [];
+  if (r.due) metaParts.push({ key: "due", label: `Due ${fmtDay(r.due, true)}`, bad: !complete && r.due < today });
+  if (r.buildRoute !== undefined) metaParts.push({ key: "route", label: BUILD_ROUTE_LABEL[r.buildRoute] });
+  if (r.budgetLine !== undefined && BUDGET_LINE_LABEL[r.budgetLine]) metaParts.push({ key: "cat", label: BUDGET_LINE_LABEL[r.budgetLine] });
+  if (r.targetFy !== undefined) metaParts.push({ key: "fy", label: fiscalLabel(r.targetFy, true) });
+  if (r.estimate !== undefined) metaParts.push({ key: "est", label: money(r.estimate) });
+
   return (
     <div className={"gp-details" + (admin ? " has-foot" : "")}>
-      <div className={"gp-stage-strip " + band}>
+      <div className={"gp-stage-strip gp-wp-strip " + band}>
         <div className="gp-stage-strip-row">
           <DeliverableStatusPill
             status={delStatus}
@@ -529,22 +531,8 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
             canEdit={canWork}
             onChange={(next) => run(`${r.name} → ${DELIVERABLE_STATUS_LABEL[next]}`, setDeliverableStatus(r, next, who), admin ? "admin" : "member")}
           />
-          {when && (
-            <span className="gp-stage-strip-when">
-              {effDue.source === "subtask" ? `Next task ${when}` : when}
-            </span>
-          )}
-        </div>
-      </div>
-
-      <dl className="gp-meta-grid">
-        <div>
-          <dt>Phase</dt>
-          <dd>{(gate?.phaseId ? phaseById.get(gate.phaseId)?.name : undefined) ?? <span className="gp-muted">—</span>}</dd>
-        </div>
-        <div>
-          <dt>Owner</dt>
-          <dd>
+          {phaseName && <span className="gp-wp-strip-phase">{phaseName}</span>}
+          <span className="gp-wp-strip-owner">
             <AssignMenu
               value={r.assignee}
               team={team}
@@ -553,31 +541,36 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
               what={r.name}
               onAssign={(whoName) => run(whoName ? `${r.name} assigned to ${whoName}` : `${r.name} unassigned`, assignDeliverable(r, team, whoName))}
             />
-          </dd>
+          </span>
+          {when && (
+            <span className="gp-stage-strip-when">
+              {effDue.source === "subtask" ? `Next task ${when}` : when}
+            </span>
+          )}
         </div>
-        <div><dt>Build plan</dt><dd>{r.buildRoute !== undefined ? BUILD_ROUTE_LABEL[r.buildRoute] : <span className="gp-muted">—</span>}</dd></div>
-        <div>
-          <dt>Target delivery</dt>
-          <dd className={!complete && !!r.due && r.due < today ? "gp-cell-bad" : undefined}>
-            {r.due ? fmtDay(r.due) : <span className="gp-muted">—</span>}
-          </dd>
-        </div>
-        <div><dt>Category</dt><dd>{r.budgetLine !== undefined ? (BUDGET_LINE_LABEL[r.budgetLine] ?? <span className="gp-muted">—</span>) : <span className="gp-muted">—</span>}</dd></div>
-        <div><dt>FY</dt><dd>{r.targetFy !== undefined ? fiscalLabel(r.targetFy) : <span className="gp-muted">—</span>}</dd></div>
-        <div><dt>Estimate</dt><dd>{r.estimate !== undefined ? money(r.estimate) : <span className="gp-muted">—</span>}</dd></div>
-      </dl>
+        {metaParts.length > 0 && (
+          <div className="gp-wp-detail-meta">
+            {metaParts.map((m, i) => (
+              <span key={m.key} className={m.bad ? "gp-cell-bad" : undefined}>
+                {i > 0 && <span className="gp-wp-meta-sep" aria-hidden="true"> · </span>}
+                {m.label}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
 
-      <section className="gp-sec">
-        <h3>Link</h3>
-        <RefLink
-          url={r.documentUrl}
-          what={r.name}
-          canEdit={canWork}
-          label
-          onSave={(url) => run(url ? `Link saved on ${r.name}` : `Link removed from ${r.name}`, setDeliverableLink(r, url), admin ? "admin" : "member")}
-        />
-        {!r.documentUrl && !canWork && <p className="gp-muted">None</p>}
-      </section>
+      {(r.documentUrl || canWork) && (
+        <div className="gp-wp-link-row">
+          <RefLink
+            url={r.documentUrl}
+            what={r.name}
+            canEdit={canWork}
+            label
+            onSave={(url) => run(url ? `Link saved on ${r.name}` : `Link removed from ${r.name}`, setDeliverableLink(r, url), admin ? "admin" : "member")}
+          />
+        </div>
+      )}
 
       <section className="gp-sec">
         <div className="gp-sc-head">
@@ -592,7 +585,6 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
               const done = isSubtaskDone(sub);
               const frozen = isSubtaskFrozen(sub, ix.gateByPhase);
               const subLate = !done && !!sub.due && sub.due < today;
-              const phase = sub.phaseId ? phaseById.get(sub.phaseId) : undefined;
               const isEditingThis = editingSubId === sub.id;
 
               if (isEditingThis) {
@@ -625,16 +617,6 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
                           onChange={(_, d) => setEditSubDue(d.value)}
                           aria-label="Subtask due date"
                         />
-                        <Dropdown
-                          size="small"
-                          placeholder="Phase (optional)"
-                          value={editSubPhaseId ? (phaseById.get(editSubPhaseId)?.name ?? "") : ""}
-                          selectedOptions={[editSubPhaseId]}
-                          onOptionSelect={(_, d) => setEditSubPhaseId(d.optionValue ?? "")}
-                        >
-                          <Option value="">No phase tag</Option>
-                          {projectPhases.map((p) => <Option key={p.id} value={p.id}>{p.name}</Option>)}
-                        </Dropdown>
                       </div>
                       <div className="gp-subtask-form-acts">
                         <Button size="small" appearance="primary" icon={<Checkmark16Regular />} onClick={() => saveEditSub(sub)}>Save</Button>
@@ -668,7 +650,7 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
                     )}
                     <div className="gp-subtask-body">
                       <span className="gp-subtask-name">{sub.name}</span>
-                      {(sub.assignee || sub.due || phase) && (
+                      {(sub.assignee || sub.due) && (
                         <div className="gp-subtask-meta">
                           {sub.assignee && <Person name={sub.assignee} users={ctx.users} size={16} className="gp-muted" />}
                           {sub.due && (
@@ -676,7 +658,6 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
                               {fmtDay(sub.due, true)}{subLate ? " · late" : ""}
                             </span>
                           )}
-                          {phase && <span className="gp-subtask-phase">{phase.name}</span>}
                         </div>
                       )}
                     </div>
@@ -735,18 +716,6 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
                   onChange={(_, d) => setNewDue(d.value)}
                   aria-label="New subtask due date"
                 />
-                {projectPhases.length > 0 && (
-                  <Dropdown
-                    size="small"
-                    placeholder="Phase (optional)"
-                    value={newPhaseId ? (phaseById.get(newPhaseId)?.name ?? "") : ""}
-                    selectedOptions={[newPhaseId]}
-                    onOptionSelect={(_, d) => setNewPhaseId(d.optionValue ?? "")}
-                  >
-                    <Option value="">No phase tag</Option>
-                    {projectPhases.map((p) => <Option key={p.id} value={p.id}>{p.name}</Option>)}
-                  </Dropdown>
-                )}
                 <Button size="small" appearance="primary" type="submit" icon={<Add16Regular />}>Add</Button>
               </div>
             )}
