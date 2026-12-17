@@ -79,11 +79,13 @@ function phaseTip(pl: PhasePlan, today: ISODay, programme: Programme, typeCounts
 export function PhaseTrack({
   programme,
   today,
+  selectedPhaseId,
   onSelectPhase,
   onAddPhase
 }: {
   programme: Programme;
   today: ISODay;
+  selectedPhaseId?: string;
   onSelectPhase(pl: PhasePlan): void;
   onAddPhase?(): void;
 }) {
@@ -156,8 +158,9 @@ export function PhaseTrack({
               </span>
             </>
           );
+          const inspected = !!st.plan && st.plan.phase.id === selectedPhaseId;
           return (
-            <li key={st.key} className={`gp-pm-node${st.hueClass ? ` ${st.hueClass}` : ""} is-${st.state} ${left} ${right}${edge}`}>
+            <li key={st.key} className={`gp-pm-node${st.hueClass ? ` ${st.hueClass}` : ""} is-${st.state}${inspected ? " is-inspected" : ""} ${left} ${right}${edge}`}>
               <Tooltip content={st.tip} relationship="description">
                 {st.plan ? (
                   <button

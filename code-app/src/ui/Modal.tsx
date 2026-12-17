@@ -11,7 +11,7 @@ import {
 } from "@fluentui/react-components";
 import { hasDrafts } from "./InlineEdit.tsx";
 import { Dismiss20Regular } from "@fluentui/react-icons";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type Ref } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type Ref } from "react";
 
 /** An open form holds typing: register the ones that changed, so refresh asks before dropping them (InlineEdit's
  *  hasDrafts covers in-place fields). */
@@ -330,6 +330,27 @@ export function InspectorDrawer({
   );
 }
 
+type SheetMode = "overlay" | "docked";
+const SheetModeContext = createContext<SheetMode>("overlay");
+
+function useMinWidth(px: number): boolean {
+  const query = `(min-width: ${px}px)`;
+  const [matches, setMatches] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia(query).matches
+      : false
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mql = window.matchMedia(query);
+    setMatches(mql.matches);
+    const onChange = (e: MediaQueryListEvent) => setMatches(e.matches);
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, [query]);
+  return matches;
+}
+
 /** Wide centered 2-column Project Modal with an optional in-modal Slide-Over Details Sheet (or compact read-only card). */
 export function ProjectModal({
   title, subtitle, crumb, actions, strip, foot, onClose, sheet, compact, ariaLabel, children
@@ -350,6 +371,8 @@ export function ProjectModal({
   const contentRef = useRef<HTMLDivElement>(null);
   const footRef = useRef<HTMLElement>(null);
   const titleId = useId();
+  const isWide = useMinWidth(1280);
+  const sheetMode: SheetMode = !compact && isWide ? "docked" : "overlay";
   const hadSheetOnMount = useRef(!!sheet);
   useEffect(() => {
     if (hadSheetOnMount.current) return;
@@ -368,11 +391,11 @@ export function ProjectModal({
   }, [onClose]);
 
   useEffect(() => {
-    const inert = !!sheet;
+    const inert = !!sheet && sheetMode === "overlay";
     if (headRef.current) headRef.current.inert = inert;
     if (contentRef.current) contentRef.current.inert = inert;
     if (footRef.current) footRef.current.inert = inert;
-  }, [sheet]);
+  }, [sheet, sheetMode]);
 
   useEffect(() => {
     if (sheet) return;
@@ -416,7 +439,7 @@ export function ProjectModal({
           </div>
           <div className="gp-pm-body">
             <div className="gp-pm-content" ref={contentRef}>{children}</div>
-            {sheet}
+            <SheetModeContext.Provider value={sheetMode}>{sheet}</SheetModeContext.Provider>
           </div>
           {foot !== undefined && <footer className="gp-modal-foot" ref={footRef}>{foot}</footer>}
         </section>
@@ -455,7 +478,7 @@ export function ProjectModal({
           </div>
           <div className="gp-pm-body">
             <div className="gp-pm-content" ref={contentRef}>{children}</div>
-            {sheet}
+            <SheetModeContext.Provider value={sheetMode}>{sheet}</SheetModeContext.Provider>
           </div>
           {foot !== undefined && <footer className="gp-modal-foot" ref={footRef}>{foot}</footer>}
         </DialogSurface>
@@ -465,7 +488,7 @@ export function ProjectModal({
   );
 }
 
-/** In-modal ~60% slide-over Details Sheet for inspecting or editing a Gate, Phase, Spending Request, RAID item, or Team. */
+/** In-workspace Details Sheet: docked side-by-side on wide screens (>=1280px), or slide-over overlay on narrow screens & inside modals. */
 export function DetailsSheet({
   crumb, title, subtitle, actions, onClose, recordKey, ariaLabel = "Details", children
 }: {
@@ -478,6 +501,8 @@ export function DetailsSheet({
   ariaLabel?: string;
   children: ReactNode;
 }) {
+  const mode = useContext(SheetModeContext);
+  const docked = mode === "docked";
   const sheetRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null);
@@ -487,6 +512,11 @@ export function DetailsSheet({
     const id = setTimeout(() => {
       const sheet = sheetRef.current;
       if (!sheet) return;
+      if (docked) {
+        const titleEl = sheet.querySelector<HTMLElement>(".gp-ds-title");
+        (titleEl ?? sheet).focus({ preventScroll: true });
+        return;
+      }
       const first = sheet.querySelector<HTMLElement>(
         "input:not([type=hidden]):not([disabled]), textarea:not([disabled]), [role=combobox]:not([aria-disabled=true]), .gp-ds-title"
       );
@@ -497,7 +527,7 @@ export function DetailsSheet({
       const prev = returnFocusRef.current;
       if (prev && prev.isConnected) setTimeout(() => prev.focus({ preventScroll: true }), 0);
     };
-  }, []);
+  }, [docked]);
 
   const [leaving, setLeaving] = useState(false);
   const close = useCallback(() => {
@@ -508,7 +538,7 @@ export function DetailsSheet({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (e.key === "Tab" && !leaving && sheetRef.current) {
+      if (!docked && e.key === "Tab" && !leaving && sheetRef.current) {
         if (document.querySelectorAll(".fui-DialogSurface").length > 1 || document.querySelector("[role=alertdialog]")) return;
         if (target?.closest("[role=listbox], [role=menu], .fui-PopoverSurface, .fui-Calendar")) return;
         const focusable = Array.from(sheetRef.current.querySelectorAll<HTMLElement>(
@@ -537,12 +567,12 @@ export function DetailsSheet({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [leaving, close]);
+  }, [docked, leaving, close]);
 
   return (
     <>
-      <div className="gp-details-scrim" onClick={close} aria-hidden="true" />
-      <section ref={sheetRef} className="gp-details-sheet" role="region" tabIndex={-1} aria-label={ariaLabel}>
+      {!docked && <div className="gp-details-scrim" onClick={close} aria-hidden="true" />}
+      <section ref={sheetRef} className={"gp-details-sheet" + (docked ? " is-docked" : "")} role="region" tabIndex={-1} aria-label={ariaLabel}>
         <header className="gp-ds-head">
           <div className="gp-inspector-bar">
             <div className="gp-inspector-crumb">{crumb}</div>

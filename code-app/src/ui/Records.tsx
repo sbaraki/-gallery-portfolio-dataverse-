@@ -205,14 +205,19 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 
   const activeSub: InspectorOpen | undefined = open.type === "project" ? open.inspect : open;
 
+  const guardedCtx = useMemo<Ctx>(() => ({
+    ...ctx,
+    open: (o) => guardNav(() => ctx.open(o))
+  }), [ctx, guardNav]);
+
   const renderInspectorBody = (sub: InspectorOpen) => (
     <RecordInspectorBody
-      ctx={ctx}
+      ctx={guardedCtx}
       ix={ix}
       programmes={programmes}
       sub={sub}
-      onSelect={(s) => ctx.open(s)}
-      onOpenProject={(id) => ctx.open({ type: "project", id })}
+      onSelect={(s) => guardedCtx.open(s)}
+      onOpenProject={(id) => guardedCtx.open({ type: "project", id })}
       guardNav={guardNav}
     />
   );
@@ -512,7 +517,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         {canSchedule && (
           <Tooltip content="Edit project details" relationship="label">
             <Button appearance="subtle" size="small" icon={<Edit16Regular />} aria-label="Edit project"
-              onClick={() => setSheetForm("project")} />
+              onClick={() => guardNav(() => { setManagingTeam(false); setSheetForm("project"); })} />
           </Tooltip>
         )}
       </>
@@ -530,11 +535,18 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       waitingSpend: view.expenses.filter(isAwaiting).length
     };
 
+    const inspectedPhaseId = subInspect?.type === "phase"
+      ? subInspect.id
+      : subInspect?.type === "gate"
+        ? findPlan(programmes, (pl) => pl.gate?.id === subInspect.id)?.plan.phase.id
+        : undefined;
+
     const phaseStrip = (
       <PhaseTrack
         programme={programme}
         today={today}
-        onAddPhase={ctx.can("customizer") ? () => { setManagingTeam(false); setSheetForm("new-phase"); } : undefined}
+        selectedPhaseId={inspectedPhaseId}
+        onAddPhase={ctx.can("customizer") ? () => guardNav(() => { setManagingTeam(false); setSheetForm("new-phase"); }) : undefined}
         onSelectPhase={(pl) => guardNav(() => {
           setManagingTeam(false);
           setSheetForm(undefined);
@@ -556,25 +568,25 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           sheet={sheetNode}
         >
           <ProjectBody
-            ctx={ctx}
+            ctx={guardedCtx}
             project={project}
             programme={programme}
             tab={activeTab}
             item={open.type === "project" ? open.item : undefined}
             counts={tabCounts}
             onTabChange={selectTab}
-            onManageTeam={() => {
+            onManageTeam={() => guardNav(() => {
               if (open.type === "project" && open.inspect) onBackToProject?.();
               setSheetForm(undefined);
               setManagingTeam(true);
-            }}
-            onAddPhase={() => setSheetForm("new-phase")}
-            onNewWorkplan={(defaultPhaseId) => { setManagingTeam(false); setSheetForm({ type: "new-workplan", defaultPhaseId }); }}
-            onNewRaid={(criterionId) => { setRaidCriterionId(typeof criterionId === "string" ? criterionId : undefined); setSheetForm("new-raid"); }}
-            onNewExpense={() => setSheetForm("new-expense")}
-            onNewLine={() => setSheetForm("new-line")}
-            onEditExpense={(expense) => setSheetForm({ type: "edit-expense", expense })}
-            onEditLine={(edit) => setSheetForm({ type: "edit-line", expense: edit.expense, line: edit.line })}
+            })}
+            onAddPhase={() => guardNav(() => { setManagingTeam(false); setSheetForm("new-phase"); })}
+            onNewWorkplan={(defaultPhaseId) => guardNav(() => { setManagingTeam(false); setSheetForm({ type: "new-workplan", defaultPhaseId }); })}
+            onNewRaid={(criterionId) => guardNav(() => { setManagingTeam(false); setRaidCriterionId(typeof criterionId === "string" ? criterionId : undefined); setSheetForm("new-raid"); })}
+            onNewExpense={() => guardNav(() => { setManagingTeam(false); setSheetForm("new-expense"); })}
+            onNewLine={() => guardNav(() => { setManagingTeam(false); setSheetForm("new-line"); })}
+            onEditExpense={(expense) => guardNav(() => { setManagingTeam(false); setSheetForm({ type: "edit-expense", expense }); })}
+            onEditLine={(edit) => guardNav(() => { setManagingTeam(false); setSheetForm({ type: "edit-line", expense: edit.expense, line: edit.line }); })}
           />
         </ProjectModal>
         {discardDialog}

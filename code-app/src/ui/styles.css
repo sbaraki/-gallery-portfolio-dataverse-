@@ -3277,6 +3277,13 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-pm-node.is-late .gp-pm-node-label   { font-weight: 600; color: var(--gp-bad); }
 .gp-pm-node.is-locked .gp-pm-node-label { color: var(--gp-muted); }
 .gp-pm-node.is-run-live .gp-pm-node-label { font-weight: 600; color: var(--gp-run-strong); }
+.gp-pm-node.is-inspected .gp-pm-node-btn {
+  background: var(--gp-brand-soft);
+}
+.gp-pm-node.is-inspected .gp-pm-node-label {
+  color: var(--gp-brand);
+  font-weight: 600;
+}
 .gp-pm-head-main {
   flex: 1;
   min-width: 0;
@@ -3499,8 +3506,12 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   from { transform: translateX(24px); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }
 }
+@keyframes gp-dock-in {
+  from { transform: translateX(12px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .gp-details-scrim, .gp-details-sheet { animation: none; }
+  .gp-details-scrim, .gp-details-sheet, .gp-details-sheet.is-docked { animation: none; }
 }
 
 .gp-pm-content {
@@ -4196,6 +4207,14 @@ button.gp-req-raidlink.is-closed {
   .gp-ledger-table .gp-col-md { display: none; }
   .gp-only-sm { display: inline-flex; }
 }
+@container gp-workspace (max-width: 960px) {
+  .gp-ledger-table .gp-col-lg { display: none; }
+  .gp-only-md { display: inline; }
+}
+@container gp-workspace (max-width: 720px) {
+  .gp-ledger-table .gp-col-md { display: none; }
+  .gp-only-sm { display: inline-flex; }
+}
 .gp-spend-stat-btn {
   all: unset;
   position: relative;
@@ -4445,6 +4464,33 @@ button.gp-req-raidlink.is-closed {
 }
 .gp-project-page .gp-pm-left-scroll > .gp-project-tab {
   width: 100%;
+}
+@media (min-width: 1280px) {
+  .gp-project-page .gp-pm-body {
+    flex-direction: row;
+  }
+  .gp-project-page .gp-pm-content {
+    flex: 1 1 0;
+    min-width: 0;
+    container-type: inline-size;
+    container-name: gp-workspace;
+  }
+  .gp-project-page .gp-pm-left-scroll > .gp-project-tab {
+    max-width: 1520px;
+  }
+  .gp-project-page .gp-details-sheet.is-docked {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    z-index: 1;
+    flex: 0 0 clamp(440px, 36vw, 600px);
+    width: auto;
+    min-width: 0;
+    border-left: 1px solid var(--gp-line);
+    box-shadow: none;
+    animation: gp-dock-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
 }
 @media (max-width: 680px) {
   .gp-project-page { --gp-modal-x: 16px; }
