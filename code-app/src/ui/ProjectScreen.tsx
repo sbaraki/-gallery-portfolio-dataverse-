@@ -19,8 +19,8 @@ import { RichTextView } from "./RichText.tsx";
 import { type Programme } from "../domain/stageGate.ts";
 import { scrollBehavior } from "./keys.ts";
 import type { Expense, Gallery, Location, Project } from "../domain/types.ts";
-import { FindBox, ItemLink, Person, SaveErrorBar, ShowAll, useShowAll, UserAvatar } from "./bits.tsx";
-import { SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
+import { ItemLink, Person, SaveErrorBar, ShowAll, useShowAll, UserAvatar } from "./bits.tsx";
+import { TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { inspectorOfRoute, type ProjectTab } from "./route.ts";
 import { PlanTab, type WorkplanStatusFilter } from "./PlanTab.tsx";
@@ -358,29 +358,30 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
             Closed <span className="gp-count">{view.raid.length - view.counts.open}</span>
           </button>
         </div>
-        {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find" value={search} onChange={onSearch} />}
-        {rows.length > 1 && (
-          <Menu positioning="below-end">
-            <MenuTrigger disableButtonEnhancement>
-              <Button size="small" appearance="subtle" icon={<ChevronDown16Regular />} iconPosition="after" className="gp-spend-sort-btn">
-                Sort: {sort === "due" ? "Due" : sort === "priority" ? "Priority" : sort === "type" ? "Type" : sort === "status" ? "Status" : sort === "owner" ? "Owner" : "Name (A–Z)"}
-              </Button>
-            </MenuTrigger>
-            <MenuPopover>
-              <MenuList checkedValues={{ sort: [sort] }} onCheckedValueChange={(_, d) => { setSort(d.checkedItems[0] as RaidSort); setSortDir("asc"); }}>
-                <MenuItemRadio name="sort" value="due">Due date</MenuItemRadio>
-                <MenuItemRadio name="sort" value="priority">Priority</MenuItemRadio>
-                <MenuItemRadio name="sort" value="type">Type</MenuItemRadio>
-                <MenuItemRadio name="sort" value="status">Status</MenuItemRadio>
-                <MenuItemRadio name="sort" value="owner">Owner</MenuItemRadio>
-                <MenuItemRadio name="sort" value="name">Name (A–Z)</MenuItemRadio>
-              </MenuList>
-            </MenuPopover>
-          </Menu>
-        )}
-        {canEdit && (
+        {(rows.length > 1 || canEdit) && (
           <div className="gp-tab-head-acts gp-tab-filters-end">
-            <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={() => onNew()}>New item</Button>
+            {rows.length > 1 && (
+              <Menu positioning="below-end">
+                <MenuTrigger disableButtonEnhancement>
+                  <Button size="small" appearance="subtle" icon={<ChevronDown16Regular />} iconPosition="after" className="gp-scope-menu-btn">
+                    Sort: {sort === "due" ? "Due" : sort === "priority" ? "Priority" : sort === "type" ? "Type" : sort === "status" ? "Status" : sort === "owner" ? "Owner" : "Name (A–Z)"}
+                  </Button>
+                </MenuTrigger>
+                <MenuPopover>
+                  <MenuList checkedValues={{ sort: [sort] }} onCheckedValueChange={(_, d) => { setSort(d.checkedItems[0] as RaidSort); setSortDir("asc"); }}>
+                    <MenuItemRadio name="sort" value="due">Due date</MenuItemRadio>
+                    <MenuItemRadio name="sort" value="priority">Priority</MenuItemRadio>
+                    <MenuItemRadio name="sort" value="type">Type</MenuItemRadio>
+                    <MenuItemRadio name="sort" value="status">Status</MenuItemRadio>
+                    <MenuItemRadio name="sort" value="owner">Owner</MenuItemRadio>
+                    <MenuItemRadio name="sort" value="name">Name (A–Z)</MenuItemRadio>
+                  </MenuList>
+                </MenuPopover>
+              </Menu>
+            )}
+            {canEdit && (
+              <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={() => onNew()}>New item</Button>
+            )}
           </div>
         )}
       </div>

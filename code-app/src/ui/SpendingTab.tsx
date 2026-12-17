@@ -30,8 +30,7 @@ import {
   forApprovalDraft, isPm, requesterOf, returnOf, sendEoEmail, viewApproval, type EoApprovalExtras
 } from "./approval.ts";
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
-import { SEARCH_FROM } from "../domain/list.ts";
-import { FindBox, ItemLink, approveImpact, money } from "./bits.tsx";
+import { ItemLink, approveImpact, money } from "./bits.tsx";
 import { NotesSection, RichTextView } from "./RichText.tsx";
 import { UpdatesSection } from "./UpdatesSection.tsx";
 import type { Ctx } from "./ctx.ts";
@@ -415,7 +414,6 @@ export function SpendingTab({
             </button>
           )}
         </div>
-        {(expenses.length > SEARCH_FROM || search) && <FindBox label="Find" value={search} onChange={setSearch} />}
         <div className="gp-tab-head-acts gp-tab-filters-end">
           <Button
             size="small"
@@ -533,9 +531,14 @@ export function SpendingTab({
                             <span className="gp-sb-title">{e.name}</span>
                           </button>
                           {!!e.justification?.trim() && (
-                            <span className="gp-wp-ind" aria-label="Has notes">
+                            <button
+                              type="button"
+                              className="gp-wp-ind gp-wp-ind-btn"
+                              onClick={() => ctx.open({ type: "request", id: e.id })}
+                              aria-label={`Open notes for ${e.name}`}
+                            >
                               <Note16Regular fontSize={14} aria-hidden="true" />
-                            </span>
+                            </button>
                           )}
                           {stale && <span className="gp-req-due is-late">Waiting {waitingDays(e, ctx.today)}d</span>}
                         </div>

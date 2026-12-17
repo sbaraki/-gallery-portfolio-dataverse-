@@ -24,14 +24,14 @@ import {
 } from "../domain/components.ts";
 import { tempId } from "../data/store.ts";
 import { fiscalLabel, fmtDay } from "../domain/dates.ts";
-import { matchesSearch, pageOf, SEARCH_FROM, TABLE_PAGE } from "../domain/list.ts";
+import { matchesSearch, pageOf, TABLE_PAGE } from "../domain/list.ts";
 import { itemUpdates } from "../domain/project.ts";
 import { parseSuccessCriteriaItems, type Actor } from "../domain/requirements.ts";
 import { sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { assignableNames } from "../domain/setup.ts";
 import type { AcceptanceCriterion, Gate, GateRequirement, Project, User } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
-import { FindBox, ItemLink, money, Person, ShowAll, useShowAll } from "./bits.tsx";
+import { ItemLink, money, Person, ShowAll, useShowAll } from "./bits.tsx";
 import { inspectorOfRoute } from "./route.ts";
 import { linkName, myName, safeHref } from "./Requirements.tsx";
 
@@ -388,36 +388,31 @@ export function PlanTab({
             </button>
           </div>
 
-          {phases.length > 1 && (
-            <Menu positioning="below-start">
-              <MenuTrigger disableButtonEnhancement>
-                <Button
-                  size="small"
-                  appearance="subtle"
-                  icon={<ChevronDown16Regular />}
-                  iconPosition="after"
-                  className={"gp-scope-menu-btn" + (phaseFilter ? " is-active" : "")}
-                >
-                  Phase: {activePhaseName ?? "All"}
-                </Button>
-              </MenuTrigger>
-              <MenuPopover>
-                <MenuList checkedValues={{ phase: [phaseFilter] }} onCheckedValueChange={(_, d) => setPhaseFilter(d.checkedItems[0] ?? "")}>
-                  <MenuItemRadio name="phase" value="">All scope</MenuItemRadio>
-                  <MenuDivider />
-                  {phases.map((pl) => (
-                    <MenuItemRadio key={pl.phase.id} name="phase" value={pl.phase.id}>Open in {pl.phase.name}</MenuItemRadio>
-                  ))}
-                </MenuList>
-              </MenuPopover>
-            </Menu>
-          )}
-
-          {(allRows.length > SEARCH_FROM || search) && (
-            <FindBox label="Find" value={search} onChange={setSearch} />
-          )}
-
           <div className="gp-tab-head-acts gp-tab-filters-end">
+            {phases.length > 1 && (
+              <Menu positioning="below-end">
+                <MenuTrigger disableButtonEnhancement>
+                  <Button
+                    size="small"
+                    appearance="subtle"
+                    icon={<ChevronDown16Regular />}
+                    iconPosition="after"
+                    className={"gp-scope-menu-btn" + (phaseFilter ? " is-active" : "")}
+                  >
+                    Phase: {activePhaseName ?? "All"}
+                  </Button>
+                </MenuTrigger>
+                <MenuPopover>
+                  <MenuList checkedValues={{ phase: [phaseFilter] }} onCheckedValueChange={(_, d) => setPhaseFilter(d.checkedItems[0] ?? "")}>
+                    <MenuItemRadio name="phase" value="">All scope</MenuItemRadio>
+                    <MenuDivider />
+                    {phases.map((pl) => (
+                      <MenuItemRadio key={pl.phase.id} name="phase" value={pl.phase.id}>Open in {pl.phase.name}</MenuItemRadio>
+                    ))}
+                  </MenuList>
+                </MenuPopover>
+              </Menu>
+            )}
             {(allRows.length > 0 || gatedPhases.length > 0) && (
               <Menu positioning="below-end">
                 <MenuTrigger disableButtonEnhancement>
@@ -704,9 +699,14 @@ function ScopeTableRow({ ctx, row, team, run, showBuildRoute, showOwner, selecte
                 </button>
               )}
               {!!r.description?.trim() && (
-                <span className="gp-wp-ind" aria-label="Has notes">
+                <button
+                  type="button"
+                  className="gp-wp-ind gp-wp-ind-btn"
+                  onClick={openDetail}
+                  aria-label={`Open notes for ${r.name}`}
+                >
                   <Note16Regular fontSize={14} aria-hidden="true" />
-                </span>
+                </button>
               )}
               {updatesCount > 0 && (
                 <span className="gp-wp-ind"><Comment16Regular fontSize={14} aria-hidden="true" /> {updatesCount}</span>

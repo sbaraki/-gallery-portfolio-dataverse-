@@ -2989,6 +2989,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 }
 .gp-tab-filters {
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  min-height: 28px;
   margin-bottom: 10px;
 }
 .gp-tab-filters-end { margin-left: auto; }
@@ -5175,7 +5176,7 @@ a.gp-wp-spo-link:focus-visible {
 .gp-budget-sheet-wrap {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 6px;
 }
 
 .gp-budget-toolbar {
