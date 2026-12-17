@@ -91,7 +91,7 @@ export function detailsTitle(sel: InspectorOpen, data: Portfolio, programmes: Pr
     return {
       title: c?.name ?? "Scope",
       subtitle: c?.buildRoute !== undefined ? BUILD_ROUTE_LABEL[c.buildRoute] : undefined,
-      kindLabel: c?.code ?? "Scope"
+      kindLabel: c?.code ?? "Deliverable"
     };
   }
   const r = data.raidItems.find((x) => x.id === sel.id);
@@ -436,6 +436,7 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
         phases={data.phases}
         project={data.projects.find((p) => p.id === projectId)}
         allCriteria={data.gateCriteria}
+        existingSubtasks={data.acceptanceCriteria.filter((a) => a.requirementId === r.id)}
         projectId={projectId}
         projectMembers={data.projectMembers}
         today={today}

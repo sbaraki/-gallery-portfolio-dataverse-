@@ -1,8 +1,8 @@
 /** Centered single-column Project Modal body:
  *  - Top tab bar: Plan | Spending | Log, plus a compact Team trigger (opens TeamTab in DetailsSheet).
  *  - Full-width workspace scroll area for each tab. */
-import { Button, Dropdown, Field, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
-import { Add16Regular, Delete16Regular, Person16Regular } from "@fluentui/react-icons";
+import { Button, Dropdown, Field, Menu, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
+import { Add16Regular, ChevronDown16Regular, Delete16Regular, Person16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FEATURES } from "../config/features.ts";
 import { tempId } from "../data/store.ts";
@@ -80,6 +80,7 @@ export function ProjectOverviewCard({ ctx, project, gallery, site }: {
 }
 
 export interface ProjectTabCounts {
+  openScope: number;
   openRaid: number;
   raidAlerts: number;
   spending: number;
@@ -100,6 +101,9 @@ export function ProjectTabRail({ tab, counts, onSelect }: {
 }) {
   const selectedTab: ProjectTab = (FEATURES.spending && tab === "spending") || tab === "raid" ? tab : "plan";
   const badgeFor = (v: ProjectTab): { count: number; tone: "bad" | "due" | "muted" } | undefined => {
+    if (v === "plan" && counts.openScope > 0) {
+      return { count: counts.openScope, tone: "muted" };
+    }
     if (v === "raid" && counts.openRaid > 0) {
       return { count: counts.openRaid, tone: counts.raidAlerts > 0 ? "bad" : "muted" };
     }
@@ -271,6 +275,7 @@ function ScheduleAndGatesTab({ ctx, project, programme, view, filter, onFilter, 
 /* -------------------------------------------------------------------- RAID */
 
 type RaidFilter = "open" | "alerts" | "closed" | "all";
+type RaidSort = "due" | "priority" | "name";
 
 function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }: {
   ctx: Ctx; view: ProjectView; filter: RaidFilter; onFilter(f: RaidFilter): void;
@@ -280,11 +285,23 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
   const canEdit = ctx.can("member", view.project.id);
   const activeInsp = inspectorOfRoute(ctx.route);
   const openRaidId = activeInsp?.type === "raid" ? activeInsp.id : undefined;
-  const rows = useMemo(() => view.raid
-    .filter((r) => filter === "all" ? true : filter === "closed" ? !isOpenRaid(r) : filter === "alerts" ? isRaidAlert(r, today) : isOpenRaid(r))
-    .filter((r) => matchesSearch(search, [r.name, r.details, r.assignee, RAID_TYPE_LABEL[r.type ?? 100000000]])),
-  [view.raid, filter, search, today]);
-  const [showAll, onShowAll] = useShowAll(filter, search);
+  const [sort, setSort] = useState<RaidSort>("due");
+  const rows = useMemo(() => {
+    const filtered = view.raid
+      .filter((r) => filter === "all" ? true : filter === "closed" ? !isOpenRaid(r) : filter === "alerts" ? isRaidAlert(r, today) : isOpenRaid(r))
+      .filter((r) => matchesSearch(search, [r.name, r.details, r.assignee, RAID_TYPE_LABEL[r.type ?? 100000000]]));
+    const copy = [...filtered];
+    if (sort === "due") {
+      copy.sort((a, b) => (a.due ?? "9999-99-99").localeCompare(b.due ?? "9999-99-99") || a.name.localeCompare(b.name));
+    } else if (sort === "priority") {
+      const rank = (p?: number) => (p === Priority.High ? 0 : p === Priority.Medium ? 1 : 2);
+      copy.sort((a, b) => rank(a.priority) - rank(b.priority) || (a.due ?? "9999-99-99").localeCompare(b.due ?? "9999-99-99") || a.name.localeCompare(b.name));
+    } else {
+      copy.sort((a, b) => a.name.localeCompare(b.name));
+    }
+    return copy;
+  }, [view.raid, filter, search, today, sort]);
+  const [showAll, onShowAll] = useShowAll(filter, search, sort);
   const { shown, more } = pageOf(rows, showAll, TABLE_PAGE);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -324,10 +341,26 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
             Closed <span className="gp-count">{view.raid.length - view.counts.open}</span>
           </button>
           <button type="button" className="gp-seg-btn" aria-pressed={filter === "all"} onClick={() => onFilter("all")}>
-            All
+            All <span className="gp-count">{view.raid.length}</span>
           </button>
         </div>
         {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find" value={search} onChange={onSearch} />}
+        {rows.length > 1 && (
+          <Menu positioning="below-end">
+            <MenuTrigger disableButtonEnhancement>
+              <Button size="small" appearance="subtle" icon={<ChevronDown16Regular />} iconPosition="after" className="gp-spend-sort-btn">
+                Sort: {sort === "due" ? "Due" : sort === "priority" ? "Priority" : "Name (A–Z)"}
+              </Button>
+            </MenuTrigger>
+            <MenuPopover>
+              <MenuList checkedValues={{ sort: [sort] }} onCheckedValueChange={(_, d) => setSort(d.checkedItems[0] as RaidSort)}>
+                <MenuItemRadio name="sort" value="due">Due date</MenuItemRadio>
+                <MenuItemRadio name="sort" value="priority">Priority</MenuItemRadio>
+                <MenuItemRadio name="sort" value="name">Name (A–Z)</MenuItemRadio>
+              </MenuList>
+            </MenuPopover>
+          </Menu>
+        )}
         {canEdit && (
           <div className="gp-tab-head-acts gp-tab-filters-end">
             <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={() => onNew()}>New item</Button>
@@ -395,7 +428,12 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
           </tbody>
         </table>
       ) : (
-        <p className="gp-empty">{search ? "Nothing matches." : filter === "alerts" ? "No flagged items." : "Nothing here."}</p>
+        <div className="gp-empty-state">
+          <p className="gp-empty">{search ? "Nothing matches." : filter === "alerts" ? "No flagged items." : "Nothing here."}</p>
+          {(filter !== "open" || !!search) && (
+            <Button size="small" appearance="subtle" onClick={() => { onFilter("open"); onSearch(""); }}>Clear filters</Button>
+          )}
+        </div>
       )}
       <ShowAll more={more} total={rows.length} onShow={onShowAll} />
     </section>

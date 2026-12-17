@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { FEATURES } from "../config/features.ts";
 import { tempId } from "../data/store.ts";
 import { buildNonWorkingSet } from "../domain/dates.ts";
+import { isWorkplanItemOpen, subtasksOf } from "../domain/components.ts";
 import { canLogExpenses, isAwaiting, nextReference, projectChecklistOptions, projectView, spentOf } from "../domain/project.ts";
 import { gateName, indexPortfolio, planProject, type Index, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { Expense, ExpenseLine, Gate } from "../domain/types.ts";
@@ -517,7 +518,12 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       </>
     );
 
+    const projectGateIds = new Set(data.gates.filter((g) => g.projectId === project.id).map((g) => g.id));
+    const openScope = data.gateCriteria
+      .filter((c) => projectGateIds.has(c.gateId) && isWorkplanItemOpen(c, subtasksOf(c.id, data.acceptanceCriteria)))
+      .length;
     const tabCounts: ProjectTabCounts = {
+      openScope,
       openRaid: view.counts.open,
       raidAlerts: view.counts.alerts,
       spending: view.expenses.length,

@@ -388,7 +388,7 @@ export function PlanTab({
                   iconPosition="after"
                   className={"gp-scope-menu-btn" + (phaseFilter ? " is-active" : "")}
                 >
-                  Subtasks in phase: {activePhaseName ?? "All"}
+                  Phase: {activePhaseName ?? "All"}
                 </Button>
               </MenuTrigger>
               <MenuPopover>
@@ -458,18 +458,10 @@ export function PlanTab({
                   <tr>
                     <th className="gp-wp-col-status">Status</th>
                     <th>Scope</th>
-                    <th className="gp-col-md gp-wp-col-spo">
-                      <Tooltip content="SharePoint Online document" relationship="description">
-                        <span>SPO</span>
-                      </Tooltip>
-                    </th>
+                    <th className="gp-col-md gp-wp-col-spo" title="SharePoint files">Files</th>
                     {showOwner && <th className="gp-col-lg gp-wp-col-owner">Owner</th>}
                     {showBuildRoute && <th className="gp-col-md gp-wp-col-route">Build plan</th>}
-                    <th className="gp-col-md gp-wp-col-fy">
-                      <Tooltip content="Fiscal year" relationship="description">
-                        <span>FY</span>
-                      </Tooltip>
-                    </th>
+                    <th className="gp-col-md gp-wp-col-fy" title="Fiscal year">FY</th>
                     <th className="gp-col-num gp-wp-col-est">Estimate</th>
                     <th className="gp-col-date">Due</th>
                     <th className="gp-col-act" aria-label="Actions" />

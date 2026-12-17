@@ -426,44 +426,45 @@ export function SpendingTab({
       </div>
 
       {/* 3. Main Spreadsheet-Style Budget Grid */}
-      <section className="gp-sheet-frame gp-budget-grid-frame is-dense" aria-label="Budget plan">
-        <div className="gp-sheet-scroll gp-budget-grid-scroll">
-          <table className="gp-sheet-table gp-budget-sheet" aria-label="Exhibition budget spreadsheet">
-            <thead>
-              <tr>
-                {(
-                  [
-                    ["item", "Line item", "gp-bg-col-item", false],
-                    ["owner", "Owner / Vendor", "gp-bg-col-owner", false],
-                    ["fy", "FY", "gp-bg-col-fy", false],
-                    ["status", "Status", "gp-bg-col-status", false],
-                    ["forecast", "Forecast", "gp-col-num gp-bg-col-num", true],
-                    ["committed", "Committed", "gp-col-num gp-bg-col-num", true],
-                    ["pending", "Pending", "gp-col-num gp-bg-col-num", true],
-                    ["variance", "Variance", "gp-col-num gp-bg-col-num", true],
-                    ["used", "% Used", "gp-bg-col-burn", false]
-                  ] as const
-                ).map(([key, label, cls, isNum]) => {
-                  const active = sort?.key === key;
-                  const dir = active ? sort.dir : undefined;
-                  return (
-                    <th key={key} className={cls} aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none"}>
-                      <button
-                        type="button"
-                        className={"gp-bg-sortbtn" + (isNum ? " is-num" : "") + (active ? " is-active" : "")}
-                        onClick={() => toggleSort(key)}
-                      >
-                        <span>{label}</span>
+      <section className="gp-workplan-table-wrap gp-budget-grid-wrap" aria-label="Budget plan">
+        <table className="gp-ledger-table gp-budget-sheet" aria-label="Exhibition budget spreadsheet">
+          <thead>
+            <tr>
+              {(
+                [
+                  ["item", "Line item", "gp-bg-col-item", false],
+                  ["owner", "Owner / Vendor", "gp-bg-col-owner gp-col-md", false],
+                  ["fy", "FY", "gp-bg-col-fy gp-col-lg", false],
+                  ["status", "Status", "gp-bg-col-status gp-col-md", false],
+                  ["forecast", "Forecast", "gp-col-num gp-bg-col-num gp-col-lg", true],
+                  ["committed", "Committed", "gp-col-num gp-bg-col-num", true],
+                  ["pending", "Pending", "gp-col-num gp-bg-col-num gp-col-lg", true],
+                  ["variance", "Variance", "gp-col-num gp-bg-col-num gp-col-lg", true],
+                  ["used", "% Used", "gp-bg-col-burn gp-col-lg", false]
+                ] as const
+              ).map(([key, label, cls, isNum]) => {
+                const active = sort?.key === key;
+                const dir = active ? sort.dir : undefined;
+                return (
+                  <th key={key} className={cls} aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none"}>
+                    <button
+                      type="button"
+                      className={"gp-bg-sortbtn" + (isNum ? " is-num" : "") + (active ? " is-active" : "")}
+                      onClick={() => toggleSort(key)}
+                    >
+                      <span>{label}</span>
+                      {active && (
                         <span className="gp-bg-sortind" aria-hidden="true">
-                          {dir === "asc" ? "▲" : dir === "desc" ? "▼" : "↕"}
+                          {dir === "asc" ? "▲" : "▼"}
                         </span>
-                      </button>
-                    </th>
-                  );
-                })}
-                <th className="gp-col-act" aria-label="Actions" />
-              </tr>
-            </thead>
+                      )}
+                    </button>
+                  </th>
+                );
+              })}
+              <th className="gp-col-act" aria-label="Actions" />
+            </tr>
+          </thead>
             <tbody>
               {visibleGroups.map((g) => {
                 const isCollapsed = collapsedCats.has(g.category);
@@ -471,8 +472,8 @@ export function SpendingTab({
                 const isQuickAdding = quickAdd?.cat === g.category;
                 return (
                   <Fragment key={g.category}>
-                    <tr className={"gp-sheet-grouphead gp-bg-group" + (g.over ? " is-over" : "")}>
-                      <td colSpan={4}>
+                    <tr className={"gp-ledger-grouphead gp-bg-group" + (g.over ? " is-over" : "")}>
+                      <td className="gp-bg-group-main">
                         <button
                           type="button"
                           className="gp-bg-group-toggle"
@@ -484,7 +485,10 @@ export function SpendingTab({
                           <span className="gp-count">{g.items.length}</span>
                         </button>
                       </td>
-                      <td className="gp-col-num gp-num gp-bg-editable-td">
+                      <td className="gp-col-md" />
+                      <td className="gp-col-lg" />
+                      <td className="gp-col-md" />
+                      <td className="gp-col-num gp-num gp-bg-editable-td gp-col-lg">
                         {isEditingForecast && editCat ? (
                           <span className="gp-bg-inline-num" onKeyDown={(ev) => {
                             if (ev.key === "Enter") { ev.preventDefault(); commitCatForecast(g.category, editCat.value); }
@@ -515,8 +519,8 @@ export function SpendingTab({
                         )}
                       </td>
                       <td className="gp-col-num gp-num gp-sc-strong">{g.committed > 0 ? money(g.committed) : <span className="gp-muted">—</span>}</td>
-                      <td className="gp-col-num gp-num gp-muted">{g.pending > 0 ? money(g.pending) : "—"}</td>
-                      <td className="gp-col-num gp-num">
+                      <td className="gp-col-num gp-num gp-muted gp-col-lg">{g.pending > 0 ? money(g.pending) : "—"}</td>
+                      <td className="gp-col-num gp-num gp-col-lg">
                         {g.variance !== undefined ? (
                           <span className={"gp-var-pill " + (g.over ? "is-bad" : "is-ok")}>
                             {g.over && <Warning16Regular aria-hidden="true" />}
@@ -524,7 +528,7 @@ export function SpendingTab({
                           </span>
                         ) : <span className="gp-muted">—</span>}
                       </td>
-                      <td className="gp-bg-col-burn">
+                      <td className="gp-bg-col-burn gp-col-lg">
                         <UsedBar pct={g.burnPct} over={g.over} />
                       </td>
                       <td className="gp-col-act" />
@@ -542,7 +546,7 @@ export function SpendingTab({
                       const isCommitted = st === "approved";
                       const isPending = st === "submitted" || st === "witheo";
                       return (
-                        <tr key={e.id} className={"gp-sheet-row gp-bg-row is-" + st + (e.id === openReqId ? " is-selected" : "")}>
+                        <tr key={e.id} className={"gp-ledger-row gp-bg-row is-" + st + (e.id === openReqId ? " is-selected" : "")}>
                           <td className="gp-bg-col-item">
                             <div className="gp-bg-item-cell">
                               <button
@@ -559,15 +563,23 @@ export function SpendingTab({
                               )}
                               {stale && <span className="gp-req-due is-late">Waiting {waitingDays(e, ctx.today)}d</span>}
                             </div>
+                            <div className="gp-td-sub gp-only-sm">
+                              <span className={"gp-req-cat " + stageTone}>{stageLabel}</span>
+                              {!isCommitted && <span className="gp-num">{money(e.amount ?? 0)}</span>}
+                              {[e.vendor, e.assignee].filter(Boolean).length > 0 && (
+                                <span className="gp-muted">{[e.vendor, e.assignee].filter(Boolean).join(" · ")}</span>
+                              )}
+                              <span className="gp-muted gp-num">{fiscalLabel(fy, true)}</span>
+                            </div>
                           </td>
-                          <td className="gp-bg-col-owner gp-muted">
+                          <td className="gp-bg-col-owner gp-muted gp-col-md">
                             {[e.vendor, e.assignee].filter(Boolean).join(" · ") || "—"}
                           </td>
-                          <td className="gp-bg-col-fy gp-muted gp-num">{fiscalLabel(fy, true)}</td>
-                          <td className="gp-bg-col-status">
+                          <td className="gp-bg-col-fy gp-muted gp-num gp-col-lg">{fiscalLabel(fy, true)}</td>
+                          <td className="gp-bg-col-status gp-col-md">
                             <span className={"gp-req-cat " + stageTone}>{stageLabel}</span>
                           </td>
-                          <td className="gp-col-num gp-num gp-muted">—</td>
+                          <td className="gp-col-num gp-num gp-muted gp-col-lg">—</td>
                           <td className="gp-col-num gp-num gp-bg-editable-td">
                             {isCommitted ? (
                               <span>{money(e.amount ?? 0)}</span>
@@ -591,7 +603,7 @@ export function SpendingTab({
                               <span className="gp-muted">—</span>
                             )}
                           </td>
-                          <td className="gp-col-num gp-num gp-bg-editable-td">
+                          <td className="gp-col-num gp-num gp-bg-editable-td gp-col-lg">
                             {isPending && !isEditingThisAmt ? (
                               canEditAmt ? (
                                 <button
@@ -620,8 +632,8 @@ export function SpendingTab({
                               <span className="gp-muted">—</span>
                             )}
                           </td>
-                          <td className="gp-col-num gp-num gp-muted">—</td>
-                          <td className="gp-bg-col-burn gp-muted">—</td>
+                          <td className="gp-col-num gp-num gp-muted gp-col-lg">—</td>
+                          <td className="gp-bg-col-burn gp-muted gp-col-lg">—</td>
                           <td className="gp-col-act">
                             <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "request", id: e.id }} label={e.name} />
                           </td>
@@ -686,27 +698,32 @@ export function SpendingTab({
             </tbody>
             <tfoot>
               <tr className="gp-bg-grandtotal">
-                <td colSpan={4}>
+                <td>
                   Total · {grand.count} {grand.count === 1 ? "item" : "items"}
+                  {layers.budget !== undefined && layers.budget > 0 && (
+                    <span className="gp-muted"> · Budget {money(layers.budget)}</span>
+                  )}
                 </td>
-                <td className="gp-col-num gp-num">{grand.forecast > 0 ? money(grand.forecast) : "—"}</td>
+                <td className="gp-col-md" />
+                <td className="gp-col-lg" />
+                <td className="gp-col-md" />
+                <td className="gp-col-num gp-num gp-col-lg">{grand.forecast > 0 ? money(grand.forecast) : "—"}</td>
                 <td className="gp-col-num gp-num">{money(grand.committed)}</td>
-                <td className="gp-col-num gp-num gp-muted">{grand.pending > 0 ? money(grand.pending) : "—"}</td>
-                <td className="gp-col-num gp-num">
+                <td className="gp-col-num gp-num gp-muted gp-col-lg">{grand.pending > 0 ? money(grand.pending) : "—"}</td>
+                <td className="gp-col-num gp-num gp-col-lg">
                   {grand.variance !== undefined ? (
                     <span className={"gp-var-pill " + (grand.variance < 0 ? "is-bad" : "is-ok")}>
                       {fmtSigned(grand.variance)}
                     </span>
                   ) : "—"}
                 </td>
-                <td className="gp-bg-col-burn">
+                <td className="gp-bg-col-burn gp-col-lg">
                   <UsedBar pct={grand.burnPct} over={grand.variance !== undefined && grand.variance < 0} />
                 </td>
                 <td className="gp-col-act" />
               </tr>
             </tfoot>
           </table>
-        </div>
       </section>
 
       {hiddenEmptyCount > 0 && (

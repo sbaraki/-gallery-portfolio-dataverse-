@@ -3,15 +3,15 @@ import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar, MessageBarBody,
   Option, Spinner, Textarea, Tooltip
 } from "@fluentui/react-components";
-import { Send16Regular } from "@fluentui/react-icons";
+import { Add16Regular, Dismiss16Regular, Send16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { teamUsers } from "../domain/access.ts";
-import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, BUILD_ROUTE_LABEL, BUILD_ROUTE_ORDER, DELIVERABLE_STATUS_LABEL, DELIVERABLE_STATUS_ORDER, DeliverableStatus, deliverableStatusOf, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RAID_TYPE_ORDER, RaidStatus, RaidType } from "../domain/choices.ts";
-import { addDeliverable, nextWorkplanCode, updateDeliverable } from "../domain/components.ts";
+import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, BUILD_ROUTE_LABEL, BUILD_ROUTE_ORDER, CheckStatus, DELIVERABLE_STATUS_LABEL, DELIVERABLE_STATUS_ORDER, DeliverableStatus, deliverableStatusOf, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RAID_TYPE_ORDER, RaidStatus, RaidType } from "../domain/choices.ts";
+import { addDeliverable, addSubtask, nextWorkplanCode, updateDeliverable } from "../domain/components.ts";
 import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, stageOf } from "../domain/project.ts";
 import { fiscalYearOf, isFiscalYear } from "../domain/dates.ts";
 import { type Changes, type PhasePlan } from "../domain/stageGate.ts";
-import type { Expense, ExpenseLine, Gate, GateCriterion, ISODay, Phase, Project, ProjectMember, RaidItem, User } from "../domain/types.ts";
+import type { AcceptanceCriterion, Expense, ExpenseLine, Gate, GateCriterion, ISODay, Phase, Project, ProjectMember, RaidItem, User } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
 import { money, useReturnFocus } from "./bits.tsx";
 import type { EoApprovalExtras } from "./approval.ts";
@@ -612,13 +612,14 @@ export function ExpenseLineForm({ expense, expenses, line, today, committed, spe
 
 /** Create or edit a Workplan item inside DetailsSheet using the exact same FormModal pattern as RaidForm & ExpenseForm. */
 export function WorkplanItemForm({
-  item, gate, openPhases, defaultPhaseId, allCriteria, gates, phases, project, projectId, projectMembers, today, users, me, onCancel, onSave, inline
+  item, gate, openPhases, defaultPhaseId, allCriteria, existingSubtasks, gates, phases, project, projectId, projectMembers, today, users, me, onCancel, onSave, inline
 }: {
   item?: GateCriterion;
   gate?: Gate;
   openPhases?: (PhasePlan & { gate: Gate })[];
   defaultPhaseId?: string;
   allCriteria: GateCriterion[];
+  existingSubtasks?: readonly AcceptanceCriterion[];
   gates?: readonly Gate[];
   phases?: readonly Phase[];
   project?: Project;
@@ -678,10 +679,19 @@ export function WorkplanItemForm({
   const [targetFy, setTargetFy] = useState<number | undefined>(item?.targetFy);
   const [estimateRaw, setEstimateRaw] = useState(item?.estimate !== undefined ? String(item.estimate) : "");
   const [notes, setNotes] = useState(item?.description ?? "");
+  const [draftSubtasks, setDraftSubtasks] = useState<string[]>([]);
+  const [subtaskDraft, setSubtaskDraft] = useState("");
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   useReturnFocus();
+
+  const addDraftSubtask = () => {
+    const trimmed = subtaskDraft.trim();
+    if (!trimmed) return;
+    setDraftSubtasks((prev) => [...prev, trimmed]);
+    setSubtaskDraft("");
+  };
 
   const ownerOptions = useMemo(
     () => (projectMembers ? teamUsers({ projectMembers }, users, projectId) : users),
@@ -703,7 +713,8 @@ export function WorkplanItemForm({
     || buildRoute !== item?.buildRoute
     || targetFy !== item?.targetFy
     || estimateRaw !== (item?.estimate !== undefined ? String(item.estimate) : "")
-    || (description ?? "") !== (item?.description ?? "");
+    || (description ?? "") !== (item?.description ?? "")
+    || draftSubtasks.length > 0;
 
   const out = useMemo(() => {
     if (!targetGate) return { ok: false as const, reason: "Add a phase to this project first." };
@@ -721,9 +732,26 @@ export function WorkplanItemForm({
       estimate: parsedEst,
       targetFy
     };
-    if (!item) return addDeliverable(targetGate, existingInProject, fields, tempId);
-    return updateDeliverable(item, existingInProject, fields);
-  }, [targetGate, badEstimate, deliverableStatus, due, description, assignee, autoCode, budgetLine, buildRoute, parsedEst, targetFy, item, existingInProject, name]);
+    const base = !item
+      ? addDeliverable(targetGate, existingInProject, fields, tempId)
+      : updateDeliverable(item, existingInProject, fields);
+    if (!base.ok || draftSubtasks.length === 0) return base;
+    const parentDeliverable = !item
+      ? (base.creates[0]?.record as unknown as GateCriterion | undefined)
+      : item;
+    if (!parentDeliverable) return base;
+    const runningSubs: AcceptanceCriterion[] = [...(existingSubtasks ?? [])];
+    const subCreates: typeof base.creates = [];
+    for (const subName of draftSubtasks) {
+      const subOut = addSubtask(parentDeliverable, runningSubs, { name: subName }, tempId);
+      if (!subOut.ok) return subOut;
+      for (const c of subOut.creates) {
+        subCreates.push(c);
+        runningSubs.push(c.record as unknown as AcceptanceCriterion);
+      }
+    }
+    return { ...base, creates: [...base.creates, ...subCreates] };
+  }, [targetGate, badEstimate, deliverableStatus, due, description, assignee, autoCode, budgetLine, buildRoute, parsedEst, targetFy, item, existingInProject, name, draftSubtasks, existingSubtasks]);
 
   return (
     <FormModal
@@ -771,7 +799,7 @@ export function WorkplanItemForm({
             ))}
           </Dropdown>
         </Field>
-        <Field label="Build plan">
+        <Field label="Build plan (if applicable)">
           <Dropdown
             value={buildRoute !== undefined ? (BUILD_ROUTE_LABEL[buildRoute] ?? "") : ""}
             placeholder="None"
@@ -790,7 +818,7 @@ export function WorkplanItemForm({
         </Field>
       </div>
       <div className="gp-form-sec">
-        <div className="gp-form-sec-title" role="heading" aria-level={inline ? 4 : 3}>Budget & planning</div>
+        <div className="gp-form-sec-title" role="heading" aria-level={inline ? 4 : 3}>Details</div>
         <div className="gp-two">
           <Field label="Category">
             <Dropdown
@@ -826,6 +854,59 @@ export function WorkplanItemForm({
       <Field label="Notes">
         <Textarea value={notes} onChange={(_, d) => setNotes(d.value)} rows={6} resize="vertical" placeholder="Brief details, scope notes, constraints, or vendor context…" />
       </Field>
+      <div className="gp-form-sec">
+        <div className="gp-form-sec-title" role="heading" aria-level={inline ? 4 : 3}>Subtasks</div>
+        {(existingSubtasks?.length ?? 0) > 0 && (
+          <ul className="gp-form-subtask-list" aria-label="Existing subtasks">
+            {existingSubtasks!.map((s) => (
+              <li key={s.id} className={"gp-form-subtask-item is-existing" + (s.status === CheckStatus.Met ? " is-done" : "")}>
+                <span className="gp-form-subtask-title">{s.name}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {draftSubtasks.length > 0 && (
+          <ul className="gp-form-subtask-list" aria-label="New subtasks">
+            {draftSubtasks.map((s, idx) => (
+              <li key={`${idx}-${s}`} className="gp-form-subtask-item">
+                <span className="gp-form-subtask-title">{s}</span>
+                <Button
+                  type="button"
+                  size="small"
+                  appearance="subtle"
+                  icon={<Dismiss16Regular />}
+                  aria-label={`Remove ${s}`}
+                  onClick={() => setDraftSubtasks((prev) => prev.filter((_, i) => i !== idx))}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="gp-form-subtask-add">
+          <Input
+            value={subtaskDraft}
+            placeholder="Add subtask…"
+            aria-label="New subtask"
+            onChange={(_, d) => setSubtaskDraft(d.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addDraftSubtask();
+              }
+            }}
+          />
+          <Button
+            type="button"
+            size="small"
+            appearance="secondary"
+            icon={<Add16Regular />}
+            disabled={!subtaskDraft.trim()}
+            onClick={addDraftSubtask}
+          >
+            Add
+          </Button>
+        </div>
+      </div>
       {!out.ok && tried && !saving && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
       {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}
     </FormModal>

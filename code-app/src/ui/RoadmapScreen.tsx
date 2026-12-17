@@ -42,6 +42,9 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
     if (id) setExpanded((e) => (e.has(id) ? e : new Set([...e, id])));
   }, [filter.project]);
   const roadmapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (roadmapRef.current) roadmapRef.current.inert = !!railOpen;
+  }, [railOpen]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const wide = useWide();
   const canEdit = ctx.can("customizer");
