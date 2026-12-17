@@ -533,11 +533,9 @@ export function SpendingTab({
                             <span className="gp-sb-title">{e.name}</span>
                           </button>
                           {!!e.justification?.trim() && (
-                            <Tooltip content="Has notes" relationship="label">
-                              <span className="gp-wp-ind" aria-label="Has notes">
-                                <Note16Regular fontSize={14} aria-hidden="true" />
-                              </span>
-                            </Tooltip>
+                            <span className="gp-wp-ind" aria-label="Has notes">
+                              <Note16Regular fontSize={14} aria-hidden="true" />
+                            </span>
                           )}
                           {stale && <span className="gp-req-due is-late">Waiting {waitingDays(e, ctx.today)}d</span>}
                         </div>

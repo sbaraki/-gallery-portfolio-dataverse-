@@ -704,11 +704,9 @@ function ScopeTableRow({ ctx, row, team, run, showBuildRoute, showOwner, selecte
                 </button>
               )}
               {!!r.description?.trim() && (
-                <Tooltip content="Has notes" relationship="label">
-                  <span className="gp-wp-ind" aria-label="Has notes">
-                    <Note16Regular fontSize={14} aria-hidden="true" />
-                  </span>
-                </Tooltip>
+                <span className="gp-wp-ind" aria-label="Has notes">
+                  <Note16Regular fontSize={14} aria-hidden="true" />
+                </span>
               )}
               {updatesCount > 0 && (
                 <span className="gp-wp-ind"><Comment16Regular fontSize={14} aria-hidden="true" /> {updatesCount}</span>
