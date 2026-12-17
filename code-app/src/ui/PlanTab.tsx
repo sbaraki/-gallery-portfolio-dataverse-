@@ -437,7 +437,7 @@ export function PlanTab({
             )}
             {canAddItem && (
               <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => onNewItem(defaultAddPhaseId)}>
-                New scope
+                New item
               </Button>
             )}
           </div>

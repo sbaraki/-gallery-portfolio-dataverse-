@@ -90,7 +90,7 @@ async function main() {
     check(await page.getByRole("button", { name: "Exhibitions Roadmap" }).isVisible(), "Exhibitions Roadmap header link stays visible on full-screen Project Page");
     check((await projModal.getByRole("tab").count()) === 3, "Project Page shows 3 workspace tabs (Scope, Budget, Log)");
     check(await projModal.getByRole("tab", { name: /^Budget/ }).isVisible(), "Budget tab is visible");
-    const addItemBtn = projModal.getByRole("button", { name: "New scope" });
+    const addItemBtn = projModal.getByRole("button", { name: "New item" });
     await addItemBtn.waitFor({ state: "visible", timeout: 5000 });
     check(await addItemBtn.isVisible(), "Project Page lands on Scope tab by default");
     check(await projModal.getByText("Central feature vitrines & plinths").isVisible(), "Scope shows deliverable items");
