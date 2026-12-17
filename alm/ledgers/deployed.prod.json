@@ -1589,6 +1589,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.1.20.0 True",
       "notes": "Dock Project Workspace DetailsSheet side-by-side on wide screens"
+    },
+    {
+      "date": "2026-12-17",
+      "solution": "dataversepmo",
+      "version": "1.1.21.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "b4f5326",
+      "package": "alm/out/dataversepmo_1_1_21_0_managed.zip",
+      "sha256": "95078febd40030c064641dc71d18b08986b8d48725185b749c1bfe2e0c399781",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.1.21.0 True",
+      "notes": "Always-show docked Project overview sidebar, drop Scope phase filter and Notes placeholder"
     }
   ]
 }
