@@ -88,7 +88,7 @@ export interface ProjectTabCounts {
 
 const TAB_ITEMS: { value: ProjectTab; label: string }[] = [
   { value: "plan", label: "Scope" },
-  ...(FEATURES.spending ? [{ value: "spending" as const, label: "Spending" }] : []),
+  ...(FEATURES.spending ? [{ value: "spending" as const, label: "Budget" }] : []),
   { value: "raid", label: "Log" }
 ];
 
@@ -216,7 +216,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
             )}
             {FEATURES.spending && activeTab === "spending" && (
               <>
-                <h2 className="gp-sr-only">Spending</h2>
+                <h2 className="gp-sr-only">Budget</h2>
                 <SpendingTab ctx={ctx} view={view} item={item} filter={spendFilter} onFilter={setSpendFilter}
                   search={spendSearch} onSearch={setSpendSearch} year={spendYear} onYear={setSpendYear}
                   expanded={spendExpanded} onExpanded={setSpendExpanded}

@@ -152,7 +152,7 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
               <div className="gp-config-stack">
                 <section className="gp-panel gp-panel-flush" aria-label="Configuration">
                   <div className="gp-cfg-rows">
-                    {FEATURES.spending && <SpendingSettings ctx={ctx} />}
+                    {FEATURES.emailAutomation && <SpendingSettings ctx={ctx} />}
                     <NotificationSettings ctx={ctx} />
                   </div>
                 </section>

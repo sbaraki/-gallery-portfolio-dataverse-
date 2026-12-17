@@ -8,8 +8,9 @@ then follow the doc links. When in doubt: run `npm run check` and keep every che
 One product: **the Exhibitions Roadmap** — a tactical Power Apps **code app** (`code-app/`, React + TypeScript + Fluent UI 9,
 built with Vite) over the `muse_` Dataverse tables, living in the `dataverse-pmo` solution (publisher `muse`) and
 released to PROD as a managed solution by `scripts/release.ps1`. Currently in **v1 live pilot** — real-use friction
-fixes are prioritized, while Spending and Outlook email automation are parked behind `code-app/src/config/features.ts`
-and Power BI reporting (`docs/roadmap.md`, `docs/reporting.md`) is parked post-rollout. Home is the stage-gated **Roadmap**
+fixes are prioritized, with a unified **Budget** sheet (commitments, categories, forecasting) active while Outlook email
+automation is parked behind `code-app/src/config/features.ts` and Power BI reporting (`docs/roadmap.md`, `docs/reporting.md`)
+is parked post-rollout. Home is the stage-gated **Roadmap**
 with a full-viewport Project Workspace, in-workspace Details Sheet, and My Work modal (direction and decisions:
 `docs/app-strategy.md`). The stage-gate rules live in `code-app/src/domain/stageGate.ts`.
 

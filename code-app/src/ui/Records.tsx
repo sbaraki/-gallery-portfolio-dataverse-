@@ -30,7 +30,7 @@ const TAB_LABEL: Record<ProjectTab, string> = {
   plan: "Scope",
   components: "Scope",
   raid: "Log",
-  spending: "Spending",
+  spending: "Budget",
   team: "Team"
 };
 
@@ -380,7 +380,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       const formTitle = sheetForm === "project" ? "Edit project"
         : sheetForm === "new-phase" ? "Add phase"
         : sheetForm === "new-raid" ? "New log item"
-        : sheetForm === "new-expense" ? "New spending request"
+        : sheetForm === "new-expense" ? "New commitment"
         : sheetForm === "new-line" ? "New expense"
         : sheetForm.type === "new-workplan" ? "New scope"
         : sheetForm.type === "edit-expense" ? "Edit request"

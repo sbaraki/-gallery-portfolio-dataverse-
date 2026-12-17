@@ -41,15 +41,15 @@ Two things together, neither enough alone:
 
 - Home is the **Roadmap** (timeline: site → gallery → project lane → phase and run rows, gate diamonds, key-date bands)
   — the Roadmap is the app, for admins and members alike, with **My Work** active for both Members and Admins via the
-  command-bar modal. Clicking a project opens the full-viewport **Project Workspace** (Scope, Log, Team, plus an
-  in-workspace **Details Sheet** for gates, phases, deliverables, and log items). Cross-project Power BI reporting over
-  Dataverse (`docs/reporting.md`) is parked until post-rollout. Admin **Settings** is a centred dialog from the header
-  gear: sites & galleries, key dates, project archive, and app link configuration.
+  command-bar modal. Clicking a project opens the full-viewport **Project Workspace** (Scope, Budget, Log, Team, plus an
+  in-workspace **Details Sheet** for gates, phases, deliverables, commitments, and log items). The **Budget** tab is a
+  unified sheet for commitments, categories, and FY forecasting (not ERP-style line-item accounting). Cross-project Power
+  BI reporting over Dataverse (`docs/reporting.md`) is parked until post-rollout. Admin **Settings** is a centred dialog
+  from the header gear: sites & galleries, key dates, project archive, and app link configuration.
 - Data lives in Dataverse (`muse_` tables) in the `dataverse-pmo` solution; the UI is a Power Apps code app. Opened
   outside the player it runs on seeded sample data.
-- **Parked for v1 rollout (`code-app/src/config/features.ts`):** Spending requests/expenses (`spending: false`) and
-  outbound Outlook email automation (`emailAutomation: false`) are parked behind client-side feature flags for the
-  first 60–90 days of live use without removing Dataverse tables or flows.
+- **Parked for v1 rollout (`code-app/src/config/features.ts`):** Outbound Outlook email automation
+  (`emailAutomation: false`) and ERP-style expense-line entry are parked without removing Dataverse tables or flows.
 - Assignees are people from the M365 directory.
 
 ## Capabilities and Constraints

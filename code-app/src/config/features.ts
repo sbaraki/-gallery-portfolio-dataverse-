@@ -10,6 +10,6 @@ export interface FeatureFlags {
 }
 
 export const FEATURES: FeatureFlags = {
-  spending: false,
+  spending: true,
   emailAutomation: false
 };

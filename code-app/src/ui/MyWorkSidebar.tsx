@@ -190,7 +190,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
   const headerControls = FEATURES.spending && !isAdmin && assignedProjects.length > 0 ? (
     <div className="gp-mywork-quick" role="group" aria-label="Quick actions">
       <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setSheet({ kind: "new-spend" })}>
-        Spending request
+        New commitment
       </Button>
     </div>
   ) : undefined;
@@ -287,9 +287,15 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
                       </div>
                     </button>
                     <div className="gp-mywork-qacts">
-                      <Button size="small" appearance="secondary" onClick={() => setSheet({ kind: "decide", expense: e, action: "draft" })}>
-                        Send to EO
-                      </Button>
+                      {FEATURES.emailAutomation ? (
+                        <Button size="small" appearance="secondary" onClick={() => setSheet({ kind: "decide", expense: e, action: "draft" })}>
+                          Send to EO
+                        </Button>
+                      ) : (
+                        <Button size="small" appearance="secondary" onClick={() => setSheet({ kind: "decide", expense: e, action: "approve" })}>
+                          Approve
+                        </Button>
+                      )}
                       <Button size="small" appearance="subtle" onClick={() => setSheet({ kind: "decide", expense: e, action: "return" })}>
                         Return
                       </Button>
