@@ -797,11 +797,9 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
             </div>
           </form>
         ) : r.description ? (
-          <div className="gp-notes">
-            <RichTextView text={r.description} />
-          </div>
+          <RichTextView text={r.description} />
         ) : (
-          <p className="gp-muted gp-small">No notes yet — add a brief, scope notes, or constraints.</p>
+          <p className="gp-muted gp-small">No notes yet.</p>
         )}
       </section>
 

@@ -96,7 +96,7 @@ export function RichTextView({ text, className }: { text: string; className?: st
   const blocks = parseRichText(text);
   if (!blocks.length) return null;
   return (
-    <div className={className ? `gp-rich ${className}` : "gp-rich"}>
+    <div className={className ? `gp-notes gp-rich ${className}` : "gp-notes gp-rich"}>
       {blocks.map(renderBlock)}
     </div>
   );
