@@ -166,7 +166,20 @@ export function PlanTab({
   const [localSearch, setLocalSearch] = useState("");
   const search = onSearch ? (propSearch ?? "") : localSearch;
   const setSearch = onSearch ?? setLocalSearch;
-  const [sort, setSort] = useState<WorkplanSort>("phase");
+  const [sort, setSort] = useState<WorkplanSort>("due");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const toggleColSort = (key: "name" | "status" | "owner" | "build" | "estimate" | "due") => {
+    if (key === "build" || key === "owner") {
+      // Clicking column header sorts flat by that field; keep grouping in the Sort/Group menu.
+      setSort(key === "build" ? "due" : "name");
+    }
+    if (sort === key) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSort(key);
+      setSortDir(key === "estimate" ? "desc" : "asc");
+    }
+  };
   const [foldedGroups, setFoldedGroups] = useState<Record<string, boolean>>({});
   const [phaseDrafts, setPhaseDrafts] = useState<Record<string, string>>({});
   const team = useMemo(() => assignableNames(data, project.id), [data, project.id]);
@@ -235,6 +248,7 @@ export function PlanTab({
       return true;
     });
     const copy = [...filtered];
+    const mult = sortDir === "asc" ? 1 : -1;
     if (sort === "build") {
       const rank = (route?: number) => {
         if (route === undefined) return BUILD_ROUTE_ORDER.length;
@@ -242,7 +256,7 @@ export function PlanTab({
         return i >= 0 ? i : BUILD_ROUTE_ORDER.length;
       };
       copy.sort((a, b) =>
-        rank(a.item.buildRoute) - rank(b.item.buildRoute)
+        mult * (rank(a.item.buildRoute) - rank(b.item.buildRoute))
         || (a.effectiveDue.date ?? "9999-99-99").localeCompare(b.effectiveDue.date ?? "9999-99-99")
         || a.item.name.localeCompare(b.item.name)
       );
@@ -256,25 +270,25 @@ export function PlanTab({
       copy.sort((a, b) => {
         const ao = a.item.assignee?.trim() || "\uffff";
         const bo = b.item.assignee?.trim() || "\uffff";
-        return ao.localeCompare(bo)
+        return mult * ao.localeCompare(bo)
           || (a.effectiveDue.date ?? "9999-99-99").localeCompare(b.effectiveDue.date ?? "9999-99-99")
           || a.item.name.localeCompare(b.item.name);
       });
     } else if (sort === "due") {
       copy.sort((a, b) =>
-        (a.effectiveDue.date ?? "9999-99-99").localeCompare(b.effectiveDue.date ?? "9999-99-99")
+        mult * (a.effectiveDue.date ?? "9999-99-99").localeCompare(b.effectiveDue.date ?? "9999-99-99")
         || a.item.name.localeCompare(b.item.name)
       );
     } else if (sort === "status") {
       const rank = (st: number) => DELIVERABLE_STATUS_ORDER.indexOf(st);
-      copy.sort((a, b) => rank(a.status) - rank(b.status) || a.item.name.localeCompare(b.item.name));
+      copy.sort((a, b) => mult * (rank(a.status) - rank(b.status)) || a.item.name.localeCompare(b.item.name));
     } else if (sort === "estimate") {
-      copy.sort((a, b) => (b.item.estimate ?? -1) - (a.item.estimate ?? -1) || a.item.name.localeCompare(b.item.name));
+      copy.sort((a, b) => mult * ((a.item.estimate ?? -1) - (b.item.estimate ?? -1)) || a.item.name.localeCompare(b.item.name));
     } else if (sort === "name") {
-      copy.sort((a, b) => a.item.name.localeCompare(b.item.name));
+      copy.sort((a, b) => mult * a.item.name.localeCompare(b.item.name));
     }
     return copy;
-  }, [phaseScopedRows, statusFilter, search, sort, phaseOrder]);
+  }, [phaseScopedRows, statusFilter, search, sort, sortDir, phaseOrder]);
 
   const [showAll, onShowAll] = useShowAll(statusFilter, phaseFilter, search, sort);
   const { shown, more } = pageOf(visibleRows, showAll, TABLE_PAGE);
@@ -456,14 +470,48 @@ export function PlanTab({
               <table className="gp-ledger-table gp-workplan-table" aria-label="Scope">
                 <thead>
                   <tr>
-                    <th>Scope</th>
-                    <th className="gp-wp-col-status">Status</th>
+                    <th aria-sort={sort === "name" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                      <button type="button" className={"gp-bg-sortbtn" + (sort === "name" ? " is-active" : "")} onClick={() => toggleColSort("name")}>
+                        <span>Scope</span>
+                        {sort === "name" && <span className="gp-bg-sortind" aria-hidden="true">{sortDir === "asc" ? "▲" : "▼"}</span>}
+                      </button>
+                    </th>
+                    <th className="gp-wp-col-status" aria-sort={sort === "status" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                      <button type="button" className={"gp-bg-sortbtn" + (sort === "status" ? " is-active" : "")} onClick={() => toggleColSort("status")}>
+                        <span>Status</span>
+                        {sort === "status" && <span className="gp-bg-sortind" aria-hidden="true">{sortDir === "asc" ? "▲" : "▼"}</span>}
+                      </button>
+                    </th>
                     <th className="gp-col-md gp-wp-col-spo" title="SharePoint files">Files</th>
-                    {showOwner && <th className="gp-col-lg gp-wp-col-owner">Owner</th>}
-                    {showBuildRoute && <th className="gp-col-md gp-wp-col-route">Build plan</th>}
+                    {showOwner && (
+                      <th className="gp-col-lg gp-wp-col-owner" aria-sort={sort === "owner" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                        <button type="button" className={"gp-bg-sortbtn" + (sort === "owner" ? " is-active" : "")} onClick={() => toggleColSort("owner")}>
+                          <span>Owner</span>
+                          {sort === "owner" && <span className="gp-bg-sortind" aria-hidden="true">{sortDir === "asc" ? "▲" : "▼"}</span>}
+                        </button>
+                      </th>
+                    )}
+                    {showBuildRoute && (
+                      <th className="gp-col-md gp-wp-col-route" aria-sort={sort === "build" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                        <button type="button" className={"gp-bg-sortbtn" + (sort === "build" ? " is-active" : "")} onClick={() => toggleColSort("build")}>
+                          <span>Build plan</span>
+                          {sort === "build" && <span className="gp-bg-sortind" aria-hidden="true">{sortDir === "asc" ? "▲" : "▼"}</span>}
+                        </button>
+                      </th>
+                    )}
                     <th className="gp-col-md gp-wp-col-fy" title="Fiscal year">FY</th>
-                    <th className="gp-col-num gp-wp-col-est">Estimate</th>
-                    <th className="gp-col-date">Due</th>
+                    <th className="gp-col-num gp-wp-col-est" aria-sort={sort === "estimate" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                      <button type="button" className={"gp-bg-sortbtn is-num" + (sort === "estimate" ? " is-active" : "")} onClick={() => toggleColSort("estimate")}>
+                        <span>Estimate</span>
+                        {sort === "estimate" && <span className="gp-bg-sortind" aria-hidden="true">{sortDir === "asc" ? "▲" : "▼"}</span>}
+                      </button>
+                    </th>
+                    <th className="gp-col-date" aria-sort={sort === "due" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                      <button type="button" className={"gp-bg-sortbtn" + (sort === "due" ? " is-active" : "")} onClick={() => toggleColSort("due")}>
+                        <span>Due</span>
+                        {sort === "due" && <span className="gp-bg-sortind" aria-hidden="true">{sortDir === "asc" ? "▲" : "▼"}</span>}
+                      </button>
+                    </th>
                     <th className="gp-col-act" aria-label="Actions" />
                   </tr>
                 </thead>

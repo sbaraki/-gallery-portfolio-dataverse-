@@ -275,7 +275,7 @@ function ScheduleAndGatesTab({ ctx, project, programme, view, filter, onFilter, 
 /* -------------------------------------------------------------------- RAID */
 
 type RaidFilter = "open" | "alerts" | "closed" | "all";
-type RaidSort = "due" | "priority" | "name";
+type RaidSort = "due" | "priority" | "name" | "type" | "status" | "owner";
 
 function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }: {
   ctx: Ctx; view: ProjectView; filter: RaidFilter; onFilter(f: RaidFilter): void;
@@ -286,21 +286,34 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
   const activeInsp = inspectorOfRoute(ctx.route);
   const openRaidId = activeInsp?.type === "raid" ? activeInsp.id : undefined;
   const [sort, setSort] = useState<RaidSort>("due");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const toggleColSort = (key: RaidSort) => {
+    if (sort === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else { setSort(key); setSortDir("asc"); }
+  };
   const rows = useMemo(() => {
     const filtered = view.raid
       .filter((r) => filter === "all" ? true : filter === "closed" ? !isOpenRaid(r) : filter === "alerts" ? isRaidAlert(r, today) : isOpenRaid(r))
       .filter((r) => matchesSearch(search, [r.name, r.details, r.assignee, RAID_TYPE_LABEL[r.type ?? 100000000]]));
     const copy = [...filtered];
+    const mult = sortDir === "asc" ? 1 : -1;
     if (sort === "due") {
-      copy.sort((a, b) => (a.due ?? "9999-99-99").localeCompare(b.due ?? "9999-99-99") || a.name.localeCompare(b.name));
+      copy.sort((a, b) => mult * (a.due ?? "9999-99-99").localeCompare(b.due ?? "9999-99-99") || a.name.localeCompare(b.name));
     } else if (sort === "priority") {
       const rank = (p?: number) => (p === Priority.High ? 0 : p === Priority.Medium ? 1 : 2);
-      copy.sort((a, b) => rank(a.priority) - rank(b.priority) || (a.due ?? "9999-99-99").localeCompare(b.due ?? "9999-99-99") || a.name.localeCompare(b.name));
+      copy.sort((a, b) => mult * (rank(a.priority) - rank(b.priority)) || (a.due ?? "9999-99-99").localeCompare(b.due ?? "9999-99-99") || a.name.localeCompare(b.name));
+    } else if (sort === "type") {
+      copy.sort((a, b) => mult * (RAID_TYPE_LABEL[a.type ?? 100000000] ?? "").localeCompare(RAID_TYPE_LABEL[b.type ?? 100000000] ?? "") || a.name.localeCompare(b.name));
+    } else if (sort === "status") {
+      const stName = (r: typeof view.raid[number]) => RAID_STATUS_LABEL[r.status ?? (isOpenRaid(r) ? RaidStatus.Open : RaidStatus.Closed)] ?? "Open";
+      copy.sort((a, b) => mult * stName(a).localeCompare(stName(b)) || a.name.localeCompare(b.name));
+    } else if (sort === "owner") {
+      copy.sort((a, b) => mult * (a.assignee || "\uffff").localeCompare(b.assignee || "\uffff") || a.name.localeCompare(b.name));
     } else {
-      copy.sort((a, b) => a.name.localeCompare(b.name));
+      copy.sort((a, b) => mult * a.name.localeCompare(b.name));
     }
     return copy;
-  }, [view.raid, filter, search, today, sort]);
+  }, [view.raid, filter, search, today, sort, sortDir]);
   const [showAll, onShowAll] = useShowAll(filter, search, sort);
   const { shown, more } = pageOf(rows, showAll, TABLE_PAGE);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -372,11 +385,36 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
         <table className="gp-ledger-table gp-log-list" aria-label="Project log">
           <thead>
             <tr>
-              <th>Item</th>
-              <th className="gp-col-md">Type</th>
-              <th className="gp-col-md">Status</th>
-              <th className="gp-col-lg">Owner</th>
-              <th className="gp-col-date">Due</th>
+              <th aria-sort={sort === "name" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                <button type="button" className={"gp-bg-sortbtn" + (sort === "name" ? " is-active" : "")} onClick={() => toggleColSort("name")}>
+                  <span>Item</span>
+                  {sort === "name" && <span className="gp-bg-sortind" aria-hidden="true">{sortDir === "asc" ? "▲" : "▼"}</span>}
+                </button>
+              </th>
+              <th className="gp-col-md" aria-sort={sort === "type" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                <button type="button" className={"gp-bg-sortbtn" + (sort === "type" ? " is-active" : "")} onClick={() => toggleColSort("type")}>
+                  <span>Type</span>
+                  {sort === "type" && <span className="gp-bg-sortind" aria-hidden="true">{sortDir === "asc" ? "▲" : "▼"}</span>}
+                </button>
+              </th>
+              <th className="gp-col-md" aria-sort={sort === "status" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                <button type="button" className={"gp-bg-sortbtn" + (sort === "status" ? " is-active" : "")} onClick={() => toggleColSort("status")}>
+                  <span>Status</span>
+                  {sort === "status" && <span className="gp-bg-sortind" aria-hidden="true">{sortDir === "asc" ? "▲" : "▼"}</span>}
+                </button>
+              </th>
+              <th className="gp-col-lg" aria-sort={sort === "owner" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                <button type="button" className={"gp-bg-sortbtn" + (sort === "owner" ? " is-active" : "")} onClick={() => toggleColSort("owner")}>
+                  <span>Owner</span>
+                  {sort === "owner" && <span className="gp-bg-sortind" aria-hidden="true">{sortDir === "asc" ? "▲" : "▼"}</span>}
+                </button>
+              </th>
+              <th className="gp-col-date" aria-sort={sort === "due" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                <button type="button" className={"gp-bg-sortbtn" + (sort === "due" ? " is-active" : "")} onClick={() => toggleColSort("due")}>
+                  <span>Due</span>
+                  {sort === "due" && <span className="gp-bg-sortind" aria-hidden="true">{sortDir === "asc" ? "▲" : "▼"}</span>}
+                </button>
+              </th>
               <th className="gp-col-act" aria-label="Actions" />
             </tr>
           </thead>
