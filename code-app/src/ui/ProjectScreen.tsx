@@ -2,7 +2,7 @@
  *  - Top tab bar: Plan | Spending | Log, plus a compact Team trigger (opens TeamTab in DetailsSheet).
  *  - Full-width workspace scroll area for each tab. */
 import { Button, Dropdown, Field, Menu, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
-import { Add16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, Note16Regular, Person16Regular } from "@fluentui/react-icons";
+import { Add16Regular, ChevronDown16Regular, ChevronRight16Regular, ClipboardTask16Regular, Delete16Regular, Money16Regular, Note16Regular, Notepad16Regular, People16Regular, Person16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FEATURES } from "../config/features.ts";
 import { tempId } from "../data/store.ts";
@@ -10,14 +10,14 @@ import { assignPerson, MUSEUM_ROLES, teamOf, unassign, updateMemberRole } from "
 import {
   Priority, PROJECT_TYPE_LABEL, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RECORD_STATUS_LABEL, RecordStatus
 } from "../domain/choices.ts";
-import { fmtDay, fmtRange } from "../domain/dates.ts";
+import { daysBetween, fmtDay, fmtRange } from "../domain/dates.ts";
 import {
   canLogExpenses, isOpenRaid, isRaidAlert, isOverdueRaid, projectView,
   type ProjectView, type SpendFilter
 } from "../domain/project.ts";
-import { type Programme } from "../domain/stageGate.ts";
+import { gateTiming, openingGap, type GateState, type GateTiming, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { scrollBehavior } from "./keys.ts";
-import type { Expense, Gallery, Location, Project } from "../domain/types.ts";
+import type { Expense, Gallery, ISODay, Location, Project } from "../domain/types.ts";
 import { ItemLink, Person, SaveErrorBar, ShowAll, useShowAll, UserAvatar } from "./bits.tsx";
 import { GATE_STATE_LABEL, GateMark } from "./GateMark.tsx";
 import { TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
@@ -88,6 +88,68 @@ export interface ProjectTabCounts {
   waitingSpend: number;
 }
 
+/** Status pill tones for the overview header — the same semantics as the roadmap's status pills. */
+const STATUS_PILL_TONE: Record<number, string> = {
+  [RecordStatus.NotStarted]: "is-neutral",
+  [RecordStatus.InProgress]: "is-info",
+  [RecordStatus.AtRisk]: "is-warn",
+  [RecordStatus.Complete]: "is-ok",
+  [RecordStatus.Unconfirmed]: "is-neutral"
+};
+
+/** Alert gate states tint the current-gate card; upcoming gates keep the quiet canvas. */
+const GATE_CARD_TONE: Partial<Record<GateState, string>> = {
+  hold: "is-bad", failed: "is-bad", overdue: "is-bad", conditional: "is-warn"
+};
+
+/** The gate card's when-line: forecast-aware, in the words gateTiming chooses for each state. */
+function gateWhenText(timing: GateTiming | undefined, state: GateState | undefined): string {
+  if (!timing) return "";
+  if (state === "overdue" || state === "failed") {
+    return timing.date ? `${timing.dateLabel.toLowerCase()} ${fmtDay(timing.date, true)}` : timing.short;
+  }
+  return timing.short;
+}
+
+/** The panel's one warm note: the public run (or a permanent project's opening) with its countdown —
+ *  the Opening Night Countdown, carried here and not on the record inspectors. */
+function OpeningBand({ project, programme, today }: { project: Project; programme: Programme; today: ISODay }) {
+  const permanent = project.type === ProjectType.Permanent;
+  const label = permanent ? "Opening" : "Public run";
+  if (!project.opening) {
+    return (
+      <section className="gp-opening-band is-unset" aria-label={`${label}: not scheduled`}>
+        <div className="gp-opening-band-main">
+          <span className="gp-opening-band-label">{label}</span>
+          <span className="gp-opening-band-date">Not scheduled</span>
+        </div>
+      </section>
+    );
+  }
+  const opening = project.opening;
+  const runLabel = permanent || !project.closing || project.closing < opening
+    ? `Opens ${fmtDay(opening)}`
+    : fmtRange(opening, project.closing);
+  const ended = !!project.closing && today > project.closing;
+  const live = !ended && today >= opening;
+  const days = daysBetween(today, opening);
+  const count = ended ? "Run ended" : live ? (permanent ? "Open" : "Now open") : days === 1 ? "tomorrow" : `in ${days} days`;
+  const gap = openingGap(programme);
+  const note = !ended && !live && gap.days > 0 && gap.ready
+    ? `Last gate forecast ${fmtDay(gap.ready, true)} · ${gap.days} ${gap.days === 1 ? "day" : "days"} after opening`
+    : undefined;
+  return (
+    <section className={"gp-opening-band" + (ended ? " is-ended" : "")} aria-label={`${label}: ${runLabel}, ${count}`}>
+      <div className="gp-opening-band-main">
+        <span className="gp-opening-band-label">{label}</span>
+        <span className="gp-opening-band-date">{runLabel}</span>
+        {note && <span className="gp-opening-band-note">{note}</span>}
+      </div>
+      <span className="gp-opening-band-count">{count}</span>
+    </section>
+  );
+}
+
 /** Always-docked default right-sidebar overview shown on wide screens when no specific record is selected. */
 export function ProjectOverviewSidebar({ ctx, project, programme, gallery, site, counts, onOpenGate, onSelectTab, onManageTeam }: {
   ctx: Ctx;
@@ -103,51 +165,73 @@ export function ProjectOverviewSidebar({ ctx, project, programme, gallery, site,
   const members = useMemo(() => teamOf(ctx.data, project.id), [ctx.data, project.id]);
   const typeLabel = (project.type !== undefined ? PROJECT_TYPE_LABEL[project.type] : undefined) ?? "Exhibition";
   const statusLabel = RECORD_STATUS_LABEL[project.status ?? RecordStatus.NotStarted] ?? "Not started";
+  const statusTone = STATUS_PILL_TONE[project.status ?? RecordStatus.NotStarted] ?? "is-neutral";
   const locationLabel = [site?.name, gallery?.name].filter(Boolean).join(" · ") || "—";
-  const runLabel = !project.opening
-    ? "TBD"
-    : project.type === ProjectType.Permanent || !project.closing || project.closing < project.opening
-      ? `Opens ${fmtDay(project.opening)}`
-      : fmtRange(project.opening, project.closing);
   const current = programme.currentGate;
-  const gateDue = current?.gateForecast ?? current?.gate?.due;
+  const timing = current?.gate && current.assessment ? gateTiming(current, ctx.today, programme) : undefined;
+  const gateState = current?.assessment?.state;
+  const gateWhen = gateWhenText(timing, gateState);
+  const gateTone = (gateState && GATE_CARD_TONE[gateState]) || "";
+  const gatePlans = programme.phases.filter((p) => p.gate);
+  const gatesPassed = gatePlans.filter((p) => p.assessment?.open).length;
+  const segTone = (p: PhasePlan): string => {
+    const a = p.assessment;
+    if (a?.open) return a.state === "conditional" ? "is-warn" : "is-ok";
+    if (a && (a.state === "hold" || a.state === "failed" || a.state === "overdue")) return "is-bad";
+    return p === current ? "is-brand" : "";
+  };
+  const gateMeter = gatePlans.length > 0 && (
+    <>
+      <div className="gp-gate-meter" role="img" aria-label={`${gatesPassed} of ${gatePlans.length} stage gates passed`}>
+        {gatePlans.map((p) => {
+          const tone = segTone(p);
+          return <span key={p.phase.id} className={"gp-gate-meter-seg" + (tone ? " " + tone : "")} />;
+        })}
+      </div>
+      <p className="gp-gate-meter-label">{gatesPassed} of {gatePlans.length} gates passed</p>
+    </>
+  );
 
   return (
     <aside className="gp-overview-sheet" role="region" aria-label="Project overview">
       <header className="gp-ds-head">
         <div className="gp-ds-hero">
-          <h2 className="gp-ds-title">Project overview</h2>
+          <div className="gp-ds-hero-row">
+            <h2 className="gp-ds-title">Project overview</h2>
+            <span className={"gp-pill " + statusTone}>{statusLabel}</span>
+          </div>
           <p className="gp-inspector-meta">Select any row or phase to inspect details</p>
         </div>
       </header>
       <div className="gp-ds-body">
         <div className="gp-details">
+          <OpeningBand project={project} programme={programme} today={ctx.today} />
+
           {current?.gate && current.assessment ? (
             <section className="gp-sec">
               <h3>Current gate</h3>
-              <button type="button" className="gp-overview-gate" onClick={() => onOpenGate(current)}>
-                <GateMark state={current.assessment.state} size={18} />
+              <button type="button" className={"gp-overview-gate" + (gateTone ? " " + gateTone : "")} onClick={() => onOpenGate(current)}>
+                <GateMark state={current.assessment.state} size={20} />
                 <span className="gp-overview-gate-main">
                   <span className="gp-overview-gate-title">{current.phase.name}</span>
                   <span className="gp-muted">
                     {GATE_STATE_LABEL[current.assessment.state]}
-                    {gateDue ? ` · ${fmtDay(gateDue, true)}` : ""}
+                    {gateWhen ? ` · ${gateWhen}` : ""}
                   </span>
                 </span>
                 <ChevronRight16Regular className="gp-overview-go" aria-hidden="true" />
               </button>
+              {gateMeter}
             </section>
-          ) : programme.phases.length > 0 && (
+          ) : gateMeter ? (
             <section className="gp-sec">
               <h3>Stage gates</h3>
-              <p className="gp-muted">All stage gates have passed.</p>
+              {gateMeter}
             </section>
-          )}
+          ) : null}
 
           <dl className="gp-meta-grid">
             <div><dt>Type</dt><dd>{typeLabel}</dd></div>
-            <div><dt>Status</dt><dd>{statusLabel}</dd></div>
-            <div><dt>{project.type === ProjectType.Permanent ? "Opening" : "Public run"}</dt><dd>{runLabel}</dd></div>
             <div><dt>Location</dt><dd>{locationLabel}</dd></div>
           </dl>
 
@@ -156,27 +240,31 @@ export function ProjectOverviewSidebar({ ctx, project, programme, gallery, site,
             <ul className="gp-overview-nav">
               <li>
                 <button type="button" onClick={() => onSelectTab("plan")}>
-                  <span>Open scope</span>
+                  <ClipboardTask16Regular className="gp-overview-nav-ic" aria-hidden="true" />
+                  <span className="gp-overview-nav-label">Open scope</span>
                   <span className="gp-tabcount">{counts.openScope}</span>
                 </button>
               </li>
               <li>
                 <button type="button" onClick={() => onSelectTab("raid")}>
-                  <span>Open log items</span>
+                  <Notepad16Regular className="gp-overview-nav-ic" aria-hidden="true" />
+                  <span className="gp-overview-nav-label">Open log items</span>
                   <span className={"gp-tabcount" + (counts.raidAlerts > 0 ? " is-bad" : "")}>{counts.openRaid}</span>
                 </button>
               </li>
               {FEATURES.spending && (
                 <li>
                   <button type="button" onClick={() => onSelectTab("spending")}>
-                    <span>Budget items</span>
+                    <Money16Regular className="gp-overview-nav-ic" aria-hidden="true" />
+                    <span className="gp-overview-nav-label">Budget items</span>
                     <span className={"gp-tabcount" + (counts.waitingSpend > 0 ? " is-due" : "")}>{counts.spending}</span>
                   </button>
                 </li>
               )}
               <li>
                 <button type="button" onClick={onManageTeam}>
-                  <span>Team members</span>
+                  <People16Regular className="gp-overview-nav-ic" aria-hidden="true" />
+                  <span className="gp-overview-nav-label">Team members</span>
                   <span className="gp-overview-team-end">
                     {members.length > 0 && (
                       <span className="gp-pm-team-stack" aria-hidden="true">

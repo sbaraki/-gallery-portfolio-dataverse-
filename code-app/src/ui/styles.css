@@ -4582,6 +4582,74 @@ button.gp-req-raidlink.is-closed {
   align-items: center;
   gap: 6px;
 }
+
+/* The overview's one warm note: the public run / opening countdown (DESIGN.md · One Warm Note Rule).
+   Curatorial Violet marks the run and its opening only — here, and nowhere else on the inspectors. */
+.gp-opening-band {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--gp-radius-md);
+  border: 1px solid color-mix(in srgb, var(--gp-run) 30%, transparent);
+  background: color-mix(in srgb, var(--gp-run) 7%, var(--gp-surface));
+}
+.gp-opening-band-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.gp-opening-band-label {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase;
+  color: var(--gp-run-strong);
+}
+.gp-opening-band-date { font-size: 13px; font-weight: 600; color: var(--gp-text); font-variant-numeric: tabular-nums; }
+.gp-opening-band-count {
+  flex: none; font-size: 12.5px; font-weight: 600; color: var(--gp-run-strong);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.gp-opening-band-note { font-size: 11.5px; line-height: 16px; font-weight: 500; color: var(--gp-bad); }
+.gp-opening-band.is-unset { border-color: var(--gp-line-soft); background: var(--gp-canvas); }
+.gp-opening-band.is-unset .gp-opening-band-label,
+.gp-opening-band.is-unset .gp-opening-band-date { color: var(--gp-muted); }
+.gp-opening-band.is-unset .gp-opening-band-date { font-weight: 400; }
+.gp-opening-band.is-ended .gp-opening-band-count { color: var(--gp-muted); font-weight: 500; }
+
+/* Alert gate states tint the whole card — a full border and tint, never a one-sided bar. */
+.gp-overview-gate.is-bad {
+  background: var(--gp-bad-bg);
+  border-color: color-mix(in srgb, var(--gp-bad) 32%, transparent);
+}
+.gp-overview-gate.is-bad:hover {
+  background: color-mix(in srgb, var(--gp-bad) 9%, var(--gp-surface));
+  border-color: color-mix(in srgb, var(--gp-bad) 48%, transparent);
+}
+.gp-overview-gate.is-warn {
+  background: var(--gp-warn-bg);
+  border-color: color-mix(in srgb, var(--gp-warn-strong) 32%, transparent);
+}
+.gp-overview-gate.is-warn:hover {
+  background: color-mix(in srgb, var(--gp-warn-strong) 8%, var(--gp-surface));
+  border-color: color-mix(in srgb, var(--gp-warn-strong) 48%, transparent);
+}
+
+/* Stage-gate progress: one segment per gate, the count said twice (DESIGN.md · Say It Twice Rule). */
+.gp-gate-meter { display: flex; gap: 3px; }
+.gp-gate-meter-seg { flex: 1; height: 4px; border-radius: 2px; background: var(--gp-line-soft); }
+.gp-gate-meter-seg.is-ok { background: var(--gp-ok); }
+.gp-gate-meter-seg.is-warn { background: var(--gp-warn); }
+.gp-gate-meter-seg.is-bad { background: var(--gp-bad); }
+.gp-gate-meter-seg.is-brand { background: var(--gp-brand); }
+.gp-gate-meter-label { margin: 0; font-size: 11.5px; color: var(--gp-muted); font-variant-numeric: tabular-nums; }
+
+/* The workspace nav reads as navigation: a leading icon per destination. */
+.gp-overview-nav-ic { flex: none; color: var(--gp-muted); }
+.gp-overview-nav-label { flex: 1; min-width: 0; text-align: left; }
+
+/* The header status pill optically centres against the 16px title. */
+.gp-ds-hero-row .gp-pill { margin-top: 1px; }
+
+@media (forced-colors: active) {
+  .gp-gate-meter-seg { border: 1px solid CanvasText; }
+  .gp-opening-band { border-color: CanvasText; }
+}
+
 @media (max-width: 680px) {
   .gp-project-page { --gp-modal-x: 16px; }
 }
