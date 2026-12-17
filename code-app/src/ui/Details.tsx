@@ -691,13 +691,26 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
 
         {canWork && (
           <form className="gp-subtask-add" onSubmit={submitNewSubtask}>
-            <Input
-              size="small"
-              value={newTask}
-              onChange={(_, d) => setNewTask(d.value)}
-              placeholder="Add a subtask…"
-              aria-label="New subtask"
-            />
+            <div className="gp-subtask-add-row">
+              <Add16Regular className="gp-wp-quick-ico" aria-hidden="true" />
+              <input
+                type="text"
+                className="gp-wp-quick-input"
+                value={newTask}
+                onChange={(e) => setNewTask(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setNewTask("");
+                    setNewAssignee("");
+                    setNewDue("");
+                    e.currentTarget.blur();
+                  }
+                }}
+                placeholder="Add a subtask…"
+                aria-label="New subtask"
+              />
+            </div>
             {newTask.trim().length > 0 && (
               <div className="gp-subtask-form-row">
                 <Dropdown

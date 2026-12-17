@@ -4645,7 +4645,7 @@ button.gp-req-raidlink.is-closed {
   margin: 0;
   padding: 12px 14px;
   border-radius: var(--gp-radius-md);
-  background: var(--gp-canvas);
+  background: var(--gp-surface);
   border: 1px solid var(--gp-line-soft);
   font-size: 13px;
   line-height: 1.6;
@@ -5094,10 +5094,24 @@ a.gp-wp-spo-link:focus-visible {
   opacity: 1;
 }
 .gp-subtask-add {
-  margin-top: 8px;
+  margin-top: 6px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  border: 1px dashed var(--gp-line, #d4d4d8);
+  border-radius: 6px;
+  padding: 5px 8px;
+  background: var(--gp-surface, #fff);
+  transition: border-color 0.12s ease;
+}
+.gp-subtask-add:focus-within {
+  border-style: solid;
+  border-color: var(--gp-brand);
+}
+.gp-subtask-add-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .gp-subtask-form {
   display: flex;
