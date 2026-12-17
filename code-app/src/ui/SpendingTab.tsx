@@ -7,7 +7,7 @@ import {
 import {
   Add16Regular, ArrowDownload16Regular, ArrowUndo16Regular, Attach16Regular, Checkmark16Regular,
   ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, Dismiss16Regular,
-  DocumentPdf20Regular, Edit16Regular, MoreHorizontal16Regular, Warning16Filled, Warning16Regular
+  DocumentPdf20Regular, Edit16Regular, MoreHorizontal16Regular, Warning16Filled
 } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { FEATURES } from "../config/features.ts";
@@ -130,7 +130,6 @@ export function SpendingTab({
     () => fiscalPlanOf(view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today, workplanYears),
     [view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today, workplanYears]
   );
-  const critById = useMemo(() => new Map(ctx.data.gateCriteria.map((c) => [c.id, c])), [ctx.data.gateCriteria]);
   const fyToggleYears = useMemo(
     () => spendingFiscalYears(plan, ctx.data.gates, ctx.data.gateCriteria, view.project.id),
     [plan, ctx.data.gates, ctx.data.gateCriteria, view.project.id]
@@ -523,7 +522,6 @@ export function SpendingTab({
                       <td className="gp-col-num gp-num gp-col-lg">
                         {g.variance !== undefined ? (
                           <span className={"gp-var-pill " + (g.over ? "is-bad" : "is-ok")}>
-                            {g.over && <Warning16Regular aria-hidden="true" />}
                             {fmtSigned(g.variance)}
                           </span>
                         ) : <span className="gp-muted">—</span>}
@@ -542,7 +540,6 @@ export function SpendingTab({
                       const stageLabel = st === "approved" ? "Committed" : STAGE_LABEL[st];
                       const canEditAmt = ((st === "submitted" || st === "returned") && isMember) || (st === "witheo" && pm);
                       const isEditingThisAmt = editAmt?.id === e.id;
-                      const linkedScope = e.criterionId ? critById.get(e.criterionId) : undefined;
                       const isCommitted = st === "approved";
                       const isPending = st === "submitted" || st === "witheo";
                       return (
@@ -556,11 +553,6 @@ export function SpendingTab({
                               >
                                 <span className="gp-sb-title">{e.name}</span>
                               </button>
-                              {linkedScope && (
-                                <span className="gp-bg-code">
-                                  {linkedScope.code ?? linkedScope.name}
-                                </span>
-                              )}
                               {stale && <span className="gp-req-due is-late">Waiting {waitingDays(e, ctx.today)}d</span>}
                             </div>
                             <div className="gp-td-sub gp-only-sm">

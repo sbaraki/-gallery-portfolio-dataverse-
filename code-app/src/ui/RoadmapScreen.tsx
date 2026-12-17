@@ -3,12 +3,11 @@ import {
   Button, Dropdown, Option, Popover, PopoverSurface, PopoverTrigger, Spinner, Switch, Tooltip
 } from "@fluentui/react-components";
 import {
-  ArrowUndo16Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, Options16Regular, Warning16Regular
+  ArrowUndo16Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, Options16Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { myProjectIds } from "../domain/access.ts";
 import { RECORD_STATUS_LABEL } from "../domain/choices.ts";
-import { assessDataHealth, weeklyHygiene, type HygieneItem } from "../domain/dataHealth.ts";
 import { addDays, buildNonWorkingSet, fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, filterPortfolio, isFiltered, type SortOrder, type Zoom } from "../domain/roadmap.ts";
 import { gateName, decisionsDue, indexPortfolio, previewScheduleChange, reschedulePhase, setGateDate, setPhaseStatus, type Outcome, type Programme } from "../domain/stageGate.ts";
@@ -58,7 +57,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const toggleHidePhases = () => setHidePhases((s) => { rememberHidePhases(!s); return !s; });
   const [exportOpen, setExportOpen] = useState(false);
   const [viewOpen, setViewOpen] = useState(false);
-  const [healthOpen, setHealthOpen] = useState(false);
   // How the projects order inside their galleries (site → gallery grouping stays): remembered per browser.
   const [sortOrder, setSortOrder] = useState<SortOrder>(initialSort);
   const changeSort = useCallback((s: SortOrder) => { setSortOrder(s); rememberSort(s); }, []);
@@ -165,9 +163,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   }, [model, filter, data, ctx.me, today]);
   const shownProjectIds = useMemo(() => new Set(shownProgrammes.map((p) => p.project.id)), [shownProgrammes]);
   const adminQueue = useAdminQueue(ctx, shownProjectIds);
-  const hygiene = useMemo(() => weeklyHygiene(data, shownProgrammes, today), [data, shownProgrammes, today]);
-  const dataHealth = useMemo(() => assessDataHealth(shownProgrammes, ctx.diagnostics), [shownProgrammes, ctx.diagnostics]);
-  const healthCount = hygiene.total + dataHealth.warningCount;
   const agenda = useMemo(
     () => decisionsDue(assignedProjectIds ? shownProgrammes.filter((p) => assignedProjectIds.has(p.project.id)) : shownProgrammes),
     [shownProgrammes, assignedProjectIds]
@@ -387,60 +382,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                 </div>
               </PopoverSurface>
             </Popover>
-            {ctx.can("admin") && healthCount > 0 && (
-              <Popover open={healthOpen} onOpenChange={(_, d) => setHealthOpen(d.open)} positioning="below-end">
-                <PopoverTrigger disableButtonEnhancement>
-                  <Button appearance="subtle" size="small" icon={<Warning16Regular />} aria-label={`Portfolio health (${healthCount})`}>
-                    Health <span className={"gp-toolcount" + (hygiene.overdueGates.length > 0 ? " is-bad" : "")}>{healthCount}</span>
-                  </Button>
-                </PopoverTrigger>
-                <PopoverSurface className="gp-viewpop gp-healthpop" aria-label="Weekly portfolio hygiene">
-                  {[
-                    { title: "Overdue & held gates", items: hygiene.overdueGates },
-                    { title: "Missing opening dates", items: hygiene.missingOpenings },
-                    { title: "Unassigned active items", items: hygiene.unassignedItems },
-                    { title: "Stale projects (14+ days)", items: hygiene.staleProjects }
-                  ].filter((g) => g.items.length > 0).map((g) => (
-                    <div key={g.title} className="gp-viewpop-sec">
-                      <div className="gp-viewpop-label">{g.title}</div>
-                      <ul className="gp-healthpop-list">
-                        {g.items.slice(0, 8).map((item: HygieneItem) => (
-                          <li key={`${item.kind}:${item.target.id}`}>
-                            <button
-                              type="button"
-                              className="gp-link-btn gp-healthpop-item"
-                              onClick={() => { setHealthOpen(false); ctx.open(item.target); }}
-                            >
-                              <span>{item.projectName}{item.label !== item.projectName ? ` · ${item.label}` : ""}</span>
-                              <span className="gp-muted">{item.detail}</span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                  {dataHealth.projectIssues.length > 0 && (
-                    <div className="gp-viewpop-sec">
-                      <div className="gp-viewpop-label">Schedule &amp; model warnings</div>
-                      <ul className="gp-healthpop-list">
-                        {dataHealth.projectIssues.slice(0, 6).map((pi) => (
-                          <li key={`warn:${pi.project.id}`}>
-                            <button
-                              type="button"
-                              className="gp-link-btn gp-healthpop-item"
-                              onClick={() => { setHealthOpen(false); ctx.open({ type: "project", id: pi.project.id }); }}
-                            >
-                              <span>{pi.project.name}</span>
-                              <span className="gp-muted">{pi.warnings[0]}</span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </PopoverSurface>
-              </Popover>
-            )}
           </div>
           {/* My work modal trigger: anchored at the far right. */}
           <div className="gp-toolgroup" role="group" aria-label="My work">
