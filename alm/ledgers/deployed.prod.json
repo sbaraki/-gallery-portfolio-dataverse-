@@ -1575,6 +1575,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.1.19.0 True",
       "notes": ""
+    },
+    {
+      "date": "2026-12-17",
+      "solution": "dataversepmo",
+      "version": "1.1.20.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "c65d16c",
+      "package": "alm/out/dataversepmo_1_1_20_0_managed.zip",
+      "sha256": "1d3abf89708e11c6e63591d721aec16243a9c5e766ded59fa5db4b6d01d12cc1",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.1.20.0 True",
+      "notes": "Dock Project Workspace DetailsSheet side-by-side on wide screens"
     }
   ]
 }
