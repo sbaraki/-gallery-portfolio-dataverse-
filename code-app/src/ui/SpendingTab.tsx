@@ -7,7 +7,7 @@ import {
 import {
   Add16Regular, ArrowDownload16Regular, ArrowUndo16Regular, Attach16Regular, Checkmark16Regular,
   ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, Dismiss16Regular,
-  DocumentPdf20Regular, Edit16Regular, MoreHorizontal16Regular, Warning16Filled
+  DocumentPdf20Regular, Edit16Regular, MoreHorizontal16Regular, Note16Regular, Warning16Filled
 } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { FEATURES } from "../config/features.ts";
@@ -32,7 +32,7 @@ import {
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
 import { SEARCH_FROM } from "../domain/list.ts";
 import { FindBox, ItemLink, approveImpact, money } from "./bits.tsx";
-import { RichTextView } from "./RichText.tsx";
+import { NotesSection, RichTextView } from "./RichText.tsx";
 import { UpdatesSection } from "./UpdatesSection.tsx";
 import type { Ctx } from "./ctx.ts";
 import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
@@ -532,6 +532,13 @@ export function SpendingTab({
                           >
                             <span className="gp-sb-title">{e.name}</span>
                           </button>
+                          {!!e.justification?.trim() && (
+                            <Tooltip content="Has notes" relationship="label">
+                              <span className="gp-wp-ind" aria-label="Has notes">
+                                <Note16Regular fontSize={14} aria-hidden="true" />
+                              </span>
+                            </Tooltip>
+                          )}
                           {stale && <span className="gp-req-due is-late">Waiting {waitingDays(e, ctx.today)}d</span>}
                         </div>
                         <div className="gp-td-sub gp-only-sm">
@@ -1059,12 +1066,32 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onSelect }: {
           <div><dt>Fiscal year</dt><dd>{fiscalLabel(requestYear(e, ctx.today))}</dd></div>
         </dl>
 
-        {st !== "approved" && e.justification && (
-          <section className="gp-sec">
-            <h3>Rationale</h3>
-            <RichTextView text={e.justification} />
-          </section>
-        )}
+        <NotesSection
+          value={e.justification}
+          canEdit={editable}
+          recordKey={e.id}
+          itemName={e.name}
+          placeholder="Notes, vendor quotes, or context…"
+          onSave={(next, done) => {
+            const out = saveExpense(e, view.project.id, {
+              name: e.name,
+              amount: e.amount ?? 0,
+              paymentMethod: e.paymentMethod,
+              sourceOfFunds: e.sourceOfFunds,
+              justification: next,
+              assignee: e.assignee || ctx.user || ctx.me.name || "Team",
+              ownerId: e.ownerId,
+              budgetLine: e.budgetLine,
+              vendor: e.vendor,
+              date: e.date,
+              fiscalYear: e.fiscalYear ?? requestYear(e, ctx.today),
+              criterionId: e.criterionId
+            }, () => tempId("exp"), isAdmin);
+            if (!out.ok) { ctx.toast(out.reason, "warning"); done(false); return; }
+            if (!out.patches.length) { done(true); return; }
+            ctx.apply(`Notes saved on ${e.name}`, out, isAdmin ? "admin" : "member", { onDone: done });
+          }}
+        />
 
         {(lines.lines.length > 0 || logging) && (
           <section className="gp-expzone gp-rail-expzone" aria-label={`Expenses for ${e.name}`}>
@@ -1160,7 +1187,6 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onSelect }: {
         {decided && (
           <section className="gp-sec gp-sec-rule">
             <h3>{st === "approved" ? "Approval" : "Decision"}</h3>
-            {st === "approved" && e.justification && <RichTextView text={e.justification} />}
             <dl className="gp-meta-grid">
               {e.decisionBy && <div><dt>{st === "approved" ? "Approved by" : "Returned by"}</dt><dd>{e.decisionBy}</dd></div>}
               {e.decisionDate && <div><dt>Date</dt><dd>{fmtDay(e.decisionDate, true)}</dd></div>}

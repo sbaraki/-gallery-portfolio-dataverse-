@@ -4492,13 +4492,15 @@ button.gp-req-raidlink.is-closed {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px 6px;
+  gap: 4px 8px;
 }
 .gp-wp-indicators {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 2px;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--gp-muted);
+  font-variant-numeric: tabular-nums;
 }
 .gp-wp-ind {
   display: inline-flex;

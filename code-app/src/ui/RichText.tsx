@@ -507,3 +507,73 @@ export function RichTextEditor({
     </div>
   );
 }
+
+/** Shared "Notes" section with quick inline Edit / Add notes and WYSIWYG rich text across Scope, Budget, and Log. */
+export function NotesSection({
+  value,
+  canEdit,
+  recordKey,
+  itemName,
+  placeholder = "Notes, context, or constraints…",
+  onSave
+}: {
+  value?: string;
+  canEdit: boolean;
+  recordKey: string;
+  itemName: string;
+  placeholder?: string;
+  onSave: (next: string, done: (ok: boolean) => void) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value ?? "");
+
+  useEffect(() => {
+    setEditing(false);
+    setDraft(value ?? "");
+  }, [recordKey]);
+
+  const hasText = !!value?.trim();
+
+  return (
+    <section className="gp-sec">
+      <div className="gp-sc-head">
+        <h3>Notes</h3>
+        {canEdit && !editing && (
+          <Button
+            size="small"
+            appearance="subtle"
+            onClick={() => { setDraft(value ?? ""); setEditing(true); }}
+          >
+            {hasText ? "Edit" : "Add notes"}
+          </Button>
+        )}
+      </div>
+      {editing ? (
+        <form
+          className="gp-notes-edit"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave(draft, (ok) => { if (ok) setEditing(false); });
+          }}
+        >
+          <RichTextEditor
+            value={draft}
+            onChange={setDraft}
+            minRows={6}
+            placeholder={placeholder}
+            ariaLabel={`Notes for ${itemName}`}
+            autoFocus
+          />
+          <div className="gp-subtask-form-acts">
+            <Button size="small" appearance="primary" type="submit">Save</Button>
+            <Button size="small" appearance="subtle" type="button" onClick={() => setEditing(false)}>Cancel</Button>
+          </div>
+        </form>
+      ) : hasText ? (
+        <RichTextView text={value!} />
+      ) : (
+        <p className="gp-muted gp-small">No notes yet.</p>
+      )}
+    </section>
+  );
+}

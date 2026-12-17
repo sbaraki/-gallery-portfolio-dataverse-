@@ -9,7 +9,7 @@ import {
 } from "@fluentui/react-components";
 import {
   Add16Regular, ChevronDown16Regular, ChevronRight16Regular,
-  Comment16Regular, Document16Regular, Open12Regular,
+  Comment16Regular, Document16Regular, Note16Regular, Open12Regular,
   Person16Regular, TaskListLtrRegular
 } from "@fluentui/react-icons";
 import { useMemo, useState, type ReactNode } from "react";
@@ -691,24 +691,31 @@ function ScopeTableRow({ ctx, row, team, run, showBuildRoute, showOwner, selecte
           <button type="button" className="gp-sb-rowbtn gp-ledger-title-btn" onClick={openDetail} aria-label={rowAriaLabel}>
             <span className="gp-sb-title">{r.name}</span>
           </button>
+          {(taskTotal > 0 || updatesCount > 0 || !!r.description?.trim()) && (
+            <span className="gp-wp-indicators">
+              {taskTotal > 0 && (
+                <button
+                  type="button"
+                  className="gp-wp-ind gp-wp-ind-btn"
+                  onClick={openDetail}
+                  aria-label={`Open ${taskTotal} subtasks for ${r.name} (${taskDone} complete)`}
+                >
+                  <TaskListLtrRegular fontSize={14} aria-hidden="true" /> {taskDone}/{taskTotal}
+                </button>
+              )}
+              {!!r.description?.trim() && (
+                <Tooltip content="Has notes" relationship="label">
+                  <span className="gp-wp-ind" aria-label="Has notes">
+                    <Note16Regular fontSize={14} aria-hidden="true" />
+                  </span>
+                </Tooltip>
+              )}
+              {updatesCount > 0 && (
+                <span className="gp-wp-ind"><Comment16Regular fontSize={14} aria-hidden="true" /> {updatesCount}</span>
+              )}
+            </span>
+          )}
         </div>
-        {(taskTotal > 0 || updatesCount > 0) && (
-          <div className="gp-td-sub gp-wp-indicators">
-            {taskTotal > 0 && (
-              <button
-                type="button"
-                className="gp-wp-ind gp-wp-ind-btn"
-                onClick={openDetail}
-                aria-label={`Open ${taskTotal} subtasks for ${r.name} (${taskDone} complete)`}
-              >
-                <TaskListLtrRegular fontSize={14} aria-hidden="true" /> {taskDone}/{taskTotal}
-              </button>
-            )}
-            {updatesCount > 0 && (
-              <span className="gp-wp-ind"><Comment16Regular fontSize={14} aria-hidden="true" /> {updatesCount}</span>
-            )}
-          </div>
-        )}
         <div className="gp-td-sub gp-only-sm">
           <DeliverableStatusPill
             status={status}

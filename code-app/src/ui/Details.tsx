@@ -33,7 +33,7 @@ import type { Ctx } from "./ctx.ts";
 import { RaidForm, WorkplanItemForm } from "./forms.tsx";
 import { GatePanel } from "./GatePanel.tsx";
 import { AssignMenu, DeliverableStatusPill, runner } from "./PlanTab.tsx";
-import { RichTextEditor, RichTextView } from "./RichText.tsx";
+import { NotesSection } from "./RichText.tsx";
 import { myName, RefLink } from "./Requirements.tsx";
 import { ConfirmDialog, EditPhaseForm, GalleryForm } from "./setupForms.tsx";
 import { UpdatesSection } from "./UpdatesSection.tsx";
@@ -316,14 +316,29 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
         )}
       </dl>
 
-      <section className="gp-sec">
-        <h3>Details</h3>
-        {r.details ? (
-          <RichTextView text={r.details} />
-        ) : (
-          <p className="gp-muted">No details yet.</p>
-        )}
-      </section>
+      <NotesSection
+        value={r.details}
+        canEdit={canWork}
+        recordKey={r.id}
+        itemName={r.name}
+        placeholder="Context, impact, mitigation, or next steps…"
+        onSave={(next, done) => {
+          const out = saveRaid(r, r.projectId, {
+            name: r.name,
+            type: r.type ?? RaidType.Risk,
+            priority: prio,
+            status: r.status ?? RaidStatus.Open,
+            due: r.due,
+            details: next,
+            assignee: r.assignee ?? ctx.user ?? "",
+            waitingOnExternal: r.waitingOnExternal,
+            criterionId: r.criterionId
+          }, () => tempId("raid"));
+          if (!out.ok) { ctx.toast(out.reason, "warning"); done(false); return; }
+          if (!out.patches.length) { done(true); return; }
+          ctx.apply(`Notes saved on ${r.name}`, out, "member", { onDone: done });
+        }}
+      />
 
       <UpdatesSection ctx={ctx} target={{ targetType: CommentTarget.Raid, targetId: r.id, projectId: r.projectId, name: r.name }} />
 
@@ -391,12 +406,9 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
 
 function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: DetailsProps) {
   const [editing, setEditing] = useState(false);
-  const [editingNotes, setEditingNotes] = useState(false);
-  const [notesDraft, setNotesDraft] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   useEffect(() => {
     setEditing(false);
-    setEditingNotes(false);
   }, [selection.id]);
   const [newTask, setNewTask] = useState("");
   const [newAssignee, setNewAssignee] = useState("");
@@ -770,51 +782,19 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
         </section>
       )}
 
-      <section className="gp-sec">
-        <div className="gp-sc-head">
-          <h3>Notes</h3>
-          {canWork && !editingNotes && (
-            <Button
-              size="small"
-              appearance="subtle"
-              onClick={() => { setNotesDraft(r.description ?? ""); setEditingNotes(true); }}
-            >
-              {r.description ? "Edit" : "Add notes"}
-            </Button>
-          )}
-        </div>
-        {editingNotes ? (
-          <form
-            className="gp-notes-edit"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const out = setDeliverableNotes(r, notesDraft);
-              if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-              if (!out.patches.length) { setEditingNotes(false); return; }
-              ctx.apply(out.summary[0] ?? `Notes saved on ${r.name}`, out, admin ? "admin" : "member", {
-                onDone: (ok) => { if (ok) setEditingNotes(false); }
-              });
-            }}
-          >
-            <RichTextEditor
-              value={notesDraft}
-              onChange={setNotesDraft}
-              minRows={7}
-              placeholder="Notes, deliverables, constraints, or vendor context…"
-              ariaLabel={`Notes for ${r.name}`}
-              autoFocus
-            />
-            <div className="gp-subtask-form-acts">
-              <Button size="small" appearance="primary" type="submit">Save</Button>
-              <Button size="small" appearance="subtle" type="button" onClick={() => setEditingNotes(false)}>Cancel</Button>
-            </div>
-          </form>
-        ) : r.description ? (
-          <RichTextView text={r.description} />
-        ) : (
-          <p className="gp-muted gp-small">No notes yet.</p>
-        )}
-      </section>
+      <NotesSection
+        value={r.description}
+        canEdit={canWork}
+        recordKey={r.id}
+        itemName={r.name}
+        placeholder="Notes, deliverables, constraints, or vendor context…"
+        onSave={(next, done) => {
+          const out = setDeliverableNotes(r, next);
+          if (!out.ok) { ctx.toast(out.reason, "warning"); done(false); return; }
+          if (!out.patches.length) { done(true); return; }
+          ctx.apply(out.summary[0] ?? `Notes saved on ${r.name}`, out, admin ? "admin" : "member", { onDone: done });
+        }}
+      />
 
       <UpdatesSection
         ctx={ctx}

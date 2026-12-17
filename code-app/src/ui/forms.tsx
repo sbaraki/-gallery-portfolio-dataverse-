@@ -122,13 +122,13 @@ export function RaidForm({ item, projectId, projectName, projects, projectMember
           <Input type="date" value={due} onChange={(_, d) => setDue(d.value)} />
         </Field>
       </div>
-      <Field label="Details">
+      <Field label="Notes">
         <RichTextEditor
           value={details}
           onChange={setDetails}
           minRows={4}
           placeholder="Context, impact, mitigation, or next steps…"
-          ariaLabel="Details"
+          ariaLabel="Notes"
         />
       </Field>
       {checklist && checklist.length > 0 && (
@@ -214,13 +214,13 @@ export function ExpenseForm({ expense, projectId, projects, projectMembers, work
         validationState={over && !saving ? "warning" : undefined} validationMessage={over && !saving ? `Only ${money(projRemaining)} remaining` : undefined}>
         <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="decimal" contentBefore="$" />
       </Field>
-      <Field label="Rationale">
+      <Field label="Notes">
         <RichTextEditor
           value={why}
           onChange={setWhy}
           minRows={3}
           placeholder="Why this spend is needed, vendor quotes, or context…"
-          ariaLabel="Rationale"
+          ariaLabel="Notes"
         />
       </Field>
       <div className="gp-form-sec">
