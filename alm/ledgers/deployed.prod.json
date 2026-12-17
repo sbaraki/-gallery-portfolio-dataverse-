@@ -1603,6 +1603,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.1.21.0 True",
       "notes": "Always-show docked Project overview sidebar, drop Scope phase filter and Notes placeholder"
+    },
+    {
+      "date": "2026-12-17",
+      "solution": "dataversepmo",
+      "version": "1.1.22.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "35ba0a8",
+      "package": "alm/out/dataversepmo_1_1_22_0_managed.zip",
+      "sha256": "755f1663de32efe68b0c1e3ed1a7ae135f0aa707743b2b122a2901f8a501ec88",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.1.22.0 True",
+      "notes": ""
     }
   ]
 }
