@@ -11,15 +11,16 @@
  *   another day: stageGate.setGateDate).
  * - Milestones are dated checkpoints inside a phase: on or after its start, on or before its gate.
  * - Phases don't overlap: each starts after the phase before it ends (its gate).
- * - The record of a decision is kept: a decided gate's criteria are frozen, and a phase, gate or project with a
- *   decision or approved spending on it cannot be deleted — change its status instead.
+ * - The record of a decision is kept: a phase, gate or project with a decision or approved spending on it cannot
+ *   be deleted — change its status instead. Scope items and subtasks are never frozen by gate decisions
+ *   (domain/components.ts).
  * - Dates of an existing phase change through the reschedule rule (stageGate.ts), which pushes later phases.
  * - Nothing is invented: a new gate starts with no Scope items; they are added on the Plan tab (domain/components.ts).
  */
-import { CriterionStatus, CommentTarget, ExpenseStatus, GateStatus, KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
+import { CommentTarget, ExpenseStatus, GateStatus, KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
 import { addMonths, addWorkdays, fmtDay, isISODay, isWorkday, maxDay, nextWorkday, type NonWorkingDays } from "./dates.ts";
 import { boundaryOf, byPhaseOrder, gateName, type Changes, type NewRecord, type Outcome, type Patch, type Removal } from "./stageGate.ts";
-import type { Gallery, Gate, GateCriterion, ISODay, KeyDate, Location, Phase, Portfolio, Project } from "./types.ts";
+import type { Gallery, Gate, ISODay, KeyDate, Location, Phase, Portfolio, Project } from "./types.ts";
 import { checkCode, cleanCode } from "./project.ts";
 
 /* ------------------------------------------------------------ assignments */
@@ -28,16 +29,6 @@ import { checkCode, cleanCode } from "./project.ts";
 export function assignableNames(data: Pick<Portfolio, "projectMembers">, projectId: string): string[] {
   const names = new Set(data.projectMembers.filter((m) => m.projectId === projectId && m.name.trim()).map((m) => m.name.trim()));
   return [...names].sort((a, b) => a.localeCompare(b));
-}
-
-/** Assign a gate requirement to someone on the project's team, or clear it. Frozen once the gate is decided. */
-export function assignCriterion(gate: Gate, c: GateCriterion, team: string[], name: string | undefined): Outcome {
-  if (decided(gate)) return no(frozen(gate));
-  const who = name?.trim() || undefined;
-  if (who && !team.includes(who)) return no(`${who} isn't on this project's team. Add them on the Team tab first.`);
-  if (who === (c.assignee || undefined)) return ok([], [], []);
-  return ok([{ collection: "gateCriteria", id: c.id, set: { assignee: who }, prev: { assignee: c.assignee } }], [],
-    [who ? `${c.name} assigned to ${who}.` : `${c.name} unassigned.`]);
 }
 
 /* ---------------------------------------------------------- phase durations */
@@ -303,6 +294,7 @@ export function removeProject(project: Project, data: Portfolio, force = false):
     ...reqs.map((c) => ({ collection: "gateCriteria" as const, id: c.id })),
     ...data.gateDecisions.filter((d) => gateIds.has(d.gateId)).map((d) => ({ collection: "gateDecisions" as const, id: d.id })),
     ...gates.map((g) => ({ collection: "gates" as const, id: g.id })),
+    ...data.milestones.filter((m) => phaseIds.has(m.phaseId)).map((m) => ({ collection: "milestones" as const, id: m.id })),
     ...phases.map((p) => ({ collection: "phases" as const, id: p.id })),
     ...data.expenseLines.filter((l) => expIds.has(l.expenseId)).map((l) => ({ collection: "expenseLines" as const, id: l.id })),
     ...expenses.map((e) => ({ collection: "expenses" as const, id: e.id })),
@@ -435,7 +427,7 @@ export function renamePhase(phase: Phase, name: string): Outcome {
 }
 
 /** Remove a phase (with its gate, Scope items, subtasks and their updates) that has no history: nothing started, nothing decided. */
-export function removePhase(phase: Phase, data: Pick<Portfolio, "gates" | "gateCriteria" | "gateDecisions" | "acceptanceCriteria" | "comments">): Outcome {
+export function removePhase(phase: Phase, data: Pick<Portfolio, "gates" | "gateCriteria" | "gateDecisions" | "acceptanceCriteria" | "comments" | "milestones">): Outcome {
   if (isStartedStatus(phase.status)) return no(`${phase.name} has started.`);
   const gate = data.gates.find((g) => g.phaseId === phase.id && g.projectId === phase.projectId);
   if (gate && (gate.status === GateStatus.Passed || gate.status === GateStatus.Failed || data.gateDecisions.some((d) => d.gateId === gate.id))) {
@@ -453,6 +445,7 @@ export function removePhase(phase: Phase, data: Pick<Portfolio, "gates" | "gateC
       .map((c) => ({ collection: "comments" as const, id: c.id })),
     ...reqs.map((c) => ({ collection: "gateCriteria" as const, id: c.id })),
     ...(gate ? [{ collection: "gates" as const, id: gate.id }] : []),
+    ...data.milestones.filter((m) => m.phaseId === phase.id).map((m) => ({ collection: "milestones" as const, id: m.id })),
     { collection: "phases" as const, id: phase.id }
   ];
   return ok([], [], [`${phase.name} removed${gate ? ` with ${gateName(gate)}` : ""}.`], removes);
@@ -486,121 +479,6 @@ export function saveGateDetails(gate: Gate, input: { name: string; forum?: strin
   }
   if (!Object.keys(set).length) return ok([], [], []);
   return ok([{ collection: "gates", id: gate.id, set, prev }], [], [`${gateName({ ...gate, name })} saved.`]);
-}
-
-const frozen = (g: Gate) => `${gateName(g)} has been decided: its requirements are the record of that decision.`;
-
-export function addCriterion(
-  gate: Gate,
-  existing: GateCriterion[],
-  name: string,
-  newId: NewId,
-  extra?: { due?: ISODay; category?: string; description?: string; assignee?: string; code?: string; buildRoute?: number; estimate?: number; targetFy?: number; budgetLine?: number }
-): Outcome {
-  if (decided(gate)) return no(frozen(gate));
-  const n = name.trim();
-  if (!n) return no("Say what needs to be done before the gate closes.");
-  if (existing.some((c) => c.name.trim().toLowerCase() === n.toLowerCase())) return no(`${gateName(gate)} already has that item.`);
-  const due = extra?.due?.trim() || undefined;
-  if (due && !isISODay(due)) return no("Pick a valid due date.");
-  const category = extra?.category?.trim().slice(0, 60) || undefined;
-  const description = extra?.description?.trim() || undefined;
-  const assignee = extra?.assignee?.trim() || undefined;
-  const code = extra?.code?.trim().toUpperCase().slice(0, 20) || undefined;
-  const buildRoute = extra?.buildRoute;
-  if (extra?.estimate !== undefined && (!Number.isFinite(extra.estimate) || extra.estimate < 0)) return no("Estimate must be zero or positive.");
-  const estimate = extra?.estimate !== undefined ? Math.round(extra.estimate * 100) / 100 : undefined;
-  const targetFy = extra?.targetFy;
-  const budgetLine = extra?.budgetLine;
-  const sequence = Math.max(0, ...existing.map((c) => c.sequence ?? 0)) + 1;
-  return ok([], [{
-    collection: "gateCriteria",
-    record: {
-      id: newId("crit"), name: n, gateId: gate.id, sequence, status: CriterionStatus.Pending,
-      ...(due ? { due } : {}),
-      ...(category ? { category } : {}),
-      ...(description ? { description } : {}),
-      ...(assignee ? { assignee } : {}),
-      ...(code ? { code } : {}),
-      ...(buildRoute !== undefined ? { buildRoute } : {}),
-      ...(estimate !== undefined ? { estimate } : {}),
-      ...(targetFy !== undefined ? { targetFy } : {}),
-      ...(budgetLine !== undefined ? { budgetLine } : {})
-    }
-  }], [`Item added to ${gateName(gate)}.`]);
-}
-
-export function updateCriterionDetails(
-  gate: Gate,
-  c: GateCriterion,
-  existing: GateCriterion[],
-  input: { name: string; due?: ISODay; category?: string; description?: string; assignee?: string; code?: string; buildRoute?: number; estimate?: number; targetFy?: number; budgetLine?: number }
-): Outcome {
-  if (decided(gate)) return no(frozen(gate));
-  const n = input.name.trim();
-  if (!n) return no("An item needs a title.");
-  if (existing.some((x) => x.id !== c.id && x.name.trim().toLowerCase() === n.toLowerCase())) return no(`${gateName(gate)} already has that item.`);
-  const due = input.due?.trim() || undefined;
-  if (due && !isISODay(due)) return no("Pick a valid due date.");
-  if (input.estimate !== undefined && (!Number.isFinite(input.estimate) || input.estimate < 0)) return no("Estimate must be zero or positive.");
-  const category = input.category?.trim().slice(0, 60) || undefined;
-  const description = input.description?.trim() || undefined;
-  const set: Partial<GateCriterion> = {};
-  const prev: Partial<GateCriterion> = {};
-  if (n !== c.name) { set.name = n; prev.name = c.name; }
-  if (due !== (c.due || undefined)) { set.due = due; prev.due = c.due; }
-  if (category !== (c.category || undefined)) { set.category = category; prev.category = c.category; }
-  if (description !== (c.description || undefined)) { set.description = description; prev.description = c.description; }
-  if ("assignee" in input) {
-    const assignee = input.assignee?.trim() || undefined;
-    if (assignee !== (c.assignee || undefined)) { set.assignee = assignee; prev.assignee = c.assignee; }
-  }
-  if ("code" in input) {
-    const code = input.code?.trim().toUpperCase().slice(0, 20) || undefined;
-    if (code !== (c.code || undefined)) { set.code = code; prev.code = c.code; }
-  }
-  if ("buildRoute" in input && input.buildRoute !== c.buildRoute) { set.buildRoute = input.buildRoute; prev.buildRoute = c.buildRoute; }
-  if ("estimate" in input) {
-    const est = input.estimate !== undefined ? Math.round(input.estimate * 100) / 100 : undefined;
-    if (est !== c.estimate) { set.estimate = est; prev.estimate = c.estimate; }
-  }
-  if ("targetFy" in input && input.targetFy !== c.targetFy) { set.targetFy = input.targetFy; prev.targetFy = c.targetFy; }
-  if ("budgetLine" in input && input.budgetLine !== c.budgetLine) { set.budgetLine = input.budgetLine; prev.budgetLine = c.budgetLine; }
-  if (!Object.keys(set).length) return ok([], [], []);
-  return ok([{ collection: "gateCriteria", id: c.id, set, prev }], [], ["Item saved."]);
-}
-
-export function renameCriterion(gate: Gate, c: GateCriterion, existing: GateCriterion[], name: string): Outcome {
-  if (decided(gate)) return no(frozen(gate));
-  const n = name.trim();
-  if (!n) return no("A requirement needs wording.");
-  if (n === c.name) return ok([], [], []);
-  if (existing.some((x) => x.id !== c.id && x.name.trim().toLowerCase() === n.toLowerCase())) return no(`${gateName(gate)} already has that requirement.`);
-  return ok([{ collection: "gateCriteria", id: c.id, set: { name: n }, prev: { name: c.name } }], [], ["Requirement saved."]);
-}
-
-/** Remove a requirement. */
-export function removeCriterion(gate: Gate, c: GateCriterion): Outcome {
-  if (decided(gate)) return no(frozen(gate));
-  return ok([], [], [`Requirement removed from ${gateName(gate)}.`], [{ collection: "gateCriteria", id: c.id }]);
-}
-
-/** Move a criterion up or down the list (swaps sequence with its neighbour). */
-export function moveCriterion(gate: Gate, list: GateCriterion[], id: string, dir: -1 | 1): Outcome {
-  if (decided(gate)) return no(frozen(gate));
-  const sorted = [...list].sort((a, b) => (a.sequence ?? 99) - (b.sequence ?? 99) || a.name.localeCompare(b.name));
-  const i = sorted.findIndex((c) => c.id === id);
-  const j = i + dir;
-  if (i < 0 || j < 0 || j >= sorted.length) return ok([], [], []);
-  // Renumber 1..n so legacy duplicate sequences sort out as a side effect.
-  const order = sorted.map((c) => c.id);
-  [order[i], order[j]] = [order[j], order[i]];
-  const patches: Patch[] = [];
-  order.forEach((cid, k) => {
-    const c = sorted.find((x) => x.id === cid)!;
-    if (c.sequence !== k + 1) patches.push({ collection: "gateCriteria", id: c.id, set: { sequence: k + 1 }, prev: { sequence: c.sequence } });
-  });
-  return ok(patches, [], []);
 }
 
 /* ------------------------------------------------------ sites & galleries */

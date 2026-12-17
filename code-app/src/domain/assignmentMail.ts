@@ -32,8 +32,10 @@ export interface AssignedWork {
   opening?: ISODay;
   /** What it belongs to: the gate, the phase, the RAID type, the request's reference. */
   partOf?: string;
+  /** The label for the partOf row in the email ("Gate", "Scope", "Phase"). */
+  partOfLabel?: string;
   due?: ISODay;
-  /** Gate due date when a requirement has its own earlier/different target date. */
+  /** Gate due date when a Scope item has its own target date different from its gate's. */
   gateDue?: ISODay;
   category?: string;
   description?: string;
@@ -101,6 +103,7 @@ function workOf(kind: AssignmentKind, row: Record<string, unknown>, data: Portfo
       return {
         kind, name, ...projectMeta(gate?.projectId),
         partOf: parent ? (phase ? `${parent.name} · ${phase.name}` : parent.name) : phase?.name,
+        partOfLabel: "Scope",
         due: str(row.due) as ISODay | undefined,
         open: parent ? routeHash({ workplan: parent.id }) : ASSIGNMENTS_HASH
       };
@@ -111,6 +114,7 @@ function workOf(kind: AssignmentKind, row: Record<string, unknown>, data: Portfo
     return {
       kind, name, ...projectMeta(gate?.projectId),
       partOf: gate ? gateName(gate) : undefined,
+      partOfLabel: "Gate",
       due, gateDue,
       category: str(row.category),
       description: str(row.description),
@@ -260,7 +264,7 @@ export function noticeHtml(work: AssignedWork[], opts: { today: ISODay; dev?: bo
     const badges = flagPills(w);
 
     const partRow = w.kind !== "raid" && w.partOf
-      ? `<tr><td style="width:92px;padding:3px 8px 3px 0;color:${GREY};vertical-align:top">${w.kind === "scope" ? "Scope" : "Phase"}</td><td style="padding:3px 0;color:${INK}">${esc(w.partOf)}</td></tr>`
+      ? `<tr><td style="width:92px;padding:3px 8px 3px 0;color:${GREY};vertical-align:top">${w.partOfLabel ?? (w.kind === "scope" ? "Scope" : "Phase")}</td><td style="padding:3px 0;color:${INK}">${esc(w.partOf)}</td></tr>`
       : "";
 
     const openingPill = w.opening

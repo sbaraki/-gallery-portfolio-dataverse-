@@ -11,7 +11,7 @@ import { RECORD_STATUS_LABEL } from "../domain/choices.ts";
 import { addDays, buildNonWorkingSet, fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, filterPortfolio, isFiltered, type SortOrder, type Zoom } from "../domain/roadmap.ts";
 import { gateName, decisionsDue, indexPortfolio, previewScheduleChange, reschedulePhase, setGateDate, setPhaseStatus, type Outcome, type Programme } from "../domain/stageGate.ts";
-import { updateCriterionDetails } from "../domain/setup.ts";
+import { updateDeliverable } from "../domain/components.ts";
 import type { ISODay } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { saveText } from "./ctx.ts";
@@ -123,7 +123,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
         const crit = pl.gate ? (curIx.criteriaByGate.get(pl.gate.id) ?? []).find((c) => c.id === m.id) : undefined;
         if (crit && pl.gate) {
           const all = curIx.criteriaByGate.get(pl.gate.id) ?? [];
-          run(`${crit.name} moved to ${fmtDay(date)}`, updateCriterionDetails(pl.gate, crit, all, { name: crit.name, due: date, category: crit.category, description: crit.description }));
+          run(`${crit.name} moved to ${fmtDay(date)}`, updateDeliverable(crit, all, { name: crit.name, due: date, category: crit.category, description: crit.description }));
         }
       },
       run: (p, opening, closing) => {

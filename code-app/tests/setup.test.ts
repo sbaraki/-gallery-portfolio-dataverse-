@@ -6,9 +6,10 @@ import { CommentTarget, GateStatus, KeyDateType, PhaseType, ProjectType, RecordS
 import { nextWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { indexPortfolio, planProject, type Changes, type Outcome } from "../src/domain/stageGate.ts";
 import {
-  addCriterion, addPhase, subPhaseOf, assignableNames, assignCriterion, createProject, durationEnd, moveCriterion, removeCriterion, removeGallery,
-  clearBaseline, hasBaseline, removeKeyDate, removeLocation, removePhase, removeProject, renameCriterion, saveGallery, saveKeyDate, saveGateDetails, saveLocation, saveProjectDetails, setBaseline, parseLibraryUrl
+  addPhase, subPhaseOf, assignableNames, createProject, durationEnd, removeGallery,
+  clearBaseline, hasBaseline, removeKeyDate, removeLocation, removePhase, removeProject, saveGallery, saveKeyDate, saveGateDetails, saveLocation, saveProjectDetails, setBaseline, parseLibraryUrl
 } from "../src/domain/setup.ts";
+import { addDeliverable, assignDeliverable } from "../src/domain/components.ts";
 import { normalizePortfolio, type Portfolio } from "../src/domain/types.ts";
 
 const TODAY = "2026-11-18";
@@ -74,7 +75,7 @@ test("remove project: only without history; children are listed before the paren
   const prj = next.projects.find((p) => p.name === "Mistake")!;
   next = applyTo(next, must(addPhase(prj, next, { type: PhaseType.IdeaDevelopment, start: "2027-01-04", end: "2027-01-15" }, newId)));
   const gate = next.gates.find((g) => g.projectId === prj.id)!;
-  next = applyTo(next, must(addCriterion(gate, next.gateCriteria.filter((c) => c.gateId === gate.id), "Ready", newId)));
+  next = applyTo(next, must(addDeliverable(gate, next.gateCriteria.filter((c) => c.gateId === gate.id), { name: "Ready" }, newId)));
   const del = must(removeProject(prj, next));
   const order = del.removes!.map((r) => r.collection);
   assert.equal(order[order.length - 1], "projects");
@@ -91,27 +92,60 @@ test("deleting a project takes its subtasks and logged updates with it, children
   next = applyTo(next, must(addPhase(prj, next, { type: PhaseType.IdeaDevelopment, start: "2027-01-04", end: "2027-01-15" }, newId)));
   const phase = next.phases.find((p) => p.projectId === prj.id)!;
   const gate = next.gates.find((g) => g.projectId === prj.id)!;
-  next = applyTo(next, must(addCriterion(gate, next.gateCriteria.filter((c) => c.gateId === gate.id), "Ready", newId)));
+  next = applyTo(next, must(addDeliverable(gate, next.gateCriteria.filter((c) => c.gateId === gate.id), { name: "Ready" }, newId)));
   const crit = next.gateCriteria.find((x) => x.gateId === gate.id)!;
   next.acceptanceCriteria.push(
     { id: "sub-1", name: "Sub", requirementId: crit.id, sequence: 1, status: 0 },
     { id: "sub-2", name: "Tagged", requirementId: "elsewhere", phaseId: phase.id, sequence: 2, status: 0 }
   );
+  next.milestones.push({ id: "ms-1", name: "Mid", phaseId: phase.id, date: "2027-01-10" });
   next.comments.push(
     { id: "cm-1", name: "u", body: "b", targetType: CommentTarget.Requirement, targetId: crit.id, projectId: prj.id, createdOn: TODAY },
     { id: "cm-2", name: "u", body: "b", targetType: CommentTarget.Gate, targetId: "other-gate", projectId: "other-project", createdOn: TODAY }
   );
   const del = must(removeProject(prj, next, true));
   const ids = del.removes!.map((r) => r.id);
-  assert.ok(ids.includes("sub-1") && ids.includes("sub-2"), "subtasks of the Scope items and of the phase go too");
+  assert.ok(ids.includes("sub-1") && ids.includes("sub-2") && ids.includes("ms-1"), "subtasks and the phase's milestone go too");
   assert.ok(ids.includes("cm-1") && !ids.includes("cm-2"), "the project's updates go; another project's stay");
   const order = del.removes!.map((r) => r.collection);
   assert.ok(order.indexOf("acceptanceCriteria") < order.indexOf("gateCriteria"), "subtasks before their Scope items");
+  assert.ok(order.indexOf("milestones") < order.indexOf("phases"), "milestones before their phases");
   assert.ok(order.indexOf("comments") < order.indexOf("projects"), "updates before the project");
   assert.equal(order[order.length - 1], "projects");
   const after = applyTo(next, del);
   assert.ok(!after.acceptanceCriteria.some((s) => s.id === "sub-1" || s.id === "sub-2"));
+  assert.ok(!after.milestones.some((m) => m.id === "ms-1"));
   assert.ok(!after.comments.some((x) => x.id === "cm-1") && after.comments.some((x) => x.id === "cm-2"));
+});
+
+test("deleting a phase takes its gate, Scope items, subtasks, milestones and logged updates, children first", () => {
+  let next = applyTo(data, must(createProject({ name: "Cascade phase", galleryId: "gal-408", type: ProjectType.Traveller }, data, newId)));
+  const prj = next.projects.find((p) => p.name === "Cascade phase")!;
+  next = applyTo(next, must(addPhase(prj, next, { type: PhaseType.IdeaDevelopment, start: "2027-01-04", end: "2027-01-15" }, newId)));
+  const phase = next.phases.find((p) => p.projectId === prj.id)!;
+  const gate = next.gates.find((g) => g.projectId === prj.id)!;
+  next = applyTo(next, must(addDeliverable(gate, next.gateCriteria.filter((c) => c.gateId === gate.id), { name: "Ready" }, newId)));
+  const crit = next.gateCriteria.find((x) => x.gateId === gate.id)!;
+  next.acceptanceCriteria.push({ id: "sub-p1", name: "Sub", requirementId: crit.id, sequence: 1, status: 0 });
+  next.milestones.push({ id: "ms-p1", name: "Mid", phaseId: phase.id, date: "2027-01-10" });
+  next.comments.push(
+    { id: "cm-p1", name: "u", body: "b", targetType: CommentTarget.Requirement, targetId: crit.id, projectId: prj.id, createdOn: TODAY },
+    { id: "cm-p2", name: "u", body: "b", targetType: CommentTarget.Gate, targetId: gate.id, projectId: prj.id, createdOn: TODAY },
+    { id: "cm-p3", name: "u", body: "b", targetType: CommentTarget.Requirement, targetId: "other", projectId: "other-project", createdOn: TODAY }
+  );
+  const del = must(removePhase(phase, next));
+  const ids = del.removes!.map((r) => r.id);
+  assert.ok(ids.includes("sub-p1") && ids.includes("ms-p1") && ids.includes("cm-p1") && ids.includes("cm-p2"), "subtask, milestone and both updates go");
+  assert.ok(!ids.includes("cm-p3"), "another project's update stays");
+  const order = del.removes!.map((r) => r.collection);
+  assert.ok(order.indexOf("acceptanceCriteria") < order.indexOf("gateCriteria"), "subtasks before their Scope items");
+  assert.ok(order.indexOf("comments") < order.indexOf("gateCriteria"), "updates before the Scope items");
+  assert.ok(order.indexOf("milestones") < order.indexOf("phases"), "milestones before their phase");
+  assert.equal(order[order.length - 1], "phases");
+  const after = applyTo(next, del);
+  assert.ok(!after.phases.some((p) => p.id === phase.id) && !after.gates.some((g) => g.id === gate.id));
+  assert.ok(!after.milestones.some((m) => m.id === "ms-p1"));
+  assert.ok(!after.comments.some((c) => c.id === "cm-p1" || c.id === "cm-p2") && after.comments.some((c) => c.id === "cm-p3"));
 });
 
 test("add phase: missing type in canonical place with its gate; must fit; not before started work", () => {
@@ -196,27 +230,12 @@ test("phase durations: weeks are working weeks, months are calendar months rolle
   assert.equal(durationEnd("2027-01-04", {}), "2027-01-04", "no duration: the day itself");
 });
 
-test("remove phase and criteria edits respect the decision record", () => {
+test("remove phase respects the decision record; gate details save", () => {
   const passed = data.gates.find((g) => g.status === GateStatus.Passed)!;
   const ph = data.phases.find((p) => p.id === passed.phaseId)!;
   refused(removePhase({ ...ph, status: RecordStatus.NotStarted }, data), /has a decision/);
-  const crit = data.gateCriteria.filter((c) => c.gateId === passed.id);
-  refused(addCriterion(passed, crit, "Late addition", newId), /decided/);
-  refused(renameCriterion(passed, crit[0], crit, "x"), /decided/);
-  refused(removeCriterion(passed, crit[0]), /decided/);
 
   const open = data.gates.find((g) => g.status !== GateStatus.Passed && g.status !== GateStatus.Failed)!;
-  const oc = data.gateCriteria.filter((c) => c.gateId === open.id);
-  refused(addCriterion(open, oc, " ", newId), /Say what/);
-  if (oc[0]) refused(addCriterion(open, oc, oc[0].name.toUpperCase(), newId), /already has/);
-  const add = must(addCriterion(open, oc, "Accessibility review passed", newId));
-  assert.equal(add.creates[0].record.sequence, Math.max(0, ...oc.map((c) => c.sequence ?? 0)) + 1);
-  if (oc.length >= 2) {
-    const mv = must(moveCriterion(open, oc, oc[1].id, -1));
-    const seq = Object.fromEntries(mv.patches.map((p) => [p.id, p.set.sequence]));
-    assert.equal(seq[oc[1].id], 1);
-  }
-  assert.equal(must(removeCriterion(open, oc[0] ?? { id: "c", name: "c", gateId: open.id })).removes!.length, 1);
   const g = must(saveGateDetails(open, { name: open.name, forum: "Director's review" }));
   assert.deepEqual(g.patches[0].set, { forum: "Director's review" });
 });
@@ -314,16 +333,14 @@ test("assignments: Scope items go to someone on the project's team, or nobody", 
   ] };
   assert.deepEqual(assignableNames(d, gate.projectId), team, "the project's team, de-duplicated, A–Z");
 
-  const c1 = must(assignCriterion(gate, crit, team, "Ana Ruiz"));
+  const c1 = must(assignDeliverable(crit, team, "Ana Ruiz"));
   assert.deepEqual(c1.patches[0], { collection: "gateCriteria", id: crit.id, set: { assignee: "Ana Ruiz" }, prev: { assignee: crit.assignee } });
-  refused(assignCriterion(gate, crit, team, "Lee Chan"), /isn't on this project's team/);
+  refused(assignDeliverable(crit, team, "Lee Chan"), /Assign someone on this project's team/);
   const assigned = { ...crit, assignee: "Ana Ruiz" };
-  assert.equal(must(assignCriterion(gate, assigned, team, "Ana Ruiz")).patches.length, 0, "no change, no patch");
-  assert.deepEqual(must(assignCriterion(gate, assigned, team, "")).patches[0].set, { assignee: undefined }, "empty clears");
+  assert.equal(must(assignDeliverable(assigned, team, "Ana Ruiz")).patches.length, 0, "no change, no patch");
+  assert.deepEqual(must(assignDeliverable(assigned, team, "")).patches[0].set, { assignee: undefined }, "empty clears");
   // Someone who has since left the team can still be cleared from what they held.
-  assert.deepEqual(must(assignCriterion(gate, { ...crit, assignee: "Former Person" }, team, undefined)).patches[0].set, { assignee: undefined });
-  const passed = data.gates.find((g) => g.status === GateStatus.Passed)!;
-  refused(assignCriterion(passed, { id: "c", name: "x", gateId: passed.id }, team, "Ana Ruiz"), /decided|frozen|record/i);
+  assert.deepEqual(must(assignDeliverable({ ...crit, assignee: "Former Person" }, team, undefined)).patches[0].set, { assignee: undefined });
 });
 
 test("files: a project links to its SharePoint library, pasted from the browser and trimmed to the library", () => {

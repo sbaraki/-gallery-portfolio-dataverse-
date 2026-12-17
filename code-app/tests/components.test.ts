@@ -1,14 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BuildRoute, CheckStatus, CriterionStatus, DeliverableStatus, ExpenseStatus, GateDecisionValue, GateStatus, PhaseType } from "../src/domain/choices.ts";
+import { BuildRoute, CheckStatus, CommentTarget, CriterionStatus, DeliverableStatus, ExpenseStatus, GateDecisionValue, GateStatus, PhaseType } from "../src/domain/choices.ts";
 import {
   addDeliverable, addSubtask,
-  effectiveDueOf, estimatesByCategory, estimatesByYear, fourLayerSummary, isSubtaskFrozen, isWorkplanItemOpen,
+  effectiveDueOf, estimatesByCategory, estimatesByYear, fourLayerSummary, isWorkplanItemOpen,
   nextWorkplanCode, removeDeliverable, setDeliverableNotes, setDeliverableStatus, spendingFiscalYears, toggleSubtask, updateDeliverable, updateSubtask
 } from "../src/domain/components.ts";
 import { indexPortfolio, planProject } from "../src/domain/stageGate.ts";
 import { fiscalPlanOf } from "../src/domain/project.ts";
-import { addCriterion, updateCriterionDetails } from "../src/domain/setup.ts";
 import type { Expense, ExpenseLine, Gate, GateCriterion, Phase, Project } from "../src/domain/types.ts";
 
 const project: Project = {
@@ -29,13 +28,14 @@ const gates: Gate[] = [
 let seq = 0;
 const newId = (p: string) => `${p}-${++seq}`;
 
-test("addCriterion and updateCriterionDetails store optional ID, buildRoute, estimate, and targetFy", () => {
-  const out = addCriterion(gates[1], [], "Central vitrines", newId, {
+test("addDeliverable and updateDeliverable store optional ID, buildRoute, estimate, and targetFy", () => {
+  const out = addDeliverable(gates[1], [], {
+    name: "Central vitrines",
     code: "cr-01",
     buildRoute: BuildRoute.Vendor,
     estimate: 78000,
     targetFy: 2026
-  });
+  }, newId);
   assert.equal(out.ok, true);
   if (!out.ok) return;
   const rec = out.creates[0].record;
@@ -44,7 +44,7 @@ test("addCriterion and updateCriterionDetails store optional ID, buildRoute, est
   assert.equal(rec.estimate, 78000);
   assert.equal(rec.targetFy, 2026);
 
-  const edited = updateCriterionDetails(gates[1], rec as unknown as GateCriterion, [rec as unknown as GateCriterion], {
+  const edited = updateDeliverable(rec as unknown as GateCriterion, [rec as unknown as GateCriterion], {
     name: "Central vitrines",
     code: "CR-01",
     buildRoute: BuildRoute.Hybrid,
@@ -67,8 +67,8 @@ test("isWorkplanItemOpen reads the Scope status pill alone; retired requirement 
 
 test("fourLayerSummary sums Workplan estimates live by FY alongside Budget, Committed, and Spent", () => {
   const items: GateCriterion[] = [
-    { id: "c1", name: "Vitrines", gateId: "gt3", code: "CR-01", buildRoute: BuildRoute.Vendor, estimate: 90000, targetFy: 2026 },
-    { id: "c2", name: "AV wall", gateId: "gt3", code: "AV-01", buildRoute: BuildRoute.TBD, estimate: 60000, targetFy: 2027 }
+    { id: "c1", name: "Vitrines", gateId: "gt3", deliverableStatus: DeliverableStatus.Open, code: "CR-01", buildRoute: BuildRoute.Vendor, estimate: 90000, targetFy: 2026 },
+    { id: "c2", name: "AV wall", gateId: "gt3", deliverableStatus: DeliverableStatus.Open, code: "AV-01", buildRoute: BuildRoute.TBD, estimate: 60000, targetFy: 2027 }
   ];
   const expenses: Expense[] = [
     { id: "e1", name: "Vitrine PO", projectId: "p1", amount: 70000, status: ExpenseStatus.Approved, fiscalYear: 2026, criterionId: "c1" },
@@ -114,10 +114,10 @@ test("nextWorkplanCode auto-generates sequential IDs from project code or name",
 
 test("estimatesByCategory and estimatesByYear roll up Workplan estimates cleanly", () => {
   const items: GateCriterion[] = [
-    { id: "c1", name: "Casework", gateId: "gt3", estimate: 50000, targetFy: 2026, budgetLine: 100000001 },
-    { id: "c2", name: "Lighting", gateId: "gt3", estimate: 20000, targetFy: 2026, budgetLine: 100000000 },
-    { id: "c3", name: "AV", gateId: "gt3", estimate: 30000, targetFy: 2027, budgetLine: 100000002 },
-    { id: "c4", name: "Misc", gateId: "gt3", estimate: 5000 }
+    { id: "c1", name: "Casework", gateId: "gt3", deliverableStatus: DeliverableStatus.Open, estimate: 50000, targetFy: 2026, budgetLine: 100000001 },
+    { id: "c2", name: "Lighting", gateId: "gt3", deliverableStatus: DeliverableStatus.Open, estimate: 20000, targetFy: 2026, budgetLine: 100000000 },
+    { id: "c3", name: "AV", gateId: "gt3", deliverableStatus: DeliverableStatus.Open, estimate: 30000, targetFy: 2027, budgetLine: 100000002 },
+    { id: "c4", name: "Misc", gateId: "gt3", deliverableStatus: DeliverableStatus.Open, estimate: 5000 }
   ];
   const byCatAll = estimatesByCategory("p1", gates, items);
   assert.equal(byCatAll.total, 105000);
@@ -169,10 +169,27 @@ test("deliverables stay editable across passed gates and sync deliverableStatus 
 
   const rem = removeDeliverable(created, [
     { id: "s1", name: "Spec", requirementId: created.id, status: CheckStatus.Open }
+  ], [
+    { id: "cm1", name: "u", body: "b", targetType: CommentTarget.Requirement, targetId: created.id, projectId: "p1" },
+    { id: "cm2", name: "u", body: "b", targetType: CommentTarget.Gate, targetId: "gt1", projectId: "p1" }
   ]);
   assert.equal(rem.ok, true);
   if (!rem.ok) return;
-  assert.equal(rem.removes?.length, 2);
+  assert.deepEqual(rem.removes?.map((r) => r.collection), ["acceptanceCriteria", "comments", "gateCriteria"], "subtask, its logged update, then the Scope item — children first");
+});
+
+test("retired requirement rows (no Scope status) can't be edited or removed as Scope items", () => {
+  const legacy = { id: "leg1", name: "Old requirement", gateId: "gt3", status: CriterionStatus.Pending } as GateCriterion;
+  assert.equal(updateDeliverable(legacy, [legacy], { name: "Renamed" }).ok, false);
+  assert.equal(setDeliverableStatus(legacy, DeliverableStatus.Complete).ok, false);
+  assert.equal(removeDeliverable(legacy, []).ok, false);
+});
+
+test("money rollups skip retired requirement rows", () => {
+  const stamped = { id: "c1", name: "A", gateId: "gt3", deliverableStatus: DeliverableStatus.Open, estimate: 100, targetFy: 2027, budgetLine: 100000000 } as GateCriterion;
+  const legacy = { id: "c2", name: "B", gateId: "gt3", estimate: 999, targetFy: 2027, budgetLine: 100000000 } as GateCriterion;
+  assert.equal(estimatesByCategory("p1", gates, [stamped, legacy]).total, 100);
+  assert.equal(estimatesByYear("p1", gates, [stamped, legacy]).total, 100);
 });
 
 test("subtasks stay editable independent of gate decisions while providing phase context", () => {
@@ -183,8 +200,6 @@ test("subtasks stay editable independent of gate decisions while providing phase
 
   const sub1 = { id: "s1", name: "Refinement spec", requirementId: "d1", phaseId: "ph1", status: CheckStatus.Met };
   const sub2 = { id: "s2", name: "Final drawings", requirementId: "d1", phaseId: "ph2", status: CheckStatus.Open };
-  assert.equal(isSubtaskFrozen(sub1, gateByPhase), false);
-  assert.equal(isSubtaskFrozen(sub2, gateByPhase), false);
   assert.equal(toggleSubtask(sub1, gateByPhase).ok, true);
   assert.equal(toggleSubtask(sub2, gateByPhase).ok, true);
   assert.equal(addSubtask(del, [], { name: "Follow-up task", phaseId: "ph1" }, (p) => p, gateByPhase).ok, true);

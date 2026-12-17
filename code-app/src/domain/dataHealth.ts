@@ -150,7 +150,9 @@ export function weeklyHygiene(data: Portfolio, programmes: Programme[], today: I
   }
   for (const s of data.acceptanceCriteria) {
     const parent = critById.get(s.requirementId);
-    const g = parent ? gateById.get(parent.gateId) : undefined;
+    // Subtasks of retired requirement rows are not counted, matching assignments().
+    if (!parent || parent.deliverableStatus === undefined) continue;
+    const g = gateById.get(parent.gateId);
     if (g && !isSubtaskDone(s) && !s.assignee?.trim()) bumpUnassigned(g.projectId);
   }
   for (const r of data.raidItems) {

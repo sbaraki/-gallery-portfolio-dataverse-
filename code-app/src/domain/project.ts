@@ -94,7 +94,7 @@ export function saveRaid(existing: RaidItem | undefined, projectId: string, inpu
   return { ok: true, patches: [{ collection: "raidItems", id: existing.id, set, prev }], creates: [], summary: [`Saved “${fields.name}”.`] };
 }
 
-/** Checklist items on a project's gates, ordered by phase sequence then checklist sequence (for linking a log item). */
+/** Scope items on a project's gates, ordered by phase sequence then item sequence (for linking a log item or request). Retired requirement rows are not offered. */
 export function projectChecklistOptions(data: Portfolio, projectId: string): { id: string; label: string }[] {
   const phaseSeq = new Map(data.phases.filter((p) => p.projectId === projectId).map((p) => [p.id, p.sequence ?? 999]));
   const gates = data.gates
@@ -103,7 +103,7 @@ export function projectChecklistOptions(data: Portfolio, projectId: string): { i
   const out: { id: string; label: string }[] = [];
   for (const g of gates) {
     const gn = gateName(g);
-    for (const c of sortCriteria(data.gateCriteria.filter((x) => x.gateId === g.id))) {
+    for (const c of sortCriteria(data.gateCriteria.filter((x) => x.gateId === g.id && x.deliverableStatus !== undefined))) {
       out.push({ id: c.id, label: `${c.name} (${gn})` });
     }
   }

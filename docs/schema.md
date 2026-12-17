@@ -12,8 +12,8 @@ erDiagram
     muse_project ||--o{ muse_gate : "governed by"
     muse_phase |o--o| muse_gate : "closed by"
     muse_phase ||--o{ muse_milestone : "checkpoints"
-    muse_gate ||--o{ muse_gatecriterion : "requires"
-    muse_gatecriterion ||--o{ muse_requirementcriterion : "checklist"
+    muse_gate ||--o{ muse_gatecriterion : "has Scope"
+    muse_gatecriterion ||--o{ muse_requirementcriterion : "has subtasks"
     muse_gate ||--o{ muse_gatedecisionlog : "decision trail"
     muse_project ||--o{ muse_raiditem : "logs"
     muse_project ||--o{ muse_expense : "spends against"
@@ -124,8 +124,8 @@ opening milestone gate. A deinstall after the run can never threaten the opening
 | muse_label | String (10) | Gate lane label: G1… G4 |
 | muse_scheduledate | Date only | Decision due. Defines the end of its phase (`muse_end` reacts to match); moving a gate later pushes later phases forward |
 | muse_gatestatus | Choice | Upcoming / In review / Passed / Failed |
-| muse_readiness | Whole number | 0-100, drives the gate chip fill |
-| muse_gatedecision | Choice | Approved / Conditional go / Hold / Recycle. A decision is never dated after today; a passed gate can't be held or sent back while a later gate has been decided |
+| muse_readiness | Whole number | 0-100. Legacy: the column is retained in the schema, but nothing reads it — no rule or screen uses it |
+| muse_gatedecision | Choice | Approved / Conditional go / Hold / Recycle. A decision is never dated after today; any gate can be decided in any order |
 | muse_decisiondate | Date only | |
 | muse_decisionby | String (200) | e.g. "Aug 12, 2026 · Exhibitions committee" |
 | muse_forum | String (200) | Approver (shown as "Approver" in the app) |
@@ -150,17 +150,17 @@ Rules: `code-app/src/domain/components.ts`.
 | muse_sequence | Whole number | Display order |
 | muse_criterionstatus | Choice | Legacy requirement status (Pending / Met / Not met / Waived; Submitted is legacy). Retired rows carry it; Scope items are read by `muse_deliverablestatus` instead |
 | muse_deliverablestatus | Choice | Scope status: Open / In Progress / Ready for Review / Ready for Production / Complete — the source of truth for a Scope item |
-| muse_description | Memo | What the requirement is |
+| muse_description | Memo | The Scope item's notes: what the work is, in a sentence or two |
 | muse_documenturl | String (1000) | Reference link to an output of the work (normally in the project's SharePoint library); no approval tied to it |
 | muse_submittedon / muse_submittedby | Date only / String (200) | Legacy (the old submit step); cleared when such a row moves on |
-| muse_reviewedon / muse_reviewedby | Date only / String (200) | Who confirmed it met (or waived it), and when |
-| muse_evidence | Memo | Shown as **Review note**: why it was waived or marked incomplete |
-| muse_assignee | String (100) | The project team member responsible for meeting it (display name; the app's picker lists the project's team). Can only be changed while the gate is undecided |
+| muse_reviewedon / muse_reviewedby | Date only / String (200) | Stamped when a Scope item is marked Complete (who and when); cleared when it leaves Complete |
+| muse_evidence | Memo | Legacy (retired rows): the old review note — why a row was waived or marked incomplete; no longer written or shown |
+| muse_assignee | String (100) | The project team member responsible for the Scope item (display name; the app's picker lists the project's team). Admins assign; editable regardless of the gate's decision — never frozen |
 | muse_duedate | Date only | Optional target date; dated items appear as checkpoints on the phase timeline bar |
 | muse_category | String (60) | Optional free-text label chosen by the planner (e.g. Document, Meeting, Review, Action) |
-| muse_waitingonexternal | Boolean | True when this gate requirement is waiting on an external party (admin-only while open) |
+| muse_waitingonexternal | Boolean | True when this Scope item is waiting on an external party (admin-only) |
 
-Members have Write on this table (they set Scope status, edit notes and links, and assign); adding and removing Scope items is admin-only, enforced in
+Members have Write on this table (they set Scope status, edit notes and links); adding, removing and assigning Scope items is admin-only, enforced in
 the app (`domain/access.ts` scopes a member's change to their projects).
 
 ### muse_requirementcriterion — a subtask under a Scope item
@@ -256,24 +256,24 @@ predates them still loads, and writes leave them out (`TABLES.expenses.optional`
 | muse_fiscalyear | Whole number | The fiscal year the expense counts in (2026 = FY 2026-27). Defaults from the date incurred and can differ from the request's year (an accrual); required on new expenses |
 
 Fiscal years on costs: a cost without a recorded year counts in the year of its date (`requestYear` / `lineYear` in
-`code-app/src/domain/project.ts`). The Portfolio's fiscal-year view adds up costs by these years
-(`fiscalYearMoney` in `code-app/src/domain/scope.ts`). Both columns are optional to the app, like the approval columns.
+`code-app/src/domain/project.ts`). The Spending tab's fiscal-year view adds up costs by these years
+(`fourLayerSummary` in `code-app/src/domain/components.ts`). Both columns are optional to the app, like the approval columns.
 
 Spending terms: `muse_expense.amount` is the **commitment** an admin approves; the team logs
 expenses (`muse_expenseline`) only against approved requests, and every roll-up measures
 **spent of committed** (request → project → gallery → portfolio).
 
 ### muse_milestone — a dated checkpoint inside a phase (parked)
-Retired in the code app (dated gate requirements on `muse_gatecriterion` are the single source of truth for phase checkpoints). Kept in `schema/model.json` as **parked** so managed-solution upgrades never perform destructive table drops.
+Retired in the code app (dated Scope items on `muse_gatecriterion` are the single source of truth for phase checkpoints). Kept in `schema/model.json` as **parked** so managed-solution upgrades never perform destructive table drops.
 
 ### muse_comment — item update log
-Append-only dated updates on project log (RAID) items (`muse_targettype = 100000003`), ordered newest first in the RAID inspector. Members and admins can log updates on their projects; admins can delete them, and deleting a RAID item removes its updates.
+Append-only dated updates on project work items — RAID log items, Scope items, spending requests and gates — ordered newest first. Members and admins can log updates on their projects; admins can delete them, and deleting the target item removes its updates.
 | Column | Type | Notes |
 |---|---|---|
 | muse_name | String (200) | First line summary of the update |
 | muse_body | Memo (4000) | Update text |
-| muse_targettype | Choice (muse_commenttarget) | Item kind (`100000003` = RAID; other options reserved) |
-| muse_targetid | String (100) | Target item ID (`muse_raiditem` id) |
+| muse_targettype | Choice (muse_commenttarget) | Item kind: Gate (100000000) · Scope item (100000001, labelled "Requirement") · Milestone (100000002) · RAID log item (100000003) · Spending request (100000004) |
+| muse_targetid | String (100) | Target item ID (e.g. a `muse_raiditem` or `muse_gatecriterion` id) |
 | muse_projectid | Lookup → muse_project | Required, cascade delete |
 | muse_author | String (200) | Author display name |
 | muse_authorid | String (100) | Author Dataverse user ID |
@@ -335,18 +335,19 @@ column and any data in it; the next release then removes it from PROD.
 | muse_paymentmethod | PO (100000000) · P-Card (100000001) |
 | muse_approvalrecordstatus | Pending (100000000) · Saved (100000001) · Emailed (100000002) · Failed (100000003) |
 | muse_criterionstatus | Pending (100000000, shown "Open") · Met (100000001, shown "Complete") · Not met (100000002, shown "Incomplete") · Waived (100000003) · Submitted (100000004) |
-| muse_checkstatus (Checklist status) | Open (100000000) · Met (100000001, shown "Complete") · Not met (100000002, shown "Incomplete") · Not applicable (100000003) |
+| muse_deliverablestatus | Open (100000000) · In Progress (100000001) · Ready for Review (877640001) · Ready for Production (100000002) · Complete (100000003) |
+| muse_checkstatus (Subtask status) | Open (100000000) · Met (100000001, shown "Complete") · Not met (100000002, shown "Incomplete") · Not applicable (100000003) |
 | muse_projecttype | Traveller (100000000, was "Exhibition") · Permanent (100000001) · Capital (100000002) · Other (100000003) |
 | muse_phasetype | Idea development (100000000) · Content development (100000001) · Design development (100000002) · Implementation (100000003) · Deinstall (100000004) |
 | muse_keydatetype | Closure (100000000, retired — reads as Non-working day) · Holiday (100000001, shown "Non-working day") · Special event (100000002, shown "Key date") · Other (100000003, retired — reads as Key date) |
 
-All choice values start at 100000000 (the safe custom range, above Microsoft's reserved 0-segment) so seeded integer values are stable across environments.
+All choice values start at 100000000 (the safe custom range, above Microsoft's reserved 0-segment) — except a few legacy values in the 877640000+ range (ram2_role; Ready for Review) — so seeded integer values are stable across environments.
 
 ## Design rationale: concept → tables
 
 - **Timeline rows (Site / Gallery / Project)** map 1:1 to the three hierarchy tables; each carries the same status, dates, progress and baseline columns the timeline renders.
 - **The operating model** is expressed in the data: exhibition and permanent projects share the site → gallery → project spine; development phases and gates are re-parented to projects (`muse_project_phases`, `muse_project_gates`) so each project owns its own stage-gate ladder, while the public run (or a permanent's opening milestone) lives on the project itself. Deinstall is a phase like the others — the run isn't.
-- **The gate lane** became `muse_gate`, parented to projects, with label, readiness, status, decision and criteria mirroring the concept's gate chips and decision dialog. A permanent project's last gate **is** its opening milestone.
+- **The gate lane** became `muse_gate`, parented to projects, with label, status, decision and the Scope under it mirroring the concept's gate chips and decision dialog — Scope is context beside the gate, never an input to its decision. A permanent project's last gate **is** its opening milestone.
 - **The project page's RAID log** became `muse_raiditem` with the concept's four types and priority chips.
 - **The budget card and approval flow** became `muse_budgetapproved` on the project plus `muse_expense` (status, approval step and the logged decision on `muse_decisiondate`/`muse_decisionby`) and `muse_expenseline` for the team's expenses against an approved request.
 - **User lookups** (gate owner, RAID owner, requested by) are optional systemuser references, NoCascade, so staff changes never disturb delivery records.

@@ -20,7 +20,7 @@ https://apps.powerapps.com/play/e/eb1ba2eb-9ee4-ee06-8a79-73af45594df5/app/49163
 Rules: every mutating script targets **DEV only** — `deploy-schema.ps1`, `seed-data.ps1` and
 `reset-schema.ps1` resolve `-Env dev|prod|<url>` (default `dev`) through `scripts/env.ps1` and
 **refuse a PROD target** (they also refuse to run while the active auth profile is PROD);
-`reset-schema.ps1` is destructive and has no PROD path at all. `verify-env.ps1` is read-only and may
+`reset-schema.ps1` is destructive and has no PROD path at all. `remove-requirements.ps1` is likewise DEV-only and destructive: it deletes the retired legacy `muse_gatecriterion` rows (those with no Scope status) and their children — run `.\scripts\remove-requirements.ps1 -WhatIf` first to see the counts, then again without `-WhatIf` to execute. `verify-env.ps1` is read-only and may
 target PROD only with an explicit `-AllowProduction` flag. Before any environment operation, confirm
 the target and caller with `dataverse auth who` + a `WhoAmI` call. PROD changes go through ALM — see
 [`alm/README.md`](../alm/README.md) for settings, ledgers and the release flow.
@@ -85,7 +85,7 @@ cd gallery-portfolio-dataverse
 What the deploy does:
 
 1. Picks the transport: browser bridge when `GP_BRIDGE_TOKEN` is set, else installs the Dataverse CLI if missing and creates an auth profile (only when `-EnvironmentUrl` is passed) or uses the active one.
-2. `node scripts/generate-schema.mjs` compiles `schema/model.json` into Web API operations (12 choices, an insert and a relabel step per choice option, 13 tables, 73 columns, 15 relationships, 1 publish — 216 operations with the current model; an option added to or relabelled in an existing choice reaches it this way). Column operations let additive columns reach tables that already exist; each skips when present.
+2. `node scripts/generate-schema.mjs` compiles `schema/model.json` into Web API operations (19 choices, an insert and a relabel step per choice option, 19 tables, 138 columns, 24 relationships plus 1 retired-relationship removal, 1 publish — 394 operations with the current model; an option added to or relabelled in an existing choice reaches it this way). Column operations let additive columns reach tables that already exist; each skips when present.
 3. Each operation is checked first (GET); existing definitions are skipped, so the script is safe to re-run.
 4. Publishes all customizations at the end.
 5. Packages everything into the **`dataverse-pmo` solution** (`scripts/ensure-solution.ps1`, phases run around the deploy): ensures publisher `muse` and the unmanaged solution exist, then adds every choice, table, column and relationship to the solution via `AddSolutionComponent`. This keeps the schema — and later the code app and flows — in their own solution, separate from any other app in the environment, and exportable for ALM.
@@ -103,13 +103,13 @@ After deploy + seed, run the step-by-step verifier (one PASS/FAIL per check; exi
 .\scripts\verify-env.ps1 -ExpectOrgId 05e099db-27d9-f111-84db-6045bd5bd6f2   # pin DEV by WhoAmI OrganizationId
 ```
 
-It checks: transport (bridge or CLI), active auth profile, environment reachability (WhoAmI, optionally pinned to an expected OrganizationId), publisher `muse`, the `dataverse-pmo` solution and its component count, all 13 tables, all 12 choices with option counts, and per-table seed record counts against `data/seed.json`. Tables/choices are read from `schema/model.json`, so the checks stay correct as the model evolves.
+It checks: transport (bridge or CLI), active auth profile, environment reachability (WhoAmI, optionally pinned to an expected OrganizationId), publisher `muse`, the `dataverse-pmo` solution and its component count, all 19 tables, all 19 choices with option counts, and per-table seed record counts against `data/seed.json`. Tables/choices are read from `schema/model.json`, so the checks stay correct as the model evolves.
 
 ## Verify in the maker portal
 
 1. Sign in to [make.powerapps.com](https://make.powerapps.com), select the DEV environment (bottom right).
-2. **Solutions**: **dataverse-pmo** exists (unmanaged) with the 13 tables, 12 choices and 15 relationships as components — your other apps/solutions are untouched. (Publisher `muse` is created for the `muse_` schema prefix.)
-3. **Tables**: Sites, Galleries, Projects, Phases, Gates, Gate Criteria, Gate Decision Logs, RAID Items, Expenses, Expense Lines.
+2. **Solutions**: **dataverse-pmo** exists (unmanaged) with the 19 tables, 19 choices and 24 relationships as components — your other apps/solutions are untouched. (Publisher `muse` is created for the `muse_` schema prefix.)
+3. **Tables**: Sites, Galleries, Projects, Phases, Gates, Scope Items, Gate Decision Logs, RAID Items, Expenses, Expense Lines.
 4. Open **Galleries**: 6 records, each with a Site lookup populated.
 5. Open **Gates**: 24 records, each bound to its project (and phase), with status chips.
 6. **Projects** carry the run: type, opening (and closing for exhibitions); expenses and lines are seeded with the approval trail.
@@ -117,7 +117,7 @@ It checks: transport (bridge or CLI), active auth profile, environment reachabil
 ## Reset (DEV only)
 
 ```powershell
-.\scripts\reset-schema.ps1   # deletes all 13 tables, the 12 choices, then publishes
+.\scripts\reset-schema.ps1   # deletes all 19 tables, the 19 choices, then publishes
 ```
 
 Then redeploy and reseed with the scripts above. This deletes all data in these tables.

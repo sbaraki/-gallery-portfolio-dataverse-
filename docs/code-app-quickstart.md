@@ -28,14 +28,14 @@ path to rebuild it in a fresh environment (or republish after a DEV reset). The 
 3. `npm install && npm run build` — type-checks and builds `./dist` with Vite (React + TypeScript +
    Fluent UI, the `@microsoft/power-apps` SDK bundled). See `code-app/README.md`.
 4. Wire Dataverse as **native Dataverse** data sources: `npm run wire` (`scripts/wire-dataverse.mjs`)
-   writes `databaseReferences["default.cds"]` for all 10 entity sets from `schema/model.json` and
+   writes `databaseReferences["default.cds"]` for all 19 entity sets from `schema/model.json` and
    leaves `connectionReferences` empty — the same result as
    `pa app add data-source --connector dataverse --table <t>`. Native Dataverse needs no connection
    or connection reference: it reads the app's own environment as the signed-in user (ALM-portable).
    Don't route Dataverse through a `shared_commondataservice` connection reference — with that
    wiring the player's consent dialog left *Allow* disabled. (The `ram2_dataverse` connection
    reference can stay in the solution for flows.)
-5. The app reads and writes all 12 muse_ tables as the signed-in user: schedules, gate criteria and
+5. The app reads and writes all 17 muse_ tables as the signed-in user: schedules, gate criteria and
    decisions from the roadmap (see `code-app/README.md`). Users need a security
    role with **Create, Read, Write, Delete** on the muse_ tables (and Append / Append To for the
    lookups); a role with read only gets a clear "access denied" toast and the change is rolled back.
@@ -60,7 +60,7 @@ path to rebuild it in a fresh environment (or republish after a DEV reset). The 
 
 - `pac code list` shows **Exhibitions Roadmap**
 - make.powerapps.com → DEV → **Solutions** → **dataverse-pmo**: the code app is listed as a component
-  alongside the 13 tables / 12 choices / 15 relationships.
+  alongside the 19 tables / 19 choices / 24 relationships.
 - `.\scripts\verify-env.ps1` still passes (schema checks are unchanged).
 - **Apps** → play **Exhibitions Roadmap**; sign in; the Gantt renders the seeded locations, galleries,
   projects and gate chips, with the app's slim section bar at the top (the purple Power Apps header is hidden).

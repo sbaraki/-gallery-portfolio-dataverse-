@@ -9,7 +9,7 @@ For setup, Entra security groups, and environment administration, see [`docs/sec
 ## The Three Tiers at a Glance
 
 - **System Customizer** *(App owner / master scheduler)* — Owns **institutional setup** and the **shared master schedule**, plus full Admin & Member capabilities and the **Role Preview** menu.
-- **Admin** *(`EXHIBITIONS ROADMAP ADMIN` + `App Opener`)* — Runs **day-to-day portfolio governance** (gate decisions, checklists, team staffing, spending approvals, budget forecasts, project log) across all projects, without risking accidental edits to institutional setup or the master schedule.
+- **Admin** *(`EXHIBITIONS ROADMAP ADMIN` + `App Opener`)* — Runs **day-to-day portfolio governance** (gate decisions, Scope items, team staffing, spending approvals, budget forecasts, project log) across all projects, without risking accidental edits to institutional setup or the master schedule.
 - **Member** *(`EXHIBITIONS ROADMAP MEMBER` + `App Opener`)* — Sees the **full institutional roadmap** (unassigned projects appear dimmed and open as a compact read-only Exhibition Card); does hands-on project work **only on projects they are assigned to**, and can never delete shared records.
 
 ---
@@ -34,10 +34,11 @@ For setup, Entra security groups, and environment administration, see [`docs/sec
 | Phases (`muse_phase`) — Add, Edit, Move, Remove, Sub-phases, Baselines | **Full** | Read | Read |
 | Gates (`muse_gate`) — Add, Rename, Reschedule, Remove | **Full** | Read *(decisions only)* | Read |
 | Milestones (`muse_milestone`) | **Full** | Create / Edit / Delete | Assigned projects *(no delete)* |
-| **Gates & Checklists** | | | |
+| **Gates & Scope** | | | |
 | Record / change Gate decisions (`muse_gate` decision fields + `muse_gatedecision`) | **Full** | **Full** | Read |
-| Phase checklist items (`muse_gatecriterion`) — Add, Edit, Waive, Mark met/incomplete, Reorder, Delete | **Full** | **Full** | Read |
-| Phase checklist reference links (`documentUrl`) | **Full** | **Full** | **Assigned projects only** |
+| Scope items (`muse_gatecriterion`) — Add, Edit, Reorder, Delete; set status, notes | **Full** | **Full** | **Assigned projects only**: set status, notes (admins assign) |
+| Scope item reference links (`documentUrl`) | **Full** | **Full** | **Assigned projects only** |
+| Scope subtasks (`muse_requirementcriterion`) — Add, Tick, Edit, Assign | **Full** | **Full** | **Assigned projects only** (no delete) |
 | **Team & Staffing** | | | |
 | Add / Remove project members & set museum roles (`muse_projectmember`) | **Full** | **Full** | Read |
 | **Spending & Budgets** | | | |

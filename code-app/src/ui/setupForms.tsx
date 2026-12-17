@@ -3,7 +3,7 @@
 import { suggestCode, cleanCode } from "../domain/project.ts";
 import {
   Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar,
-  MessageBarBody, Option, OptionGroup, Textarea
+  MessageBarBody, Option, OptionGroup
 } from "@fluentui/react-components";
 import { useMemo, useRef, useState } from "react";
 import { DEFAULT_SITE_COLOUR } from "../domain/brand.ts";
@@ -394,7 +394,7 @@ export function EditPhaseForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
   );
 }
 
-/** Unified Stage edit form: edits both the phase (name, dates, status) and its closing gate (name, due, approver, note) in one save. */
+/** Unified Stage edit form: edits both the phase (name, dates, status) and its closing gate (name, due, approver) in one save. */
 export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan: PhasePlan; onCancel(): void; inline?: boolean }) {
   const { data } = ctx;
   const ph = plan.phase;
@@ -408,7 +408,6 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
   const [gateTitleVal, setGateTitleVal] = useState(g?.name ?? "");
   const [due, setDue] = useState(g?.due ?? "");
   const [forum, setForum] = useState(g?.forum ?? "");
-  const [note, setNote] = useState(g?.criteriaNote ?? "");
   const [allowOverlap, setAllowOverlap] = useState(plan.fastTracked);
   const [tried, setTried] = useState(false);
   useReturnFocus();
@@ -431,12 +430,12 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
     renamePhase(ph, phaseName),
     scheduleOut,
     status !== ph.status && status !== undefined ? setPhaseStatus(plan, status) : { ok: true, patches: [], creates: [], summary: [] },
-    g ? saveGateDetails(g, { name: gateTitleVal, forum, criteriaNote: note }) : { ok: true, patches: [], creates: [], summary: [] }
+    g ? saveGateDetails(g, { name: gateTitleVal, forum }) : { ok: true, patches: [], creates: [], summary: [] }
   );
   const pushes = out.ok ? out.summary.filter((x) => / moves /.test(x)) : [];
   const save = useFormSave(onCancel);
   const dirty = phaseName !== ph.name || start !== (ph.start ?? "") || end !== (ph.end ?? "") || status !== ph.status
-    || (!!g && (gateTitleVal !== g.name || due !== (g.due ?? "") || forum !== (g.forum ?? "") || note !== (g.criteriaNote ?? "")));
+    || (!!g && (gateTitleVal !== g.name || due !== (g.due ?? "") || forum !== (g.forum ?? "")));
   return (
     <FormModal title={`Edit ${ph.name}`} inline={inline} onCancel={onCancel} dirty={dirty} busy={save.saving}
       actions={<Button appearance="primary" type="submit" disabled={save.saving}>Save</Button>}
@@ -474,7 +473,6 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
             </Field>
             <Field label="Approver"><Input value={forum} onChange={(_, d) => setForum(d.value)} /></Field>
           </div>
-          <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" /></Field>
         </>
       )}
       {pushes.length > 0 && <MessageBar intent="info" layout="multiline"><MessageBarBody><b>Also moves:</b>{pushes.map((x) => <div key={x}>{x}</div>)}</MessageBarBody></MessageBar>}

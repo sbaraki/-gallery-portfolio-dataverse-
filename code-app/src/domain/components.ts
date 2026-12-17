@@ -4,11 +4,11 @@
  * Pure, unit-tested (tests/components.test.ts).
  */
 import {
-  CheckStatus, CriterionStatus, DELIVERABLE_STATUS_LABEL, DeliverableStatus,
+  CheckStatus, CommentTarget, CriterionStatus, DELIVERABLE_STATUS_LABEL, DeliverableStatus,
   deliverableStatusOf, ExpenseStatus
 } from "./choices.ts";
 import { fiscalLabel, isFiscalYear, isISODay } from "./dates.ts";
-import type { AcceptanceCriterion, Actor, Expense, ExpenseLine, Gate, GateCriterion, ISODay, Project } from "./types.ts";
+import type { AcceptanceCriterion, Actor, Comment, Expense, ExpenseLine, Gate, GateCriterion, ISODay, Project } from "./types.ts";
 import { isAwaiting, lineYear, requestYear, type FiscalPlan } from "./project.ts";
 import { type NewRecord, type Outcome, type Patch, type Removal } from "./stageGate.ts";
 
@@ -62,16 +62,9 @@ export function effectiveDueOf(
   return { date: deliverable.due, source: "target" };
 }
 
-/** Gates are independent management decisions: subtasks are never frozen by gate decisions. */
-export function isSubtaskFrozen(
-  _subtask: Pick<AcceptanceCriterion, "phaseId" | "status">,
-  _gateByPhase?: ReadonlyMap<string, Gate>
-): boolean {
-  return false;
-}
-
 /** Move a Scope deliverable to a lifecycle status (Open / In Progress / Ready for Review / Ready for Production / Complete). Never frozen by gates. */
 export function setDeliverableStatus(c: GateCriterion, nextStatus: number, who?: Actor): Outcome {
+  if (c.deliverableStatus === undefined) return no("This requirement row is retired; it can't be edited as a Scope item.");
   if (!(nextStatus in DELIVERABLE_STATUS_LABEL)) return no("Pick a valid status.");
   const cur = deliverableStatusOf(c);
   if (cur === nextStatus && c.deliverableStatus === nextStatus) return ok([], []);
@@ -166,6 +159,7 @@ export function updateDeliverable(
   existingInProject: readonly GateCriterion[],
   input: DeliverableInput
 ): Outcome {
+  if (c.deliverableStatus === undefined) return no("This requirement row is retired; it can't be edited as a Scope item.");
   const n = input.name.trim();
   if (!n) return no("A scope item needs a title.");
   if (existingInProject.some((x) => x.id !== c.id && x.name.trim().toLowerCase() === n.toLowerCase())) {
@@ -245,10 +239,12 @@ export function setDeliverableNotes(c: GateCriterion, notes: string): Outcome {
   );
 }
 
-/** Remove a Deliverable and its subtasks. */
-export function removeDeliverable(c: GateCriterion, subtasks: readonly AcceptanceCriterion[]): Outcome {
+/** Remove a Deliverable, its subtasks and their logged updates (children first). */
+export function removeDeliverable(c: GateCriterion, subtasks: readonly AcceptanceCriterion[], comments: readonly Comment[] = []): Outcome {
+  if (c.deliverableStatus === undefined) return no("This requirement row is retired; it can't be edited as a Scope item.");
   const removes: Removal[] = [
     ...subtasks.filter((s) => s.requirementId === c.id).map((s) => ({ collection: "acceptanceCriteria" as const, id: s.id })),
+    ...comments.filter((x) => x.targetType === CommentTarget.Requirement && x.targetId === c.id).map((x) => ({ collection: "comments" as const, id: x.id })),
     { collection: "gateCriteria", id: c.id }
   ];
   return ok([], [`${c.name} removed from Scope.`], [], removes);
@@ -386,7 +382,7 @@ export function fourLayerSummary(
 
   let estimate = 0;
   for (const c of gateCriteria) {
-    if (!gateIds.has(c.gateId) || c.estimate === undefined) continue;
+    if (!gateIds.has(c.gateId) || c.deliverableStatus === undefined || c.estimate === undefined) continue;
     if (fy !== undefined && c.targetFy !== fy) continue;
     estimate = roundCents(estimate + c.estimate);
   }
@@ -441,7 +437,7 @@ export function estimatesByCategory(
   let uncategorized = 0;
   let total = 0;
   for (const c of gateCriteria) {
-    if (!gateIds.has(c.gateId) || c.estimate === undefined) continue;
+    if (!gateIds.has(c.gateId) || c.deliverableStatus === undefined || c.estimate === undefined) continue;
     if (fy !== undefined && c.targetFy !== fy) continue;
     total = roundCents(total + c.estimate);
     if (c.budgetLine !== undefined) {
@@ -464,7 +460,7 @@ export function estimatesByYear(
   let unscheduled = 0;
   let total = 0;
   for (const c of gateCriteria) {
-    if (!gateIds.has(c.gateId) || c.estimate === undefined) continue;
+    if (!gateIds.has(c.gateId) || c.deliverableStatus === undefined || c.estimate === undefined) continue;
     total = roundCents(total + c.estimate);
     if (c.targetFy !== undefined) {
       byYear[c.targetFy] = roundCents((byYear[c.targetFy] ?? 0) + c.estimate);
@@ -485,7 +481,7 @@ export function spendingFiscalYears(
   const gateIds = new Set(gates.filter((g) => g.projectId === projectId).map((g) => g.id));
   const set = new Set<number>([2026, 2027, ...fiscalPlan.years]);
   for (const c of gateCriteria) {
-    if (gateIds.has(c.gateId) && isFiscalYear(c.targetFy)) set.add(c.targetFy);
+    if (gateIds.has(c.gateId) && c.deliverableStatus !== undefined && isFiscalYear(c.targetFy)) set.add(c.targetFy);
   }
   return [...set].sort((a, b) => a - b);
 }

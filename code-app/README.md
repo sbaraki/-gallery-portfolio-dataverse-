@@ -2,21 +2,22 @@
 
 The app on Power Platform, in the **`dataversepmo`** solution ("dataverse-pmo") in DEV. React 19 + TypeScript +
 Fluent UI 9, built with Vite. Home is the **Roadmap**: galleries run through stage-gated phases to their public run,
-and every gate shows what holds it. Product decisions and the direction (roadmap home → project detail → portfolio
+and each gate is an independent management decision — the Scope under it is context beside it, never an input to it. Product decisions and the direction (roadmap home → project detail → portfolio
 rollups, notifications) are in [`../docs/app-strategy.md`](../docs/app-strategy.md).
 
 | Path | Role |
 |---|---|
-| `src/domain/stageGate.ts` | The stage-gate rules: gate assessment (criteria → readiness, blockers, verdict), programme plan (locks, forecasts, push-forward slips, opening risk), and the edits (reschedule with cascade, phase status, record decision, criterion status) — each returns patches with undo data or a refusal with a reason. Pure; `tests/stageGate.test.ts`. |
-| `src/domain/setup.ts` | Setup rules: draft a phase plan (back from opening, fitted to a start, or forward), check it, create a project with its phases, gates (G1–G4 by phase type, on the phase's last day) and starting criteria; edit project details; add / rename / remove phases; gate details; add / reword / reorder / remove criteria; set the baseline; sites and galleries. Deletes only records with no history (no decision, approved spending or started work). Pure; `tests/setup.test.ts`. |
+| `src/domain/stageGate.ts` | The stage-gate rules: gate assessment (state and verdict, from the record and its decision trail alone — Scope is never an input), programme plan (locks, forecasts, push-forward slips, opening risk), and the edits (reschedule with cascade, gate date, phase status, record decision) — each returns patches with undo data or a refusal with a reason. Pure; `tests/stageGate.test.ts`. |
+| `src/domain/setup.ts` | Setup rules: create a project (the record only — its phases, gates and Scope are added on the Plan tab); edit project details; add / rename / remove phases and sub-phases; add gates and edit gate details; set the baseline; sites, galleries and key dates. Deletes only records with no history (no decision, approved spending or started work). Pure; `tests/setup.test.ts`. |
+| `src/domain/components.ts` | Scope items and subtasks: add / edit / remove Scope items, set their status, notes, reference links and assignee; add / tick / edit / remove subtasks; the fiscal-year money summary (`fourLayerSummary`). Pure; `tests/components.test.ts`. |
 | `src/domain/project.ts` | Project rules: RAID alerts and edits (closing needs a resolution), spending (Committed / In approval / Remaining), the spending decision actions (draft / approve / return); approved requests locked, schedule and budget health. Pure; `tests/project.test.ts`. |
 | `src/domain/emailApproval.ts` | The emailed approval route: the PM vets the request and drafts the "FOR APPROVAL" email (the app downloads the .eml; the PM sends it from Outlook), then records the EO's answer by attaching it, and the requester is emailed the decision. Pure; `tests/emailApproval.test.ts`, `tests/emailRun.test.ts`. |
 | `src/domain/roadmap.ts` | Rows (location → gallery → phases, run, projects), filters, the time scale. Pure. |
 | `src/domain/{types,choices,dates}.ts` | Payload types, choice values (the 100000000+ contract), working-day arithmetic. |
-| `src/dataverse.ts` | Dataverse adapter: reads the 12 muse_ tables into the payload, writes back with the SDK (`WRITE_MAP`). Plain JS with `dataverse.d.ts`; `tests/dataverse.test.js`. |
+| `src/dataverse.ts` | Dataverse adapter: reads the muse_ tables into the payload, writes back with the SDK (`WRITE_MAP`). Plain JS with `dataverse.d.ts`; `tests/dataverse.test.js`. |
 | `src/data/sources.ts` | Picks the source: inside the Power Apps player → live Dataverse; opened directly → the seeded sample (`src/data/sample-portfolio.json`, generated from `data/seed.json`) with edits kept in this browser. `?source=dataverse` / `?source=sample` override. |
 | `src/data/store.ts` | State, optimistic writes through the adapter, roll-back on failure, undo. |
-| `src/ui/` | Shell and routes (`App.tsx`, `route.ts`: the Roadmap is the app — `#/` with a record open over it as `?project=<id>[&tab=plan\\|raid\\|spending\\|team]`, `?gate=`, `?phase=`, `?gallery=`, `?work=1`; retired `#/portfolio*`, `#/log`, `#/team`, `#/settings` redirect to `#/` keeping their query params; old `#/project/<id>` links still open), `RoadmapScreen` (timeline, upcoming gates strip), `Records.tsx` (the record rail/modal: project, gate, phase, gallery; Back trail; decision dialog), `ProjectScreen` + `ProjectActionDrawer` (the project's rail body), `MyWorkSidebar.tsx`, `SetupDialog.tsx` (the header gear's admin Settings dialog), `forms.tsx` (RAID, request and expense forms; approval dialogs), `Modal.tsx` (the record and form modal shells), `InlineEdit.tsx` (typing in place), styles. |
+| `src/ui/` | Shell and routes (`App.tsx`, `route.ts`: the Roadmap is the app — `#/` with a record open over it as `?project=<id>[&tab=plan\\|raid\\|spending\\|team]`, `?gate=`, `?phase=`, `?gallery=`, `?work=1`; retired `#/portfolio*`, `#/log`, `#/team`, `#/settings` redirect to `#/` keeping their query params; old `#/project/<id>` links still open), `RoadmapScreen` (timeline, upcoming gates strip), `Records.tsx` (the record rail/modal: project, gate, phase, gallery; Back trail; decision dialog), `ProjectScreen` (the project's rail body), `MyWorkSidebar.tsx`, `SetupDialog.tsx` (the header gear's admin Settings dialog), `forms.tsx` (RAID, request and expense forms; approval dialogs), `Modal.tsx` (the record and form modal shells), `InlineEdit.tsx` (typing in place), styles. |
 
 ## Commands
 
@@ -91,12 +92,12 @@ bar on one shared link only, append `?hideNavBar=true` to the play URL; to hide 
   hover; April 1 draws a dashed fiscal-year line, and weekends are shaded at day and month zoom. Rules: `buildAxis`
   in `src/domain/roadmap.ts`.
 - **Settings dialog** (header gear; admins): **Sites & galleries**, **Key dates** (closures, holidays and special days — shaded bands down the roadmap timeline; an environment whose schema predates `muse_keydate` still loads), and **Email & notifications** (the EO/PM addresses the intake flow reads from `muse_setting`). Cross-project rollups are not in the app: they live in the Power BI dashboard over Dataverse (`docs/reporting.md`).
-- **New project** (Roadmap, Settings dialog; admins): name, gallery, kind, start, opening, closing,
-  budget and gate forum; **Create project** writes the project to Dataverse, and its phases, gates and Scope are added
+- **New project** (Roadmap, Settings dialog; admins): name, gallery, kind, opening, closing and
+  budget; **Create project** writes only the project record to Dataverse — its phases, gates and Scope are added
   on the Plan tab. Deletes can't be undone, so they are confirmed; everything else can be.
 
 Roles come from Dataverse security roles, probed at startup (fail-safe: member). Admins create and shape projects, phases,
-gates, criteria, sites and galleries, change schedules and decisions, and approve spending; members work on the projects they
+gates, Scope items, sites and galleries, change schedules and decisions, and approve spending; members work on the projects they
 are on (Team tab) and log RAID and spending requests there. A UI check is never the security boundary.
 
 ## Prerequisites
@@ -119,7 +120,7 @@ so `npm run push` skips the lookup and updates it in place; it stays in the solu
 ## Wiring Dataverse data
 
 `npm run wire` (`scripts/wire-dataverse.mjs`) writes `databaseReferences["default.cds"].dataSources`
-for all 10 entity sets in `../schema/model.json` and sets `connectionReferences` to `{}` — the same
+for all 19 entity sets in `../schema/model.json` (plus the `systemusers` system table) and sets `connectionReferences` to `{}` — the same
 structure `pa app add data-source --connector dataverse --table <t>` produces.
 
 **Native Dataverse needs no connection, connection reference, or dataset** (Microsoft Learn, code
@@ -148,7 +149,7 @@ Dataverse) — choose **Allow**. If loading times out meanwhile, the app says so
 
 - `pac code list` shows **Exhibitions Roadmap**
 - make.powerapps.com → DEV → Solutions → **dataversepmo** → the app appears as a component (type **300**),
-  next to the connection reference (type **10169**) and the 13 tables (type 1) / 12 choices (type 9)
+  next to the connection reference (type **10169**) and the tables (type 1) / choices (type 9) from `schema/model.json`
 - `.\scripts\verify-env.ps1` still passes
 - Apps → play **Exhibitions Roadmap** in DEV: the **purple Power Apps header** above the app (it carries your name), the slim section bar under it (Admin badge for admins), 6 galleries and 4 decisions due with the seed data; click a gate → the gate panel
 - Editing round-trip: record a decision on Study Gallery A's G2 (conditional go, with a rationale) → Installation unlocks, the trail gains an entry, "All changes saved"; refresh → it comes back from Dataverse. Reschedule a phase → later phases move; Undo restores them

@@ -172,7 +172,7 @@ export const CommentTarget = {
 } as const;
 export const COMMENT_TARGET_LABEL: Record<number, string> = {
   [CommentTarget.Gate]: "Gate",
-  [CommentTarget.Requirement]: "Requirement",
+  [CommentTarget.Requirement]: "Scope item",
   [CommentTarget.Milestone]: "Milestone",
   [CommentTarget.Raid]: "Log item",
   [CommentTarget.SpendingRequest]: "Spending request"

@@ -1,9 +1,9 @@
-/** Docked right-rail inspector bodies for Roadmap & Portfolio records:
+/** Docked right-rail inspector bodies for Roadmap records:
  *  - Unified Stage (Phase + closing Gate via GatePanel)
  *  - Standalone Phase (when a phase has no closing gate)
  *  - Gallery & RAID item (distilled copy, in-place Edit mode) */
 import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, Option, Textarea, Tooltip } from "@fluentui/react-components";
-import { Add16Regular, ArrowUndo16Regular, Checkmark16Regular, CheckmarkCircle16Filled, ChevronRight16Regular, Circle16Regular, Delete16Regular, Dismiss12Regular, Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
+import { Add16Regular, ArrowUndo16Regular, Checkmark16Regular, CheckmarkCircle16Filled, ChevronRight16Regular, Circle16Regular, Delete16Regular, Dismiss12Regular, Edit16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
 import { FEATURES } from "../config/features.ts";
 import { tempId } from "../data/store.ts";
@@ -13,7 +13,7 @@ import {
   RaidStatus, RaidType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
 import {
-  addSubtask, assignDeliverable, effectiveDueOf, isSubtaskDone, isSubtaskFrozen, removeDeliverable,
+  addSubtask, assignDeliverable, effectiveDueOf, isSubtaskDone, removeDeliverable,
   removeSubtask, setDeliverableLink, setDeliverableNotes, setDeliverableStatus, subtasksOf, toggleSubtask, updateSubtask
 } from "../domain/components.ts";
 import { daysBetween, fiscalLabel, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
@@ -426,6 +426,7 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
   const phaseById = useMemo(() => new Map(projectPhases.map((p) => [p.id, p])), [projectPhases]);
 
   if (!r || !gate || !projectId) return <p className="gp-muted">Scope item not found.</p>;
+  if (r.deliverableStatus === undefined) return <p className="gp-muted">This requirement row is retired and no longer part of Scope; it will be removed in the data cleanup.</p>;
 
   const admin = ctx.can("admin");
   const member = ctx.can("member", projectId);
@@ -594,7 +595,6 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
           <ul className="gp-subtask-list">
             {subtasks.map((sub) => {
               const done = isSubtaskDone(sub);
-              const frozen = isSubtaskFrozen(sub, ix.gateByPhase);
               const subLate = !done && !!sub.due && sub.due < today;
               const isEditingThis = editingSubId === sub.id;
 
@@ -639,9 +639,9 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
               }
 
               return (
-                <li key={sub.id} className={"gp-subtask-item" + (done ? " is-done" : "") + (frozen ? " is-frozen" : "")}>
+                <li key={sub.id} className={"gp-subtask-item" + (done ? " is-done" : "")}>
                   <div className="gp-subtask-row">
-                    {canWork && !frozen ? (
+                    {canWork ? (
                       <Checkbox
                         className="gp-req-check"
                         checked={done}
@@ -653,9 +653,9 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
                         )}
                       />
                     ) : (
-                      <Tooltip content={frozen ? "Locked — phase gate decided" : (done ? "Complete" : "Open")} relationship="label">
+                      <Tooltip content={done ? "Complete" : "Open"} relationship="label">
                         <span className="gp-sc-box" aria-hidden="true">
-                          {frozen ? <LockClosed16Regular /> : done ? <CheckmarkCircle16Filled /> : <Circle16Regular />}
+                          {done ? <CheckmarkCircle16Filled /> : <Circle16Regular />}
                         </span>
                       </Tooltip>
                     )}
@@ -672,7 +672,7 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
                         </div>
                       )}
                     </div>
-                    {canWork && !frozen && (
+                    {canWork && (
                       <div className="gp-subtask-acts">
                         <Tooltip content="Edit subtask" relationship="label">
                           <Button size="small" appearance="subtle" icon={<Edit16Regular />} aria-label={`Edit ${sub.name}`} onClick={() => startEditSub(sub)} />
@@ -812,11 +812,11 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
         <ConfirmDialog
           title={`Delete ${r.name}?`}
           action="Delete"
-          body={`Removes this scope item${subtasks.length ? ` and its ${subtasks.length} ${subtasks.length === 1 ? "subtask" : "subtasks"}` : ""} from Scope. Can't be undone.`}
+          body={`Removes this scope item${subtasks.length ? ` and its ${subtasks.length} ${subtasks.length === 1 ? "subtask" : "subtasks"}` : ""} and its logged updates from Scope. Can't be undone.`}
           onCancel={() => setConfirmDelete(false)}
           onConfirm={() => {
             setConfirmDelete(false);
-            const out = removeDeliverable(r, subtasks);
+            const out = removeDeliverable(r, subtasks, data.comments);
             if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
             ctx.apply(`${r.name} deleted`, out, "admin", {
               onDone: (ok) => { if (ok) ctx.closeInspector(); }

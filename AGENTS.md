@@ -28,7 +28,7 @@ remove adapter; the sample adapter (`code-app/src/data/sources.ts`) follows the 
   (`cd code-app && npm run sample`). Never hand-edit it; regenerate instead. `npm run check` detects drift.
 - **Stage-gate rules are the contract for gates.** A phase is the length it takes to close its gate (`phase.end === gate.due`:
   setting a gate date moves the phase's end to match, and moving a phase moves its gate with it); phase N+1 is locked until gate N passes; slips push later phases forward only; the opening
-  never moves by itself. Change them in `code-app/src/domain/stageGate.ts` with tests, and keep `docs/schema.md` in step.
+  never moves by itself. Gates are independent management decisions: any gate can be decided in any order, and Scope items/subtasks are never inputs to, frozen by, or blocking a gate decision. Change them in `code-app/src/domain/stageGate.ts` with tests, and keep `docs/schema.md` in step.
 - **Never expose sandbox or dev resources publicly** — servers here bind loopback (127.0.0.1).
   Never commit secrets, tokens, or environment URLs with credentials. That includes the browser
   bridge's per-run `GP_BRIDGE_TOKEN` (see `tools/browser-bridge/README.md`).
@@ -100,7 +100,7 @@ code-app/                  THE APP: React/TS/Fluent code app (see code-app/READM
   tests/                   node --test (.ts runs via type stripping)
 flows/spending-intake-notice.json  the spending intake notice cloud flow (clientdata) in the dataversepmo solution: docs/flows-spec.md
 powerbi/                   Power BI Project (PBIP + TMDL + PBIR) over the muse_ Dataverse tables (see powerbi/README.md)
-schema/model.json          single source of truth for the Dataverse schema (15 choices, 16 tables, 19 rels)
+schema/model.json          single source of truth for the Dataverse schema (19 choices, 19 tables, 24 rels)
 schema/security.json       the two security roles' privileges (resolved and checked by scripts/security-plan.mjs)
 alm/                       ALM scaffold: settings/*.json (placeholders), ledgers/, out/ (gitignored); see alm/README.md
 scripts/env.ps1            shared env resolution + PROD guards, dot-sourced by every ps1 script

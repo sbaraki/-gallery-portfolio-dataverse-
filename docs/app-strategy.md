@@ -70,13 +70,12 @@ gated phase so a post-run deinstall can never threaten an opening. The grouping 
 fixed; the order within it is the viewer's choice — planned start (the default) or public opening,
 undated last — remembered per browser (`code-app/src/domain/roadmap.ts`).
 
-Planners build the structure in the app, not in Dataverse forms: **New project** drafts the phase plan from the
-opening (or start) and creates the project, phases, gates and starting exit criteria in one change; the project's
-**Plan** tab edits phases, gates and criteria in place; the **Settings dialog → Sites & galleries** keeps the places. The rules live in
+Planners build the structure in the app, not in Dataverse forms: **New project** creates only the project record;
+its phases, gates and Scope items are added afterwards on the project's **Plan** tab, which edits phases, gates and
+Scope in place; the **Settings dialog → Sites & galleries** keeps the places. The rules live in
 `code-app/src/domain/setup.ts`: a phase can be split into sub-phases (design development as Concept, Refinement and Final,
 each gated; it varies by project); phases keep the canonical order, sub-phases go by start date, and inserting one
-renumbers the sequence without touching any gate's name; a decided gate's criteria are
-frozen (except the open conditions of a pass with conditions, which stay workable until settled), and only records with no history (no decision, approved spending or started work) can be deleted.
+renumbers the sequence without touching any gate's name; and only records with no history (no decision, approved spending or started work) can be deleted.
 
 ## Assignees (M365 directory)
 

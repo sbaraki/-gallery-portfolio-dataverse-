@@ -244,7 +244,7 @@
     },
     {
       "name": "muse_criterionstatus",
-      "display": "Requirement status",
+      "display": "Legacy requirement status",
       "options": [
         [
           100000000,
@@ -340,7 +340,7 @@
     },
     {
       "name": "muse_checkstatus",
-      "display": "Checklist status",
+      "display": "Subtask status",
       "options": [
         [
           100000000,
@@ -799,7 +799,7 @@
         },
         {
           "schemaName": "muse_criterianote",
-          "displayName": "Requirements note",
+          "displayName": "Criteria note",
           "type": "memo",
           "maxLength": 2000
         }
@@ -1126,13 +1126,13 @@
     },
     {
       "schemaName": "muse_gatecriterion",
-      "displayName": "Phase checklist item",
-      "displayCollection": "Phase checklist items",
+      "displayName": "Scope item",
+      "displayCollection": "Scope items",
       "entitySet": "muse_gatecriterions",
-      "description": "One item on a phase checklist that must be settled before its gate closes (e.g. a document, action, review, or key date). The table name is historical.",
+      "description": "A Scope item under a gate — a deliverable the project must produce (e.g. a document, action, review, or key date). Context for the gate's decision, never an input to it. The table name is historical.",
       "primaryName": {
         "schemaName": "muse_name",
-        "displayName": "Checklist item"
+        "displayName": "Scope item"
       },
       "attributes": [
         {
@@ -1159,14 +1159,14 @@
           "displayName": "Assignee",
           "type": "string",
           "maxLength": 100,
-          "description": "The project team member responsible for meeting this requirement (name from the environment's M365 directory)."
+          "description": "The project team member responsible for this Scope item (name from the environment's M365 directory)."
         },
         {
           "schemaName": "muse_description",
           "displayName": "Description",
           "type": "memo",
           "maxLength": 2000,
-          "description": "What the requirement is, in a sentence or two."
+          "description": "The Scope item's notes: what the work is, in a sentence or two."
         },
         {
           "schemaName": "muse_documenturl",
@@ -1201,7 +1201,7 @@
           "schemaName": "muse_duedate",
           "displayName": "Due date",
           "type": "date",
-          "description": "Optional target date for this checklist item; dated items appear as checkpoints on the phase timeline bar."
+          "description": "Optional target date for this Scope item; dated items appear as checkpoints on the phase timeline bar."
         },
         {
           "schemaName": "muse_category",
@@ -1215,7 +1215,7 @@
           "displayName": "Waiting on external",
           "type": "boolean",
           "defaultValue": false,
-          "description": "True when this gate requirement is waiting on an external party."
+          "description": "True when this Scope item is waiting on an external party."
         },
         {
           "schemaName": "muse_itemcode",
@@ -1262,10 +1262,10 @@
     },
     {
       "schemaName": "muse_requirementcriterion",
-      "displayName": "Checklist item",
-      "displayCollection": "Checklist items",
+      "displayName": "Scope subtask",
+      "displayCollection": "Scope subtasks",
       "entitySet": "muse_requirementcriterions",
-      "description": "One thing a gate requirement's work must include, confirmed by an admin. The requirement follows its checklist.",
+      "description": "One task within a Scope item's work, ticked off by the project team (assignee, due date, optional phase tag). The Scope item follows its subtasks.",
       "primaryName": {
         "schemaName": "muse_name",
         "displayName": "Item"
@@ -1413,7 +1413,7 @@
       "displayName": "Plan Template",
       "displayCollection": "Plan Templates",
       "entitySet": "muse_plantemplates",
-      "description": "A reusable phase plan saved by a planner: phases, their usual lengths, approvers and gate requirements. New projects can start from one.",
+      "description": "Retired: the plan-template feature is gone and no screen reads or writes this table. It stays in the schema only because the app probes it at startup to tell Admin from Member (members hold no read on it). Any rows saved in DEV/PROD are unused.",
       "primaryName": {
         "schemaName": "muse_name",
         "displayName": "Template"
@@ -1471,7 +1471,7 @@
       "displayName": "Comment",
       "displayCollection": "Comments",
       "entitySet": "muse_comments",
-      "description": "Comments posted on work items (gates, requirements, milestones, RAID items, and spending requests).",
+      "description": "Comments posted on work items (gates, Scope items, milestones, RAID items, and spending requests).",
       "primaryName": {
         "schemaName": "muse_name",
         "displayName": "Summary"
@@ -1741,7 +1741,7 @@
       "referencing": "muse_requirementcriterion",
       "lookupSchemaName": "muse_RequirementId",
       "lookupLogical": "muse_requirementid",
-      "lookupDisplay": "Requirement",
+      "lookupDisplay": "Scope item",
       "required": true,
       "cascade": true
     },
@@ -1801,7 +1801,7 @@
       "referencing": "muse_raiditem",
       "lookupSchemaName": "muse_CriterionId",
       "lookupLogical": "muse_criterionid",
-      "lookupDisplay": "Checklist item",
+      "lookupDisplay": "Scope item",
       "required": false,
       "cascade": false
     },
