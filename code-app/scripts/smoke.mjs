@@ -107,8 +107,8 @@ async function main() {
       "Budget tab shows Budget summary");
     check(await projModal.getByRole("region", { name: "Budget plan" }).isVisible(),
       "Budget tab shows unified Budget plan sheet");
-    check(await projModal.getByRole("button", { name: "New commitment" }).isVisible(),
-      "Budget tab shows New commitment without ERP New expense button");
+    check(await projModal.getByRole("button", { name: "New item" }).isVisible(),
+      "Budget tab shows New item without ERP New expense button");
     check((await projModal.getByRole("button", { name: "New expense" }).count()) === 0,
       "Budget tab hides ERP New expense button");
     await projModal.getByRole("button", { name: /^Project team/ }).click();
@@ -309,7 +309,7 @@ async function main() {
     const memberWork = page.getByRole("dialog", { name: "My work" });
     await memberWork.waitFor({ state: "visible", timeout: 10000 });
     check((await memberWork.getByRole("tab").count()) === 0, "member My work drops the 3-tab wall in favour of a flat list");
-    check(await memberWork.getByRole("button", { name: "New commitment" }).isVisible(), "member My work offers direct New commitment action");
+    check(await memberWork.getByRole("button", { name: "New budget item" }).isVisible(), "member My work offers direct New budget item action");
     check((await memberWork.getByRole("button", { name: "Expense" }).count()) === 0, "member My work omits duplicate Expense action");
     check((await memberWork.getByRole("button", { name: "Log risk/issue" }).count()) === 0, "member My work omits Log risk/issue action");
     await shot(page, "member-roadmap-mywork-1440");

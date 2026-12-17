@@ -190,7 +190,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
   const headerControls = FEATURES.spending && !isAdmin && assignedProjects.length > 0 ? (
     <div className="gp-mywork-quick" role="group" aria-label="Quick actions">
       <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setSheet({ kind: "new-spend" })}>
-        New commitment
+        New budget item
       </Button>
     </div>
   ) : undefined;

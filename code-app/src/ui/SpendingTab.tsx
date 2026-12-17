@@ -7,7 +7,7 @@ import {
 import {
   Add16Regular, ArrowDownload16Regular, ArrowUndo16Regular, Attach16Regular, Checkmark16Regular,
   ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, Dismiss16Regular,
-  DocumentPdf20Regular, Edit16Regular, MoreHorizontal16Regular, TextDensity16Regular, Warning16Filled, Warning16Regular
+  DocumentPdf20Regular, Edit16Regular, MoreHorizontal16Regular, Warning16Filled, Warning16Regular
 } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { FEATURES } from "../config/features.ts";
@@ -69,18 +69,12 @@ export function StageCell({ e, today }: { e: Expense; today: ISODay }) {
 const roundCents = (n: number) => Math.round(n * 100) / 100;
 const fmtSigned = (n: number | undefined) => n === undefined ? "—" : n < 0 ? `-${money(-n)}` : money(n);
 
-const DENSITY_KEY = "gp.budgetDensity";
-type BudgetDensity = "compact" | "comfortable";
-function initialDensity(): BudgetDensity {
-  try { return localStorage.getItem(DENSITY_KEY) === "compact" ? "compact" : "comfortable"; } catch { return "comfortable"; }
-}
-
-function BurnBar({ pct, over }: { pct?: number; over?: boolean }) {
+function UsedBar({ pct, over }: { pct?: number; over?: boolean }) {
   if (pct === undefined) return <span className="gp-muted">—</span>;
   const clamped = Math.max(0, Math.min(100, pct));
   const tone = over || pct > 100 ? "is-bad" : pct >= 85 ? "is-warn" : "is-ok";
   return (
-    <span className="gp-burn" aria-label={`${pct}% committed`}>
+    <span className="gp-burn" aria-label={`${pct}% used`}>
       <span className="gp-burn-track" aria-hidden="true">
         <span className={"gp-burn-fill " + tone} style={{ width: `${clamped}%` }} />
       </span>
@@ -111,12 +105,6 @@ export function SpendingTab({
   const [localSearch, setLocalSearch] = useState("");
   const search = onSearch ? (propSearch ?? "") : localSearch;
   const setSearch = onSearch ?? setLocalSearch;
-  const [density, setDensity] = useState<BudgetDensity>(initialDensity);
-  const toggleDensity = () => setDensity((d) => {
-    const next = d === "compact" ? "comfortable" : "compact";
-    try { localStorage.setItem(DENSITY_KEY, next); } catch { /* ignore */ }
-    return next;
-  });
   const [collapsedCats, setCollapsedCats] = useState<Set<number>>(() => new Set());
   const [showEmptyCats, setShowEmptyCats] = useState(false);
 
@@ -379,8 +367,8 @@ export function SpendingTab({
             <div className="gp-bkpi-sub">{layers.pending > 0 ? `+${money(layers.pending)} pending` : "No pending"}</div>
           )}
         </div>
-        <div className={"gp-bkpi" + (kpiRemaining !== undefined ? (kpiRemaining < 0 ? " is-bad" : " is-ok") : "")}>
-          <div className="gp-bkpi-label">Remaining / Variance</div>
+        <div className="gp-bkpi">
+          <div className="gp-bkpi-label">Remaining</div>
           <div className={"gp-bkpi-val gp-num" + (kpiRemaining !== undefined && kpiRemaining < 0 ? " gp-cell-bad" : "")}>
             {fmtSigned(kpiRemaining)}
           </div>
@@ -414,7 +402,7 @@ export function SpendingTab({
               </button>
             ))}
           </div>
-          <div className="gp-seg" role="group" aria-label="Filter commitments">
+          <div className="gp-seg" role="group" aria-label="Filter budget items">
             <button type="button" className="gp-seg-btn" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
               All <span className="gp-count">{counts.all}</span>
             </button>
@@ -430,20 +418,9 @@ export function SpendingTab({
               </button>
             )}
           </div>
-          <FindBox label="Find line item, owner, vendor" value={search} onChange={setSearch} />
+          <FindBox label="Find item, owner, vendor" value={search} onChange={setSearch} />
         </div>
         <div className="gp-budget-toolbar-right">
-          <Tooltip content={density === "compact" ? "Switch to comfortable rows" : "Switch to compact rows"} relationship="label">
-            <Button
-              appearance="subtle"
-              size="small"
-              icon={<TextDensity16Regular />}
-              aria-pressed={density === "compact"}
-              onClick={toggleDensity}
-            >
-              {density === "compact" ? "Compact" : "Comfortable"}
-            </Button>
-          </Tooltip>
           <Button
             appearance="subtle"
             size="small"
@@ -458,14 +435,14 @@ export function SpendingTab({
           </Button>
           {isMember && (
             <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={() => onEdit("new")}>
-              New commitment
+              New item
             </Button>
           )}
         </div>
       </div>
 
       {/* 3. Main Spreadsheet-Style Budget Grid */}
-      <section className={"gp-sheet-frame gp-budget-grid-frame" + (density === "compact" ? " is-dense" : "")} aria-label="Budget plan">
+      <section className="gp-sheet-frame gp-budget-grid-frame is-dense" aria-label="Budget plan">
         <div className="gp-sheet-scroll gp-budget-grid-scroll">
           <table className="gp-sheet-table gp-budget-sheet" aria-label="Exhibition budget spreadsheet">
             <thead>
@@ -478,7 +455,7 @@ export function SpendingTab({
                 <th className="gp-col-num gp-bg-col-num">Committed</th>
                 <th className="gp-col-num gp-bg-col-num">Pending</th>
                 <th className="gp-col-num gp-bg-col-num">Variance</th>
-                <th className="gp-bg-col-burn">Burn %</th>
+                <th className="gp-bg-col-burn">% Used</th>
                 <th className="gp-col-act" aria-label="Actions" />
               </tr>
             </thead>
@@ -522,11 +499,11 @@ export function SpendingTab({
                         ) : isAdmin ? (
                           <button
                             type="button"
-                            className="gp-bg-cell-edit"
-                            title={g.hasExplicitPlan ? "Click to edit category forecast" : "From Scope estimates — click to set category forecast"}
+                            className={"gp-bg-cell-edit" + (g.forecast === 0 ? " is-empty" : "")}
+                            title={g.hasExplicitPlan ? "Click to edit category forecast" : "Click to set category forecast"}
                             onClick={() => setEditCat({ cat: g.category, value: g.forecast > 0 ? String(Math.round(g.forecast)) : "" })}
                           >
-                            {g.forecast > 0 ? money(g.forecast) : <span className="gp-muted">—</span>}
+                            {g.forecast > 0 ? money(g.forecast) : "Set forecast"}
                           </button>
                         ) : (
                           <span>{g.forecast > 0 ? money(g.forecast) : <span className="gp-muted">—</span>}</span>
@@ -543,7 +520,7 @@ export function SpendingTab({
                         ) : <span className="gp-muted">—</span>}
                       </td>
                       <td className="gp-bg-col-burn">
-                        <BurnBar pct={g.burnPct} over={g.over} />
+                        <UsedBar pct={g.burnPct} over={g.over} />
                       </td>
                       <td className="gp-col-act" />
                     </tr>
@@ -690,9 +667,10 @@ export function SpendingTab({
                           <button
                             type="button"
                             className="gp-addrow-btn"
+                            aria-label={`Add item to ${g.label}`}
                             onClick={() => setQuickAdd({ cat: g.category, name: "", amount: "" })}
                           >
-                            <Add16Regular /> Add commitment to {g.label}
+                            <Add16Regular /> Add
                           </button>
                         </td>
                       </tr>
@@ -704,7 +682,7 @@ export function SpendingTab({
             <tfoot>
               <tr className="gp-bg-grandtotal">
                 <td colSpan={4}>
-                  Grand Total · {grand.count} {grand.count === 1 ? "commitment" : "commitments"}
+                  Total · {grand.count} {grand.count === 1 ? "item" : "items"}
                 </td>
                 <td className="gp-col-num gp-num">{grand.forecast > 0 ? money(grand.forecast) : "—"}</td>
                 <td className="gp-col-num gp-num">{money(grand.committed)}</td>
@@ -717,7 +695,7 @@ export function SpendingTab({
                   ) : "—"}
                 </td>
                 <td className="gp-bg-col-burn">
-                  <BurnBar pct={grand.burnPct} over={grand.variance !== undefined && grand.variance < 0} />
+                  <UsedBar pct={grand.burnPct} over={grand.variance !== undefined && grand.variance < 0} />
                 </td>
                 <td className="gp-col-act" />
               </tr>
