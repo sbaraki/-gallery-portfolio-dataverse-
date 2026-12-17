@@ -5280,3 +5280,38 @@ a.gp-wp-spo-link:focus-visible {
   display: flex;
   justify-content: flex-start;
 }
+
+.gp-bg-sortbtn {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+  color: inherit;
+  width: 100%;
+}
+.gp-bg-sortbtn.is-num {
+  justify-content: flex-end;
+}
+.gp-bg-sortbtn:hover {
+  color: var(--gp-text);
+}
+.gp-bg-sortbtn:focus-visible {
+  outline: 2px solid var(--gp-brand);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.gp-bg-sortind {
+  font-size: 9px;
+  opacity: 0;
+  color: var(--gp-muted);
+  transition: opacity 120ms;
+}
+.gp-bg-sortbtn:hover .gp-bg-sortind,
+.gp-bg-sortbtn.is-active .gp-bg-sortind {
+  opacity: 1;
+}
+.gp-bg-sortbtn.is-active .gp-bg-sortind {
+  color: var(--gp-brand);
+}

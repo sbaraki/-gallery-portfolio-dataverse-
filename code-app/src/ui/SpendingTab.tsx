@@ -30,7 +30,7 @@ import {
   forApprovalDraft, isPm, requesterOf, returnOf, sendEoEmail, viewApproval, type EoApprovalExtras
 } from "./approval.ts";
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
-import { FindBox, ItemLink, approveImpact, money } from "./bits.tsx";
+import { ItemLink, approveImpact, money } from "./bits.tsx";
 import { UpdatesSection } from "./UpdatesSection.tsx";
 import type { Ctx } from "./ctx.ts";
 import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
@@ -83,8 +83,10 @@ function UsedBar({ pct, over }: { pct?: number; over?: boolean }) {
   );
 }
 
+type BudgetSortKey = "item" | "owner" | "fy" | "status" | "forecast" | "committed" | "pending" | "variance" | "used";
+
 export function SpendingTab({
-  ctx, view, item, filter: propFilter, onFilter, search: propSearch, onSearch, year: propYear, onYear, onEdit
+  ctx, view, item, filter: propFilter, onFilter, year: propYear, onYear, onEdit
 }: {
   ctx: Ctx; view: ProjectView; /** A request to open (from a link). */ item?: string;
   filter?: SpendFilter; onFilter?(f: SpendFilter): void;
@@ -102,9 +104,12 @@ export function SpendingTab({
   const [localFilter, setLocalFilter] = useState<SpendFilter>("all");
   const filter = onFilter ? (propFilter ?? "all") : localFilter;
   const setFilter = onFilter ?? setLocalFilter;
-  const [localSearch, setLocalSearch] = useState("");
-  const search = onSearch ? (propSearch ?? "") : localSearch;
-  const setSearch = onSearch ?? setLocalSearch;
+  const [sort, setSort] = useState<{ key: BudgetSortKey; dir: "asc" | "desc" }>();
+  const toggleSort = (key: BudgetSortKey) => setSort((prev) => {
+    if (!prev || prev.key !== key) return { key, dir: key === "item" || key === "owner" || key === "fy" || key === "status" ? "asc" : "desc" };
+    if (prev.dir === "asc") return { key, dir: "desc" };
+    return undefined;
+  });
   const [collapsedCats, setCollapsedCats] = useState<Set<number>>(() => new Set());
   const [showEmptyCats, setShowEmptyCats] = useState(false);
 
@@ -160,7 +165,7 @@ export function SpendingTab({
   const activeInspect = inspectorOfRoute(ctx.route);
   const openReqId = activeInspect?.type === "request" ? activeInspect.id : undefined;
 
-  const rows = useMemo(() => spendRows(expenses, filter, search, category), [expenses, filter, search]);
+  const rows = useMemo(() => spendRows(expenses, filter, "", category), [expenses, filter]);
   const rowsByCat = useMemo(() => {
     const map = new Map<number, Expense[]>();
     for (const e of rows) {
@@ -176,8 +181,29 @@ export function SpendingTab({
   const planRows = activeFyPlan ? activeFyPlan.rows : plan.totals.rows;
 
   const groups = useMemo(() => {
+    const mult = sort?.dir === "desc" ? -1 : 1;
+    const itemCmp = (a: Expense, b: Expense): number => {
+      if (!sort) return 0;
+      const ownerOf = (e: Expense) => [e.vendor, e.assignee].filter(Boolean).join(" · ");
+      const stLabel = (e: Expense) => (stageOf(e) === "approved" ? "Committed" : STAGE_LABEL[stageOf(e)]);
+      const commOf = (e: Expense) => (stageOf(e) === "approved" ? (e.amount ?? 0) : 0);
+      const pendOf = (e: Expense) => {
+        const s = stageOf(e);
+        return s === "submitted" || s === "witheo" ? (e.amount ?? 0) : 0;
+      };
+      switch (sort.key) {
+        case "item": return mult * a.name.localeCompare(b.name);
+        case "owner": return mult * ownerOf(a).localeCompare(ownerOf(b));
+        case "fy": return mult * (requestYear(a, ctx.today) - requestYear(b, ctx.today));
+        case "status": return mult * stLabel(a).localeCompare(stLabel(b));
+        case "committed": return mult * (commOf(a) - commOf(b));
+        case "pending": return mult * (pendOf(a) - pendOf(b));
+        default: return 0;
+      }
+    };
     const out = planRows.map((r) => {
-      const items = rowsByCat.get(r.category) ?? [];
+      const rawItems = rowsByCat.get(r.category) ?? [];
+      const items = sort ? [...rawItems].sort(itemCmp) : rawItems;
       const scopeEst = estByCat.byCategory[r.category] ?? 0;
       const hasExplicitPlan = (r.allocated ?? 0) > 0;
       const forecast = hasExplicitPlan ? r.allocated! : scopeEst;
@@ -186,8 +212,7 @@ export function SpendingTab({
         const st = stageOf(e);
         return s + (st === "submitted" || st === "witheo" ? (e.amount ?? 0) : 0);
       }, 0);
-      // When filtered by search/status, rollups reflect visible items; otherwise full category totals.
-      const isFilteredView = filter !== "all" || !!search.trim();
+      const isFilteredView = filter !== "all";
       const catCommitted = isFilteredView ? roundCents(committed) : r.committed;
       const catPending = isFilteredView ? roundCents(pending) : r.pending;
       const variance = forecast > 0 ? roundCents(forecast - catCommitted) : undefined;
@@ -207,8 +232,21 @@ export function SpendingTab({
         hasContent
       };
     });
+    if (sort) {
+      out.sort((a, b) => {
+        switch (sort.key) {
+          case "item": return mult * a.label.localeCompare(b.label);
+          case "forecast": return mult * (a.forecast - b.forecast);
+          case "committed": return mult * (a.committed - b.committed);
+          case "pending": return mult * (a.pending - b.pending);
+          case "variance": return mult * ((a.variance ?? -Infinity) - (b.variance ?? -Infinity));
+          case "used": return mult * ((a.burnPct ?? -1) - (b.burnPct ?? -1));
+          default: return 0;
+        }
+      });
+    }
     return out;
-  }, [planRows, rowsByCat, estByCat, filter, search]);
+  }, [planRows, rowsByCat, estByCat, filter, sort, ctx.today]);
 
   const visibleGroups = useMemo(() => {
     if (showEmptyCats) return groups;
@@ -418,7 +456,6 @@ export function SpendingTab({
               </button>
             )}
           </div>
-          <FindBox label="Find item, owner, vendor" value={search} onChange={setSearch} />
         </div>
         <div className="gp-budget-toolbar-right">
           <Button
@@ -447,15 +484,36 @@ export function SpendingTab({
           <table className="gp-sheet-table gp-budget-sheet" aria-label="Exhibition budget spreadsheet">
             <thead>
               <tr>
-                <th className="gp-bg-col-item">Line item</th>
-                <th className="gp-bg-col-owner">Owner / Vendor</th>
-                <th className="gp-bg-col-fy">FY</th>
-                <th className="gp-bg-col-status">Status</th>
-                <th className="gp-col-num gp-bg-col-num">Forecast</th>
-                <th className="gp-col-num gp-bg-col-num">Committed</th>
-                <th className="gp-col-num gp-bg-col-num">Pending</th>
-                <th className="gp-col-num gp-bg-col-num">Variance</th>
-                <th className="gp-bg-col-burn">% Used</th>
+                {(
+                  [
+                    ["item", "Line item", "gp-bg-col-item", false],
+                    ["owner", "Owner / Vendor", "gp-bg-col-owner", false],
+                    ["fy", "FY", "gp-bg-col-fy", false],
+                    ["status", "Status", "gp-bg-col-status", false],
+                    ["forecast", "Forecast", "gp-col-num gp-bg-col-num", true],
+                    ["committed", "Committed", "gp-col-num gp-bg-col-num", true],
+                    ["pending", "Pending", "gp-col-num gp-bg-col-num", true],
+                    ["variance", "Variance", "gp-col-num gp-bg-col-num", true],
+                    ["used", "% Used", "gp-bg-col-burn", false]
+                  ] as const
+                ).map(([key, label, cls, isNum]) => {
+                  const active = sort?.key === key;
+                  const dir = active ? sort.dir : undefined;
+                  return (
+                    <th key={key} className={cls} aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none"}>
+                      <button
+                        type="button"
+                        className={"gp-bg-sortbtn" + (isNum ? " is-num" : "") + (active ? " is-active" : "")}
+                        onClick={() => toggleSort(key)}
+                      >
+                        <span>{label}</span>
+                        <span className="gp-bg-sortind" aria-hidden="true">
+                          {dir === "asc" ? "▲" : dir === "desc" ? "▼" : "↕"}
+                        </span>
+                      </button>
+                    </th>
+                  );
+                })}
                 <th className="gp-col-act" aria-label="Actions" />
               </tr>
             </thead>
@@ -547,9 +605,9 @@ export function SpendingTab({
                               >
                                 <span className="gp-sb-title">{e.name}</span>
                               </button>
-                              {(linkedScope || e.reference) && (
+                              {linkedScope && (
                                 <span className="gp-bg-code">
-                                  {linkedScope ? (linkedScope.code ?? linkedScope.name) : e.reference}
+                                  {linkedScope.code ?? linkedScope.name}
                                 </span>
                               )}
                               {stale && <span className="gp-req-due is-late">Waiting {waitingDays(e, ctx.today)}d</span>}
