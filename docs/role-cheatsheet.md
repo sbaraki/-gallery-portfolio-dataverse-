@@ -19,7 +19,7 @@ For setup, Entra security groups, and environment administration, see [`docs/sec
 | Area / Action | System Customizer | Admin | Member |
 |---|:---:|:---:|:---:|
 | **Header & Navigation** | | | |
-| Settings gear (`Sites & galleries`, `Org dates`, `Templates`, `Project archive`, `Configuration`) | **Full** | Hidden | Hidden |
+| Settings gear (`Sites & galleries`, `Org dates`, `Project archive`, `Configuration`) | **Full** | Hidden | Hidden |
 | Timeline date lock toggle (`Edit timeline dates` + drag/resize bars) | **Full** | Hidden | Hidden |
 | Role Preview switcher (`Customizer` / `Admin` / `Member` / `Viewer`) | **Full** | Hidden | Hidden |
 | My Hub (assigned work + private tasks) | **Full** (portfolio queue + private tasks) | **Full** (portfolio queue + private tasks) | **Own work** + private tasks |
@@ -27,7 +27,7 @@ For setup, Entra security groups, and environment administration, see [`docs/sec
 | **Institutional Setup** | | | |
 | Sites (`muse_location`) & Galleries (`muse_gallery`) | Create / Edit / Delete | Read | Read |
 | Org Key Dates (`muse_keydate`) | Create / Edit / Delete | Read | Read |
-| Plan Templates (`muse_plantemplate`) | Create / Edit / Delete | Read | No access *(admin probe)* |
+| Plan Templates (`muse_plantemplate`) — feature retired; table kept only as the admin probe | No access in the app | Read *(probe only)* | No access *(admin probe)* |
 | App Settings — EO/PM emails, App URL (`muse_setting`) | Create / Edit / Delete | Read | Read |
 | **Master Schedule** | | | |
 | Projects (`muse_project`) — Create, Rename, Edit details, Archive/Restore, Delete | **Full** | Read *(budget forecast only)* | Read |

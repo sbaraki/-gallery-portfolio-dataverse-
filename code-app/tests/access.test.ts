@@ -84,26 +84,32 @@ test("a member change is traced to its project, however deep the record sits", a
   assert.ok(!mayApply("member", d, move, avery, "member"), "Avery can't move p1's request into p3");
 });
 
-test("members set reference links on requirement rows — and nothing else on them", async () => {
+test("members work Scope items on their projects — links, notes, status — and never retired requirement rows", async () => {
   const { mayApply } = await import("../src/domain/access.ts");
   const { normalizePortfolio } = await import("../src/domain/types.ts");
+  const { DeliverableStatus } = await import("../src/domain/choices.ts");
   const d = normalizePortfolio({
     projects: data.projects, projectMembers: members,
     phases: [{ id: "ph1", name: "Ph", projectId: "p1" }],
     gates: [{ id: "g1", name: "G", phaseId: "ph1", projectId: "p1" }],
-    gateCriteria: [{ id: "r1", name: "R", gateId: "g1", status: 0 }],
-    acceptanceCriteria: [{ id: "c1", name: "C", requirementId: "r1", sequence: 1, status: 0 }]
+    gateCriteria: [
+      { id: "r1", name: "R", gateId: "g1", status: 0 },
+      { id: "d1", name: "D", gateId: "g1", status: 0, deliverableStatus: DeliverableStatus.Open }
+    ],
+    acceptanceCriteria: [{ id: "c1", name: "C", requirementId: "d1", sequence: 1, status: 0 }]
   } as never);
-  const link = { patches: [{ collection: "gateCriteria" as const, id: "r1", set: { documentUrl: "https://x/y" }, prev: {} }], creates: [] };
-  const status = { patches: [{ collection: "gateCriteria" as const, id: "r1", set: { status: 1 }, prev: {} }], creates: [] };
-  const mixed = { patches: [{ collection: "gateCriteria" as const, id: "r1", set: { documentUrl: "https://x/y", status: 1 }, prev: {} }], creates: [] };
+  const link = { patches: [{ collection: "gateCriteria" as const, id: "d1", set: { documentUrl: "https://x/y" }, prev: {} }], creates: [] };
+  const legacyLink = { patches: [{ collection: "gateCriteria" as const, id: "r1", set: { documentUrl: "https://x/y" }, prev: {} }], creates: [] };
+  const status = { patches: [{ collection: "gateCriteria" as const, id: "d1", set: { deliverableStatus: DeliverableStatus.InProgress, status: 0 }, prev: {} }], creates: [] };
+  const mixed = { patches: [{ collection: "gateCriteria" as const, id: "d1", set: { documentUrl: "https://x/y", gateId: "g2" }, prev: {} }], creates: [] };
   const create = { patches: [], creates: [{ collection: "gateCriteria" as const, record: { id: "r2", gateId: "g1", name: "x", status: 0 } }] };
-  const del = { patches: [], creates: [], removes: [{ collection: "gateCriteria" as const, id: "r1" }] };
-  assert.ok(mayApply("member", d, link, avery, "member"), "link on a requirement of my project");
-  assert.ok(!mayApply("member", d, status, avery, "member"), "members can't confirm requirements");
+  const del = { patches: [], creates: [], removes: [{ collection: "gateCriteria" as const, id: "d1" }] };
+  assert.ok(mayApply("member", d, link, avery, "member"), "link on a Scope item of my project");
+  assert.ok(!mayApply("member", d, legacyLink, avery, "member"), "retired requirement rows are not member-editable");
+  assert.ok(mayApply("member", d, status, avery, "member"), "Scope status is member work");
   assert.ok(!mayApply("member", d, mixed, avery, "member"), "a link patch carrying other fields is refused");
-  assert.ok(!mayApply("member", d, create, avery, "member"), "members can't add requirements");
-  assert.ok(!mayApply("member", d, del, avery, "member"), "members can't remove requirements");
+  assert.ok(!mayApply("member", d, create, avery, "member"), "members can't add Scope items");
+  assert.ok(!mayApply("member", d, del, avery, "member"), "members can't remove Scope items");
   assert.ok(mayApply("admin", d, status, avery, "admin"), "admins can");
   assert.ok(!mayApply("member", d, link, { name: "Marcus Webb" }, "member"), "only on my own project");
 });

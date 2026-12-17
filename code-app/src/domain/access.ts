@@ -2,7 +2,7 @@
  * Who can change what. Pure, unit-tested (tests/access.test.ts).
  *
  * Three tiers, backed by Dataverse security roles (schema/security.json) plus the System Customizer identity:
- * - Customizer (app owner): owns institutional setup (sites, galleries, key dates, templates, settings) and the
+ * - Customizer (app owner): owns institutional setup (sites, galleries, key dates, settings) and the
  *   shared master schedule (creating/editing/archiving/deleting projects, adding/editing/moving/removing phases &
  *   gates, timeline drag/lock, baselines).
  * - Admin (EXHIBITIONS ROADMAP ADMIN): runs day-to-day governance across the portfolio — gate decisions,
@@ -69,7 +69,7 @@ const rows = (data: Portfolio, c: string) => (data as unknown as Record<string, 
 /**
  * The projects a change touches, found from the records themselves (an expense line through its request, a
  * milestone through its phase, ...). `other` is true when it touches anything that isn't one project's work
- * (sites, galleries, key dates, templates) or a record that can't be traced. One check for every member change,
+ * (sites, galleries, key dates) or a record that can't be traced. One check for every member change,
  * so no screen can forget to scope one.
  */
 export function projectsTouched(data: Portfolio, change: Pick<Changes, "patches" | "creates" | "removes">): { projects: Set<string>; other: boolean } {
@@ -103,7 +103,7 @@ export function projectsTouched(data: Portfolio, change: Pick<Changes, "patches"
 }
 
 /** Collections that belong exclusively to System Customizer (institutional setup & phase schedule). */
-const ADMIN_FORBIDDEN_COLLECTIONS = new Set(["locations", "galleries", "keyDates", "templates", "settings", "phases"]);
+const ADMIN_FORBIDDEN_COLLECTIONS = new Set(["locations", "galleries", "keyDates", "settings", "phases"]);
 
 /** Collections Admins may never create or delete (projects & gates belong to the master schedule). */
 const ADMIN_NO_CREATE_OR_DELETE = new Set(["projects", "gates"]);
@@ -118,9 +118,8 @@ const ADMIN_PATCH_FIELDS: Record<string, string[]> = {
 const MEMBER_WRITABLE_COLLECTIONS = new Set(["raidItems", "expenses", "expenseLines", "comments", "gateCriteria", "acceptanceCriteria", "milestones"]);
 const MEMBER_NO_CREATE_COLLECTIONS = new Set(["gateCriteria", "milestones"]);
 
-/** Collections a member may touch only on these fields: gate requirement rows (reference links and notes),
- *  plus deliverable lifecycle status on Scope deliverable rows (`deliverableStatus !== undefined`). */
-const MEMBER_LINK_ONLY: Record<string, string[]> = { gateCriteria: ["documentUrl", "description"] };
+/** Fields a member may patch on a Scope item (gateCriteria row): its status, notes, link and confirmation
+ *  stamp. Retired requirement rows (no Scope status) are not member-editable at all. */
 const MEMBER_DELIVERABLE_FIELDS = new Set(["documentUrl", "description", "deliverableStatus", "status", "reviewedOn", "reviewedBy"]);
 
 /** Fields a member may patch on their project's work rows — never approval-workflow fields, authorship,
@@ -168,8 +167,8 @@ export function mayApply(role: Role, data: Portfolio, change: Pick<Changes, "pat
     if (!MEMBER_WRITABLE_COLLECTIONS.has(p.collection)) return false;
     if (p.collection === "gateCriteria") {
       const existing = data.gateCriteria.find((c) => c.id === p.id);
-      const allowed = existing?.deliverableStatus !== undefined ? MEMBER_DELIVERABLE_FIELDS : new Set(MEMBER_LINK_ONLY.gateCriteria);
-      if (!Object.keys(p.set).every((k) => allowed.has(k))) return false;
+      if (existing?.deliverableStatus === undefined) return false;
+      if (!Object.keys(p.set).every((k) => MEMBER_DELIVERABLE_FIELDS.has(k))) return false;
       continue;
     }
     if (p.collection === "expenses") {
@@ -183,7 +182,7 @@ export function mayApply(role: Role, data: Portfolio, change: Pick<Changes, "pat
       }
       continue;
     }
-    const fields = MEMBER_PATCH_FIELDS[p.collection] ?? MEMBER_LINK_ONLY[p.collection];
+    const fields = MEMBER_PATCH_FIELDS[p.collection];
     if (fields && !Object.keys(p.set).every((k) => fields.includes(k))) return false;
   }
   for (const c of change.creates) {

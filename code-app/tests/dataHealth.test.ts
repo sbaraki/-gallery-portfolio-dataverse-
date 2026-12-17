@@ -30,7 +30,6 @@ const basePortfolio = (): Portfolio => ({
   expenses: [],
   expenseLines: [],
   keyDates: [],
-  templates: [],
   projectMembers: [],
   settings: [],
   comments: [],

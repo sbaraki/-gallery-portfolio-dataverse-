@@ -8,10 +8,10 @@ little admin work as possible. For a quick capability matrix by role, see [`docs
 | | **System Customizer** (app owner) | **Admin** (`EXHIBITIONS ROADMAP ADMIN`) | **Member** (`EXHIBITIONS ROADMAP MEMBER`) |
 |---|---|---|---|
 | Who | App owner / master scheduler | People who run day-to-day portfolio governance | Everyone else across the institution |
-| Sees | Everything | Everything | Everything (except saved plan templates) |
-| Sites, galleries, key dates, templates, Settings | Create, change, delete | Read | Read |
+| Sees | Everything | Everything | Everything |
+| Sites, galleries, key dates, Settings | Create, change, delete | Read | Read |
 | Projects, phases, gates, baselines, timeline drag/lock | Create, change, delete | Read (except formal gate decisions & budget forecasts below) | Read |
-| Gate decisions, phase checklists & requirements | Full | Record/change decisions; add/edit/review checklist items | Read; add reference links on assigned projects |
+| Gate decisions, Scope items & subtasks | Full | Record/change decisions; add/edit Scope items | Read; set Scope status, edit notes/links, tick and assign subtasks on assigned projects |
 | Spending approvals & guarded budget forecasts | Full | Approve / return / delete requests & expenses; edit budget forecasts | Raise requests & log expenses on **assigned projects**; never delete |
 | Who is on each project (Team) | Assign, change role, remove | Assign, change role, remove | Read |
 | RAID items, comments | Full | Full | **Only on projects they're assigned to**; never delete |
@@ -34,7 +34,7 @@ every change (who, when, old and new values), so anything outside the rules can 
 
 ### How the app knows your role
 
-Dataverse decides, not the app. Only the Admin role (and System Administrators) can read the plan-templates table, so
+Dataverse decides, not the app. Only the Admin role (and System Administrators) can read the `muse_plantemplate` table — the retired plan-templates table, kept in the schema purely as this probe — so
 the app reads one row of it at startup. If the read succeeds you're an admin; if access is denied you're a member. If
 the check can't be made at all (for example, a network failure), you get the member view, which is the safe default.
 `?role=` only works with the sample data.

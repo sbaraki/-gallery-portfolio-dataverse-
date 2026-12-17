@@ -58,12 +58,11 @@ test("addCriterion and updateCriterionDetails store optional ID, buildRoute, est
   assert.equal(edited.patches[0].set.targetFy, 2027);
 });
 
-test("isWorkplanItemOpen checks legacy status and nested success criteria", () => {
-  const allDone = "[x] Scope clear\n[x] Drawings linked";
-  const partial = "[x] Scope clear\nDrawings linked";
-  assert.equal(isWorkplanItemOpen({ id: "1", name: "A", gateId: "gt3", status: CriterionStatus.Met, description: allDone }), false);
-  assert.equal(isWorkplanItemOpen({ id: "2", name: "B", gateId: "gt3", status: CriterionStatus.Met, description: partial }), true);
-  assert.equal(isWorkplanItemOpen({ id: "3", name: "C", gateId: "gt3", status: CriterionStatus.Waived, description: partial }), false);
+test("isWorkplanItemOpen reads the Scope status pill alone; retired requirement rows read closed", () => {
+  assert.equal(isWorkplanItemOpen({ id: "1", name: "A", gateId: "gt3", deliverableStatus: DeliverableStatus.Open }), true);
+  assert.equal(isWorkplanItemOpen({ id: "2", name: "B", gateId: "gt3", deliverableStatus: DeliverableStatus.InProgress }), true);
+  assert.equal(isWorkplanItemOpen({ id: "3", name: "C", gateId: "gt3", deliverableStatus: DeliverableStatus.Complete }), false);
+  assert.equal(isWorkplanItemOpen({ id: "4", name: "D", gateId: "gt3", status: CriterionStatus.Met }), false, "a retired row (no Scope status) reads closed");
 });
 
 test("fourLayerSummary sums Workplan estimates live by FY alongside Budget, Committed, and Spent", () => {
@@ -199,22 +198,19 @@ test("subtasks stay editable independent of gate decisions while providing phase
     ],
     gates: [passedGate, openGate],
     gateCriteria: [del],
-    gateDecisions: [],
-    acceptanceCriteria: [sub1, sub2]
+    gateDecisions: []
   });
   const prog = planProject(project, ix, "2026-12-15");
-  assert.equal(prog.phases[0].assessment?.total, 1);
-  assert.equal(prog.phases[0].assessment?.met, 1);
-  assert.equal(prog.phases[1].assessment?.total, 1);
-  assert.equal(prog.phases[1].assessment?.pending, 1);
+  assert.equal(prog.phases[0].assessment?.state, "passed", "a passed gate reads passed whatever its Scope items and subtasks do");
+  assert.equal(prog.phases[0].assessment?.open, true);
+  assert.equal(prog.phases[1].assessment?.state, "upcoming", "an undecided gate is independent of Scope and subtasks");
 });
 
 test("isWorkplanItemOpen trusts DeliverableStatus Complete even with unchecked subtasks", () => {
   const del: GateCriterion = { id: "d1", name: "Deck", gateId: "gt3", deliverableStatus: DeliverableStatus.Complete };
-  const openSub = [{ id: "s1", name: "Leftover note", requirementId: "d1", status: CheckStatus.Open }];
-  assert.equal(isWorkplanItemOpen(del, openSub), false);
+  assert.equal(isWorkplanItemOpen(del), false, "the pill is the source of truth; subtasks are not consulted");
   const inReview: GateCriterion = { ...del, deliverableStatus: DeliverableStatus.NeedsTechnicalReview };
-  assert.equal(isWorkplanItemOpen(inReview, []), true);
+  assert.equal(isWorkplanItemOpen(inReview), true);
 });
 
 test("updateDeliverable moves a deliverable to another phase gate", () => {

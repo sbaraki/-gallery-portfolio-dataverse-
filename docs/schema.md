@@ -37,9 +37,8 @@ and exhibitions close through a small **deinstall** phase. Permanent projects sk
 single **opening milestone** instead, which for them is the project's last gate. Only Permanent has no run;
 Traveller, Capital and Other projects can all have one.
 
-A new project starts empty or from a saved **plan template** (`muse_plantemplate`). Nothing is invented: a gate
-starts with the requirements and approver the planner gave, by hand or from the template. Phases a project lacks
-are drawn on the roadmap.
+A new project starts empty: its phases, gates and Scope are added on the Plan tab. Nothing is invented — a gate
+starts with no Scope items. Phases a project lacks are drawn on the roadmap.
 
 A **phase** is one of the five above (`muse_phasetype`). A project can split a phase into **sub-phases**, each its
 own `muse_phase` row with its own name and gate: a large project may split design development into Concept,
@@ -133,23 +132,24 @@ opening milestone gate. A deinstall after the run can never threaten the opening
 | muse_phaseid | Lookup → muse_phase | The phase this gate closes (optional, remove-link on delete) |
 | muse_criterianote | Memo | Legacy free-text criteria; superseded by muse_gatecriterion rows (`code-app/scripts/from-seed.mjs` synthesizes the summary line for the sample data) |
 
-### muse_gatecriterion — a gate requirement
-Shown as **Gate requirement**; the table name predates requirements having criteria and is kept (renaming a deployed
-table is destructive). A requirement is something the team delivers to pass the gate — "Final design documentation
-delivered". Requirements are flat and categorized directly on `muse_gatecriterion`; document links are references to
-the outputs of the work, with no approval tied to them. Rules: `code-app/src/domain/requirements.ts`.
+### muse_gatecriterion — a Scope item under a gate
+Shown as **Scope**; the table name is historical and is kept (renaming a deployed table is destructive). A Scope item
+is a deliverable the project must produce under its gate — "Final design documentation". Scope items sit flat on
+`muse_gatecriterion`; document links are references to the outputs of the work, with no approval tied to them.
+Rules: `code-app/src/domain/components.ts`.
 
-- An admin marks each requirement **Complete**, **Incomplete** (with an optional review note), or **Waived** (with a reason), or reopens it. A decided gate freezes everything except the **conditions** of a pass with conditions: requirements still open when the gate passed stay workable until settled.
-- Links: one on the requirement (`muse_documenturl`). The project team adds, changes or clears it at any status until the gate is decided.
-- The gate counts requirements: readiness = (met + waived) / total.
-- Legacy: Submitted (100000004) is no longer set; rows that carry it read as Open (its label is now "Open").
+- The Scope status (`muse_deliverablestatus`) is the source of truth: Open, In Progress, Ready for Review, Ready for Production, Complete. A gate is an independent management decision — its decision never depends on Scope items or subtasks.
+- Links: one on the item (`muse_documenturl`). The project team adds, changes or clears it.
+- Subtasks hang under a Scope item in `muse_requirementcriterion` (below).
+- Legacy: rows with no Scope status belong to the retired gate-requirement workflow (status confirmation, waivers, description checklists). `scripts/remove-requirements.ps1` deletes them (WhatIf-first, DEV only by default).
 
 | Column | Type | Notes |
 |---|---|---|
 | muse_name | String (200) | e.g. "Final design documentation delivered" |
 | muse_gateid | Lookup → muse_gate | Required, cascade delete |
 | muse_sequence | Whole number | Display order |
-| muse_criterionstatus | Choice | Requirement status: Pending ("Open") / Met ("Complete") / Not met ("Incomplete") / Waived; Submitted is legacy and reads as Open |
+| muse_criterionstatus | Choice | Legacy requirement status (Pending / Met / Not met / Waived; Submitted is legacy). Retired rows carry it; Scope items are read by `muse_deliverablestatus` instead |
+| muse_deliverablestatus | Choice | Scope status: Open / In Progress / Ready for Review / Ready for Production / Complete — the source of truth for a Scope item |
 | muse_description | Memo | What the requirement is |
 | muse_documenturl | String (1000) | Reference link to an output of the work (normally in the project's SharePoint library); no approval tied to it |
 | muse_submittedon / muse_submittedby | Date only / String (200) | Legacy (the old submit step); cleared when such a row moves on |
@@ -160,14 +160,11 @@ the outputs of the work, with no approval tied to them. Rules: `code-app/src/dom
 | muse_category | String (60) | Optional free-text label chosen by the planner (e.g. Document, Meeting, Review, Action) |
 | muse_waitingonexternal | Boolean | True when this gate requirement is waiting on an external party (admin-only while open) |
 
-Members have Write on this table (they add reference links); adding, removing, confirming and waiving requirements is admin-only, enforced in
+Members have Write on this table (they set Scope status, edit notes and links, and assign); adding and removing Scope items is admin-only, enforced in
 the app (`domain/access.ts` scopes a member's change to their projects).
 
-### muse_requirementcriterion — a checklist item of a requirement (parked)
-Retired in the code app (flat gate requirements on `muse_gatecriterion` replaced nested sub-checklists). Kept in `schema/model.json` as **parked** so managed-solution upgrades never perform destructive table drops.
-
-Plan templates (`muse_plantemplate`, version 2) carry each requirement's description and checklist; version 1
-templates (requirements as plain strings) still read.
+### muse_requirementcriterion — a subtask under a Scope item
+Live in the code app: the checkbox tasks under a Scope item (task, assignee, due date, optional phase tag). Members tick, edit and assign them on their projects. Rules: `code-app/src/domain/components.ts`.
 
 ### muse_gatedecisionlog — the gate's decision trail
 | Column | Type | Notes |
@@ -291,13 +288,13 @@ Kept under **Settings → Key dates** and drawn as shaded bands on the roadmap t
 | muse_start | Date only | The day, or the first day of a span |
 | muse_end | Date only | Last day of a span (inclusive); empty for a single day |
 
-### muse_plantemplate — a reusable phase plan
-Saved by a planner from a project's plan (**Save as template**), listed under **Settings → Plan templates**, and
-offered when creating a project. Standalone: no lookups; projects made from it are copies. Admins only: members have no access, and the app uses that to tell the roles apart ([security](security.md#how-the-app-knows-your-role)).
+### muse_plantemplate — retired plan templates (kept as the admin probe)
+The plan-template feature is retired: no screen reads or writes this table. It stays in `schema/model.json` purely
+because the app probes it at startup to tell Admin from Member — members hold no read on it ([security](security.md#how-the-app-knows-your-role)). Any rows saved in DEV/PROD are unused.
 | Column | Type | Notes |
 |---|---|---|
 | muse_name | String (200) | e.g. "Travelling show" |
-| muse_definition | Multiline (100000) | JSON `{ version, phases: [{ type, name, days, approver?, requirements[] }] }` — lengths in Mon–Fri days; no dates, statuses or decisions. Read tolerantly (code-app/src/domain/templates.ts) |
+| muse_definition | Multiline (100000) | Retired JSON plan body; never read by the app |
 
 ### muse_projectmember — a person on a project team
 Admins manage it on the project's **Team** tab. Everyone on a team is a team member: there is no lead or other

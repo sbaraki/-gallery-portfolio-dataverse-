@@ -11,16 +11,19 @@
  * - Phases may hold milestones (dated checkpoints inside the phase). They don't gate anything; they move with their
  *   phase when it is pushed later.
  * - Hard stage-gate: phase N+1 is locked until phase N's gate passes (Approved or Conditional go). Work may not be
- *   marked started in a locked phase, and a gate cannot be decided before the gate ahead of it has passed.
+ *   marked started in a locked phase.
+ * - Gates are independent management decisions: any gate can be decided in any order, and nothing about the
+ *   Scope items or subtasks under it holds, counts toward, or blocks the decision — that work is context
+ *   shown beside the gate (in the project workspace), never an input to it.
  * - Push-forward only: when a gate slips, every later phase moves later just enough to start the working day after
  *   it (a gap is used up first). Moving a gate earlier never pulls later phases in; they gain slack.
  * - An undecided gate whose date has gone by is forecast for today: it cannot be decided in the past.
  * - The opening date never moves by itself. A last gate forecast on or after opening is an opening risk.
  *   A permanent project has no public run: `opening` is its single opening milestone (a permanent gate set).
  */
-import { CheckStatus, CriterionStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
+import { DeliverableStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
 import { addDays, addWorkdays, daysBetween, fmtDay, isISODay, isWorkday, nextWorkday, relDays, rollForward, workdaysBetween, type NonWorkingDays } from "./dates.ts";
-import type { AcceptanceCriterion, Collection, Gate, GateCriterion, GateDecision, ISODay, Milestone, Phase, Portfolio, Project } from "./types.ts";
+import type { Collection, Gate, GateCriterion, GateDecision, ISODay, Milestone, Phase, Portfolio, Project } from "./types.ts";
 
 /** What a gate is called everywhere: its own title ("Design development gate"); its number ("Gate 3") only when it has none. */
 export const gateName = (g: { name?: string; label?: string }): string => g.name?.trim() || g.label || "Gate";
@@ -33,13 +36,6 @@ export interface GateAssessment {
   state: GateState;
   /** Passed or Conditional go: the next phase may start. */
   open: boolean;
-  met: number; waived: number; notMet: number; pending: number; total: number;
-  /** Met + waived as a share of the criteria; the stored readiness when the gate has no criteria rows. */
-  readiness: number;
-  /** Criteria still holding the gate (not met first, then pending). */
-  blockers: GateCriterion[];
-  /** Every criterion, in plan order. */
-  criteria: GateCriterion[];
   /** Days from today to the decision date (negative when overdue). */
   daysToDecision?: number;
   /** One line a committee member can act on. */
@@ -63,44 +59,38 @@ export function sortDecisions(list: GateDecision[]): GateDecision[] {
   return [...list].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || list.indexOf(b) - list.indexOf(a));
 }
 
-export function assessGate(gate: Gate, criteria: GateCriterion[], decisions: GateDecision[], today: ISODay): GateAssessment {
-  const c = sortCriteria(criteria);
-  const met = c.filter((x) => x.status === CriterionStatus.Met).length;
-  const waived = c.filter((x) => x.status === CriterionStatus.Waived).length;
-  const notMetList = c.filter((x) => x.status === CriterionStatus.NotMet);
-  const pendingList = c.filter((x) => x.status !== CriterionStatus.Met && x.status !== CriterionStatus.Waived && x.status !== CriterionStatus.NotMet);
-  const total = c.length;
-  const readiness = total ? Math.round(((met + waived) / total) * 100) : (gate.readiness ?? 0);
+/**
+ * Assess a gate from the record and its decision trail alone. Gates are independent management decisions:
+ * nothing about Scope items or subtasks holds a gate, counts toward it, or blocks it — that work is context
+ * shown beside the gate, never an input to it.
+ */
+export function assessGate(gate: Gate, decisions: GateDecision[], today: ISODay): GateAssessment {
   const latest = sortDecisions(decisions)[0];
   const daysToDecision = gate.due ? daysBetween(today, gate.due) : undefined;
-  const blockers = [...notMetList, ...pendingList];
-  const base = { met, waived, notMet: notMetList.length, pending: pendingList.length, total, readiness, blockers, criteria: c, daysToDecision, latest };
+  const base = { daysToDecision, latest };
 
   if (gate.status === GateStatus.Passed) {
     const conditional = gate.decision === GateDecisionValue.Conditional;
-    // The conditions are the requirements still open: once they are all settled, the conditions are met.
-    const met = conditional && total > 0 && !blockers.length;
-    const detail = met ? "Conditions met." : conditional ? "Next phase can start, with conditions." : "Next phase can start.";
-    return { ...base, state: conditional ? "conditional" : "passed", open: true, tone: conditional && !met ? "warning" : "success",
-      verdict: met ? "Passed with conditions: conditions met." : `${conditional ? "Passed with conditions" : "Passed"}: ${detail[0].toLowerCase()}${detail.slice(1)}`, detail };
+    const detail = "Next phase can start.";
+    return { ...base, state: conditional ? "conditional" : "passed", open: true, tone: conditional ? "warning" : "success",
+      verdict: `${conditional ? "Passed with conditions" : "Passed"}: ${detail[0].toLowerCase()}${detail.slice(1)}`, detail };
   }
   if (gate.status === GateStatus.Failed) {
     const detail = "Phase repeats, then returns to this gate.";
     return { ...base, state: "failed", open: false, tone: "danger", verdict: `Sent back: ${detail.toLowerCase()}`, detail };
   }
   if (latest?.decision === GateDecisionValue.Hold) {
-    const detail = blockerText(base);
+    const detail = "Awaiting a new decision.";
     return { ...base, state: "hold", open: false, tone: "danger",
       verdict: `On hold since ${latest.date ? fmtDay(latest.date) : "the last review"}. ${detail}`, detail };
   }
   const state: GateState = daysToDecision !== undefined && daysToDecision < 0 ? "overdue"
     : daysToDecision !== undefined && daysToDecision <= DUE_SOON_DAYS ? "due-soon"
       : gate.status === GateStatus.InReview ? "in-review" : "upcoming";
-  const ready = total > 0 && blockers.length === 0;
-  const detail = ready ? "Ready to decide." : total === 0 ? "No requirements yet." : blockerText(base);
+  const detail = "Ready to decide.";
   const verdict = state === "overdue" ? `Overdue. ${detail}` : detail;
-  const tone = state === "overdue" ? "danger" : ready ? "success" : "info";
-  return { ...base, state, open: false, tone, verdict, detail };
+  const tone = state === "overdue" ? "danger" : "info";
+  return { ...base, state, open: false, verdict, detail, tone };
 }
 
 /** When a gate is decided, said one way everywhere (decision cards, the gate panel, roadmap labels, project and
@@ -149,21 +139,6 @@ export function gateTiming(plan: PhasePlan, today: ISODay, programme?: Programme
   }
   if (!g.due) return { dateLabel: "Due", phrase: "undated", short: "undated" };
   return { dateLabel: "Due", date: g.due, phrase: relDays(a.daysToDecision!), short: fmtDay(g.due, true) };
-}
-
-/** The requirements a gate's hover card lists: what still holds the gate first (not met, then open), then what is
- *  settled, in plan order; at most `max`, with the rest counted. */
-export function gateCardLines(a: Pick<GateAssessment, "blockers" | "criteria">, max = 5): { lines: GateCriterion[]; more: number } {
-  const held = new Set(a.blockers.map((c) => c.id));
-  const ordered = [...a.blockers, ...a.criteria.filter((c) => !held.has(c.id))];
-  return { lines: ordered.slice(0, max), more: Math.max(0, ordered.length - max) };
-}
-
-/** "Blocked" only when a criterion has failed; criteria that simply aren't settled yet are "pending". */
-function blockerText(a: { notMet: number; pending: number }): string {
-  if (a.notMet) return `Blocked: ${[`${a.notMet} incomplete`, a.pending ? `${a.pending} open` : ""].filter(Boolean).join(", ")}.`;
-  if (a.pending) return `${a.pending} requirement${a.pending === 1 ? "" : "s"} open.`;
-  return "Ready to decide.";
 }
 
 /* -------------------------------------------------------------- programme */
@@ -221,8 +196,6 @@ export interface Index {
   gatesByProject: Map<string, Gate[]>;
   criteriaByGate: Map<string, GateCriterion[]>;
   decisionsByGate: Map<string, GateDecision[]>;
-  /** Phase-tagged subtasks (muse_requirementcriterion) per phase. */
-  subtasksByPhase: Map<string, AcceptanceCriterion[]>;
   /** Milestones per phase, by date. */
   milestonesByPhase: Map<string, Milestone[]>;
   milestones: Milestone[];
@@ -234,7 +207,7 @@ export interface Index {
 
 const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]); };
 
-export function indexPortfolio(p: Pick<Portfolio, "phases" | "gates" | "gateCriteria" | "gateDecisions"> & Partial<Pick<Portfolio, "milestones" | "acceptanceCriteria">>): Index {
+export function indexPortfolio(p: Pick<Portfolio, "phases" | "gates" | "gateCriteria" | "gateDecisions"> & Partial<Pick<Portfolio, "milestones">>): Index {
   const phaseById = new Map<string, Phase>();
   const phasesByProject = new Map<string, Phase[]>();
   for (const ph of p.phases) {
@@ -266,15 +239,11 @@ export function indexPortfolio(p: Pick<Portfolio, "phases" | "gates" | "gateCrit
   for (const c of p.gateCriteria) push(criteriaByGate, c.gateId, c);
   const decisionsByGate = new Map<string, GateDecision[]>();
   for (const d of p.gateDecisions) push(decisionsByGate, d.gateId, d);
-  const subtasksByPhase = new Map<string, AcceptanceCriterion[]>();
-  for (const s of p.acceptanceCriteria ?? []) {
-    if (s.phaseId) push(subtasksByPhase, s.phaseId, s);
-  }
   const milestones = p.milestones ?? [];
   const milestonesByPhase = new Map<string, Milestone[]>();
   for (const m of milestones) push(milestonesByPhase, m.phaseId, m);
   for (const list of milestonesByPhase.values()) list.sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || a.name.localeCompare(b.name));
-  return { phasesByProject, gateByPhase, gatesByProject, criteriaByGate, decisionsByGate, subtasksByPhase, milestonesByPhase, milestones, reseat, strayGatesByProject };
+  return { phasesByProject, gateByPhase, gatesByProject, criteriaByGate, decisionsByGate, milestonesByPhase, milestones, reseat, strayGatesByProject };
 }
 
 export const byPhaseOrder = (a: Phase, b: Phase): number =>
@@ -310,27 +279,9 @@ export function planProject(project: Project, ix: Index, today: ISODay, nonWorki
 
   phases.forEach((phase, index) => {
     const gate = ix.gateByPhase.get(phase.id);
-    const phaseSubtasks = ix.subtasksByPhase.get(phase.id) ?? [];
-    const gateItems: GateCriterion[] = gate
-      ? (phaseSubtasks.length > 0
-        ? phaseSubtasks.map((s) => ({
-            id: s.id,
-            name: s.name,
-            gateId: gate.id,
-            sequence: s.sequence,
-            assignee: s.assignee,
-            due: s.due,
-            status: s.status === CheckStatus.Met
-              ? CriterionStatus.Met
-              : s.status === CheckStatus.NotApplicable
-                ? CriterionStatus.Waived
-                : s.status === CheckStatus.NotMet
-                  ? CriterionStatus.NotMet
-                  : CriterionStatus.Pending
-          }))
-        : (ix.criteriaByGate.get(gate.id) ?? []).filter((c) => c.deliverableStatus === undefined))
-      : [];
-    const assessment = gate ? assessGate(gate, gateItems, ix.decisionsByGate.get(gate.id) ?? [], today) : undefined;
+    // Gates are assessed from the record and its decision trail alone: Scope items and subtasks are
+    // context shown beside a gate, never inputs to it.
+    const assessment = gate ? assessGate(gate, ix.decisionsByGate.get(gate.id) ?? [], today) : undefined;
     const locked = index > 0 && !prevOpen;
     const phaseDone = !!assessment?.open || (!gate && phase.status === RecordStatus.Complete);
     // Deliberate fast-track: planned to start on or before the previous phase's own work end.
@@ -383,10 +334,11 @@ export function planProject(project: Project, ix: Index, today: ISODay, nonWorki
       const done = m.status === RecordStatus.Complete;
       return { milestone: m, done, forecast: m.date && shift && !done ? shiftAfter(m.date, shift, nonWorking) : m.date };
     });
+    // Scope items' target dates draw as marks on the phase row (legacy requirement rows no longer exist).
     const datedItems = (gate ? ix.criteriaByGate.get(gate.id) ?? [] : [])
-      .filter((c) => !!c.due)
+      .filter((c) => c.deliverableStatus !== undefined && !!c.due)
       .map((c) => {
-        const done = c.status === CriterionStatus.Met || c.status === CriterionStatus.Waived;
+        const done = c.deliverableStatus === DeliverableStatus.Complete;
         const m: Milestone = {
           id: c.id, name: c.name, phaseId: phase.id, date: c.due,
           status: done ? RecordStatus.Complete : RecordStatus.NotStarted, assignee: c.assignee
@@ -675,13 +627,6 @@ export function gateMarkDay(plan: PhasePlan): ISODay | undefined {
   return plan.gateForecast ?? plan.gate?.due;
 }
 
-/** Set one exit criterion's status (and optionally evidence). */
-export function setCriterion(c: GateCriterion, status: number, evidence?: string): Outcome {
-  const set: Partial<GateCriterion> = { status };
-  if (evidence !== undefined) set.evidence = evidence;
-  return { ok: true, patches: [{ collection: "gateCriteria", id: c.id, set, prev: pick(c, ["status", "evidence"]) }], creates: [], summary: [] };
-}
-
 /* ---------------------------------------------------------- portfolio view */
 
 export interface GateAgendaItem { project: Project; plan: PhasePlan; programme: Programme }
@@ -695,10 +640,6 @@ export function decisionsDue(programmes: Programme[]): GateAgendaItem[] {
     .sort((a, b) => rank(a.plan.assessment!.state) - rank(b.plan.assessment!.state) ||
       (a.plan.gate!.due ?? "").localeCompare(b.plan.gate!.due ?? ""));
 }
-
-/** Gates passed with conditions that still have unsettled requirements (open conditions). */
-export const openGateConditions = (p: Programme): PhasePlan[] =>
-  p.phases.filter((pl) => !!pl.gate && pl.assessment?.state === "conditional" && pl.assessment.blockers.length > 0);
 
 /** Concise schedule variance summary for Project Overview: opening float and max baseline slip across phases. */
 export interface ScheduleVariance {

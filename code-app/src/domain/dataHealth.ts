@@ -8,7 +8,6 @@ import { isSubtaskDone } from "./components.ts";
 import { daysBetween } from "./dates.ts";
 import { isFinished } from "./list.ts";
 import { isOpenRaid } from "./project.ts";
-import { isSettled } from "./requirements.ts";
 import type { Programme } from "./stageGate.ts";
 import type { Collection, ISODay, Portfolio, Project } from "./types.ts";
 
@@ -51,7 +50,6 @@ const COLLECTION_LABEL: Partial<Record<Collection, string>> = {
   expenses: "Spending requests",
   expenseLines: "Logged expenses",
   keyDates: "Key dates",
-  templates: "Plan templates",
   projectMembers: "Project teams",
   settings: "Settings"
 };
@@ -146,7 +144,8 @@ export function weeklyHygiene(data: Portfolio, programmes: Programme[], today: I
   for (const c of data.gateCriteria) {
     const g = gateById.get(c.gateId);
     if (!g) continue;
-    const open = c.deliverableStatus !== undefined ? !isDeliverableComplete(c) : !isSettled(c);
+    // Scope items only: retired requirement rows (no Scope status) are not counted.
+    const open = c.deliverableStatus !== undefined && !isDeliverableComplete(c);
     if (open && !c.assignee?.trim()) bumpUnassigned(g.projectId);
   }
   for (const s of data.acceptanceCriteria) {

@@ -12,7 +12,7 @@ export const GATE_STATE_LABEL: Record<GateState, string> = {
   "due-soon": "Upcoming", "in-review": "Upcoming", upcoming: "Upcoming"
 };
 
-export function GateMark({ state, size = 18 }: { state: GateState; readiness?: number; size?: number; locked?: boolean }) {
+export function GateMark({ state, size = 18 }: { state: GateState; size?: number; locked?: boolean }) {
   const c = TONE[state];
   const solid = state === "passed" || state === "conditional" || state === "hold" || state === "failed";
   return (

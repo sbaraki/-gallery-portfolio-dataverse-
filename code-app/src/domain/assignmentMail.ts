@@ -17,8 +17,8 @@ const GREY = "#616161";
 
 /** The work collections that send immediate assignment emails (excludes spending requests, which notify on EO approval). */
 const WORK: Partial<Record<string, AssignmentKind>> = {
-  gateCriteria: "requirement",
-  acceptanceCriteria: "requirement",
+  gateCriteria: "scope",
+  acceptanceCriteria: "scope",
   milestones: "milestone",
   raidItems: "raid"
 };
@@ -93,7 +93,7 @@ function workOf(kind: AssignmentKind, row: Record<string, unknown>, data: Portfo
   const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
   const name = String(row.name ?? "");
   const id = String(row.id ?? "");
-  if (kind === "requirement") {
+  if (kind === "scope") {
     if (typeof row.requirementId === "string") {
       const parent = data.gateCriteria.find((c) => c.id === row.requirementId);
       const gate = parent ? data.gates.find((g) => g.id === parent.gateId) : undefined;
@@ -260,7 +260,7 @@ export function noticeHtml(work: AssignedWork[], opts: { today: ISODay; dev?: bo
     const badges = flagPills(w);
 
     const partRow = w.kind !== "raid" && w.partOf
-      ? `<tr><td style="width:92px;padding:3px 8px 3px 0;color:${GREY};vertical-align:top">${w.kind === "requirement" ? "Gate" : "Phase"}</td><td style="padding:3px 0;color:${INK}">${esc(w.partOf)}</td></tr>`
+      ? `<tr><td style="width:92px;padding:3px 8px 3px 0;color:${GREY};vertical-align:top">${w.kind === "scope" ? "Scope" : "Phase"}</td><td style="padding:3px 0;color:${INK}">${esc(w.partOf)}</td></tr>`
       : "";
 
     const openingPill = w.opening

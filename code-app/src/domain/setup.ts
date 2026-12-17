@@ -14,19 +14,17 @@
  * - The record of a decision is kept: a decided gate's criteria are frozen, and a phase, gate or project with a
  *   decision or approved spending on it cannot be deleted — change its status instead.
  * - Dates of an existing phase change through the reschedule rule (stageGate.ts), which pushes later phases.
- * - Nothing is invented: a gate starts with the requirements and approver the planner gave (by hand or from a saved
- *   template, domain/templates.ts), and none when they gave none.
+ * - Nothing is invented: a new gate starts with no Scope items; they are added on the Plan tab (domain/components.ts).
  */
 import { CriterionStatus, CommentTarget, ExpenseStatus, GateStatus, KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
-import { addMonths, addWorkdays, fmtDay, isISODay, isWorkday, maxDay, nextWorkday, rollForward, workdaysBetween, type NonWorkingDays } from "./dates.ts";
+import { addMonths, addWorkdays, fmtDay, isISODay, isWorkday, maxDay, nextWorkday, type NonWorkingDays } from "./dates.ts";
 import { boundaryOf, byPhaseOrder, gateName, type Changes, type NewRecord, type Outcome, type Patch, type Removal } from "./stageGate.ts";
 import type { Gallery, Gate, GateCriterion, ISODay, KeyDate, Location, Phase, Portfolio, Project } from "./types.ts";
 import { checkCode, cleanCode } from "./project.ts";
-import { requirementRecords, type RequirementSpec } from "./requirements.ts";
 
 /* ------------------------------------------------------------ assignments */
 
-/** Who requirements can be assigned to: the project's team, by display name, A–Z. */
+/** Who Scope items and subtasks can be assigned to: the project's team, by display name, A–Z. */
 export function assignableNames(data: Pick<Portfolio, "projectMembers">, projectId: string): string[] {
   const names = new Set(data.projectMembers.filter((m) => m.projectId === projectId && m.name.trim()).map((m) => m.name.trim()));
   return [...names].sort((a, b) => a.localeCompare(b));
@@ -57,7 +55,6 @@ export const OPENING_FLOAT = 5;
 export const isGated = (type: number | undefined): boolean => type !== PhaseType.Deinstall;
 /** The gate label follows the phase's place in the canonical set, so inserting a phase never relabels a decided gate. */
 export const gateLabel = (type: number): string => `Gate ${PHASE_ORDER.indexOf(type) + 1}`;
-const isPreRun = (type: number) => type !== PhaseType.Deinstall;
 type Named = { name: string; type?: number };
 /**
  * The phase a sub-phase belongs to. A phase is split into sub-phases when the project has more than one record of
@@ -74,22 +71,10 @@ const kindOf = (ph: Named, siblings: Named[]) => subPhaseOf(ph, siblings) ? "sub
 /** Where a phase's type sits in the canonical order; a phase of no known type sits first (legacy rows). */
 export const typeRank = (type: number | undefined): number => PHASE_ORDER.indexOf(type ?? -1);
 
-/** The phase types a new project starts with: all five for an exhibition; a permanent project has no run to deinstall. */
-export const defaultTypes = (projectType: number): number[] =>
-  projectType === ProjectType.Permanent ? PHASE_ORDER.filter(isPreRun) : [...PHASE_ORDER];
-
 /* ------------------------------------------------------- durations by unit */
 
 /** A phase duration the planner picks as a unit: weeks or months. */
 export interface Duration { weeks?: number; months?: number }
-
-/** The durations offered as one-click chips when a phase is added: short stints in working weeks, longer ones in
- *  calendar months (four months is a usual concept phase). */
-export const DURATION_PRESETS: (Duration & { label: string })[] = [
-  { label: "2 weeks", weeks: 2 }, { label: "4 weeks", weeks: 4 }, { label: "8 weeks", weeks: 8 },
-  { label: "1 month", months: 1 }, { label: "2 months", months: 2 }, { label: "3 months", months: 3 },
-  { label: "4 months", months: 4 }, { label: "6 months", months: 6 }
-];
 
 /** A phase's last day for a duration, from its first: weeks are working weeks (5 workdays each, like DEFAULT_WORKDAYS);
  *  months are calendar months (addMonths), rolled back onto a working day so the gate never sits on a weekend. */
@@ -99,6 +84,20 @@ export function durationEnd(start: ISODay, d: Duration, nonWorking?: NonWorkingD
   if (months <= 0) return start;
   return maxDay(start, rollBack(addMonths(start, months), nonWorking));
 }
+function rollBack(d: ISODay, nonWorking?: NonWorkingDays): ISODay {
+  let x = d;
+  let skipped = 0;
+  while (!isWorkday(x, nonWorking)) {
+    if (++skipped > 400) {
+      let fb = d;
+      while (!isWorkday(fb)) fb = addWorkdays(fb, -1);
+      return fb;
+    }
+    x = addWorkdays(x, -1);
+  }
+  return x;
+}
+
 
 /** The gate (or end) of the last phase at or before this type that has dates: where a new phase of the type may start after. */
 function prevPhaseEnd(project: Project, data: Pick<Portfolio, "phases" | "gates">, type: number): ISODay | undefined {
@@ -118,141 +117,6 @@ function prevPhaseEnd(project: Project, data: Pick<Portfolio, "phases" | "gates"
 export function nextPhaseStart(project: Project, data: Pick<Portfolio, "phases" | "gates">, type: number, today: ISODay, nonWorking?: NonWorkingDays): ISODay {
   const prevEnd = prevPhaseEnd(project, data, type);
   return prevEnd ? nextWorkday(prevEnd, nonWorking) : nextWorkday(today, nonWorking);
-}
-
-/* ------------------------------------------------------------ plan drafts */
-
-/** One phase of a plan about to be created. A template carries the gate's approver and requirements with it. */
-export interface PlanRow { type: number; name: string; start?: ISODay; end?: ISODay; approver?: string; requirements?: (RequirementSpec | string)[] }
-
-/** One phase of a plan to draft: its type, its name (the type's label when blank) and its usual duration. */
-export interface DraftPhase { type: number; name?: string; days?: number }
-
-export interface DraftInput {
-  /** The phases, in order; a type may repeat. Kept in the canonical order of types (stable within a type). */
-  phases?: DraftPhase[];
-  /** Shorthand for one phase of each type given, at its default duration. */
-  types?: number[];
-  /** First working day of the project; used when there's no opening to plan back from. */
-  start?: ISODay;
-  opening?: ISODay;
-  closing?: ISODay;
-  today: ISODay;
-  nonWorking?: NonWorkingDays;
-}
-
-/**
- * A first phase plan, for the planner to adjust before anything is saved.
- * - With an opening: the pre-run phases end OPENING_FLOAT working days before it — fitted between the start and
- *   that day in proportion to their default durations when a start is given, else planned back at default durations.
- * - Without an opening: planned forward from the start (or the next working day) at default durations.
- * - Deinstall starts the working day after closing; with no closing it stays undated.
- */
-export function draftPlan(input: DraftInput): PlanRow[] {
-  const given: DraftPhase[] = input.phases ?? (input.types ?? []).map((type) => ({ type }));
-  const list = given.filter((p) => PHASE_ORDER.includes(p.type))
-    .map((p, i) => ({ p, i })).sort((a, b) => typeRank(a.p.type) - typeRank(b.p.type) || a.i - b.i).map((x) => x.p);
-  const rows: PlanRow[] = list.map((p) => ({ type: p.type, name: p.name?.trim() || PHASE_TYPE_LABEL[p.type] }));
-  const len = (i: number) => Math.max(1, Math.round(list[i].days ?? DEFAULT_WORKDAYS[list[i].type] ?? 20));
-  const pre = list.map((_, i) => i).filter((i) => isPreRun(list[i].type));
-
-  const nw = input.nonWorking;
-  if (pre.length) {
-    const lastEnd = input.opening ? addWorkdays(input.opening, -(OPENING_FLOAT + 1), nw) : undefined;
-    const start = input.start ? rollForward(input.start, nw) : undefined;
-    if (lastEnd && start && start <= lastEnd && workdaysBetween(start, lastEnd, nw) + 1 >= pre.length) {
-      // Fit: share the working days available in proportion to the default durations.
-      const available = workdaysBetween(start, lastEnd, nw) + 1;
-      const total = pre.reduce((s, i) => s + len(i), 0);
-      let cursor = start;
-      let used = 0;
-      pre.forEach((i, k) => {
-        const remaining = pre.length - 1 - k;
-        const maxForThis = available - used - remaining;
-        const days = k === pre.length - 1 ? available - used : Math.min(maxForThis, Math.max(1, Math.round((len(i) / total) * available)));
-        used += days;
-        const end = addWorkdays(cursor, days - 1, nw);
-        rows[i] = { ...rows[i], start: cursor, end };
-        cursor = nextWorkday(end, nw);
-      });
-    } else if (lastEnd) {
-      let end = rollBack(lastEnd, nw);
-      for (const i of [...pre].reverse()) {
-        const s = addWorkdays(end, -(len(i) - 1), nw);
-        rows[i] = { ...rows[i], start: s, end };
-        end = addWorkdays(s, -1, nw);
-      }
-    } else {
-      let cursor = start ?? nextWorkday(input.today, nw);
-      for (const i of pre) {
-        const end = addWorkdays(cursor, len(i) - 1, nw);
-        rows[i] = { ...rows[i], start: cursor, end };
-        cursor = nextWorkday(end, nw);
-      }
-    }
-  }
-  if (input.closing) {
-    let cursor = nextWorkday(input.closing, nw);
-    list.forEach((p, i) => {
-      if (isPreRun(p.type)) return;
-      const end = addWorkdays(cursor, len(i) - 1, nw);
-      rows[i] = { ...rows[i], start: cursor, end };
-      cursor = nextWorkday(end, nw);
-    });
-  }
-  return rows;
-}
-
-function rollBack(d: ISODay, nonWorking?: NonWorkingDays): ISODay {
-  let x = d;
-  let skipped = 0;
-  while (!isWorkday(x, nonWorking)) {
-    if (++skipped > 400) {
-      let fb = d;
-      while (!isWorkday(fb)) fb = addWorkdays(fb, -1);
-      return fb;
-    }
-    x = addWorkdays(x, -1);
-  }
-  return x;
-}
-
-export interface PlanCheck { reason?: string; warnings: string[] }
-
-/** Check a phase plan: refusals for what the stage-gate model can't hold, warnings for what's merely risky. */
-export function checkPlan(rows: PlanRow[], run: { type: number; opening?: ISODay; closing?: ISODay }): PlanCheck {
-  const warnings: string[] = [];
-  const seen = new Set<string>();
-  let prev: PlanRow | undefined;
-  for (const r of rows) {
-    if (!r.name.trim()) return { reason: `Give the ${PHASE_TYPE_LABEL[r.type]} phase a name.`, warnings };
-    const key = r.name.trim().toLowerCase();
-    if (seen.has(key)) return { reason: `Two ${kindOf(r, rows)}s are called ${r.name.trim()}.`, warnings };
-    seen.add(key);
-    if (!!r.start !== !!r.end) return { reason: `${r.name} needs a start and end, or neither.`, warnings };
-    if (r.start && !isISODay(r.start)) return { reason: `${r.name} needs a valid start date.`, warnings };
-    if (r.end && !isISODay(r.end)) return { reason: `${r.name} needs a valid end date.`, warnings };
-    if (r.start && r.end && r.end < r.start) return { reason: `${r.name} ends before it starts.`, warnings };
-    if (r.start && prev?.end && r.start <= prev.end) {
-      return { reason: `${r.name} must start after ${prev.name} ends (${fmtDay(prev.end)}).`, warnings };
-    }
-    if (r.end) prev = r;
-    if (r.start && !isWorkday(r.start)) warnings.push(`${r.name} starts on a weekend.`);
-    if (r.end && isGated(r.type) && !isWorkday(r.end)) warnings.push(`${rowGate(r)} is on a weekend.`);
-  }
-  const order = rows.map((r) => typeRank(r.type));
-  if (order.some((o, i) => i > 0 && o < order[i - 1])) return { reason: "Phases must follow the canonical order.", warnings };
-  if (run.type === ProjectType.Permanent && run.closing) return { reason: "Permanent projects don't close.", warnings };
-  if (run.opening && run.closing && run.closing < run.opening) return { reason: `Closes before it opens.`, warnings };
-  const lastPre = rows.filter((r) => isPreRun(r.type) && r.end).pop();
-  if (run.opening && lastPre?.end && lastPre.end >= run.opening) {
-    warnings.push(`${rowGate(lastPre)} is on or after opening.`);
-  }
-  for (const de of rows.filter((r) => r.type === PhaseType.Deinstall)) {
-    if (de.start && run.closing && de.start <= run.closing) warnings.push(`${de.name.trim()} starts before closing.`);
-    if (!de.start) warnings.push(`${de.name.trim()} has no dates.`);
-  }
-  return { warnings };
 }
 
 /* --------------------------------------------------------------- projects */
@@ -282,51 +146,24 @@ function checkProjectFields(input: Pick<ProjectInput, "name" | "galleryId" | "ty
 }
 
 /**
- * Create a project, with the phase plan given (from a template) or none: phases are then added on its Plan tab.
- * Each row becomes a phase, with a gate closing every gated phase (on its last day) carrying the row's approver and
- * requirements. Nothing is added that the planner didn't choose. Baselines are set to the plan as created.
+ * Create a project: phases are added on its Plan tab. Baselines are set to the plan as created.
  * Records are created parent-first; the store swaps temporary ids for Dataverse's as they come back.
  */
-export function createProject(input: ProjectInput, rows: PlanRow[], data: Pick<Portfolio, "galleries" | "projects">, newId: NewId): Outcome {
+export function createProject(input: ProjectInput, data: Pick<Portfolio, "galleries" | "projects">, newId: NewId): Outcome {
   const bad = checkProjectFields(input, data);
   if (bad) return no(bad);
-  const check = checkPlan(rows, input);
-  if (check.reason) return no(check.reason);
-  const dated = rows.filter((r) => r.start && r.end);
-  const start = dated[0]?.start;
-  const end = [...dated.map((r) => r.end!), input.closing ?? ""].filter(Boolean).sort().pop();
   const projectId = newId("prj");
+  const end = input.closing || undefined;
   const creates: NewRecord[] = [{
     collection: "projects",
     record: {
       id: projectId, name: input.name.trim(), galleryId: input.galleryId, type: input.type, status: RecordStatus.NotStarted, progress: 0,
       budget: input.budget, opening: input.opening, closing: input.type === ProjectType.Permanent ? undefined : input.closing,
-      start, end, baselineStart: start, baselineEnd: end
+      start: undefined, end, baselineStart: undefined, baselineEnd: end
     }
   }];
-  const gates: NewRecord[] = [];
-  const criteria: NewRecord[] = [];
-  for (const [i, r] of rows.entries()) {
-    const phaseId = newId("ph");
-    creates.push({
-      collection: "phases",
-      record: { id: phaseId, name: r.name.trim(), projectId, type: r.type, sequence: i + 1, status: RecordStatus.NotStarted,
-        start: r.start, end: r.end, baselineStart: r.start, baselineEnd: r.end }
-    });
-    if (!isGated(r.type)) continue;
-    const gate = newGate(r.type, r.name.trim(), projectId, phaseId, r.end, r.approver, newId);
-    gates.push(gate);
-    criteria.push(...requirementRecords(r.requirements, gate.record.id, newId));
-  }
-  creates.push(...gates, ...criteria);
-  const summary = [rows.length
-    ? `${input.name.trim()} created with ${rows.length} phase${rows.length === 1 ? "" : "s"} and ${gates.length} gate${gates.length === 1 ? "" : "s"}.`
-    : `${input.name.trim()} created.`, ...check.warnings];
-  return ok([], creates, summary);
+  return ok([], creates, [`${input.name.trim()} created.`]);
 }
-
-/** The gate a planned row will get, by the name it will have (newGate). */
-const rowGate = (r: { name: string; type: number }) => r.name.trim() ? `${r.name.trim()} gate` : gateLabel(r.type);
 
 function newGate(type: number, phaseName: string, projectId: string, phaseId: string, due: ISODay | undefined, forum: string | undefined, newId: NewId): NewRecord & { record: { id: string } } {
   return {
@@ -518,7 +355,7 @@ export function clearBaseline(project: Project, phases: Phase[]): Outcome {
 
 /* ----------------------------------------------------------------- phases */
 
-export interface PhaseInput { type: number; name?: string; start?: ISODay; end?: ISODay; forum?: string; requirements?: (RequirementSpec | string)[]; allowOverlap?: boolean }
+export interface PhaseInput { type: number; name?: string; start?: ISODay; end?: ISODay; forum?: string; allowOverlap?: boolean }
 
 /**
  * Add a phase to a project, with its gate (and starting criteria). Any number of phases of a type may be added, each
@@ -570,7 +407,6 @@ export function addPhase(project: Project, data: Pick<Portfolio, "phases" | "gat
   if (isGated(input.type)) {
     const gate = newGate(input.type, name, project.id, phaseId, input.end, input.forum ?? projectApprover(project.id, data), newId);
     creates.push(gate);
-    creates.push(...requirementRecords(input.requirements, gate.record.id, newId));
   }
   // Renumber the project's phases 1..n around the new one, so the order holds wherever it is read.
   const patches: Patch[] = [];
@@ -588,37 +424,6 @@ export function addPhase(project: Project, data: Pick<Portfolio, "phases" | "gat
   const of = subPhaseOf({ name, type: input.type }, [...mine, { name, type: input.type }]);
   const gated = isGated(input.type) ? ", with its gate" : "";
   return ok(patches, creates, [of ? `${name} added to ${project.name} as a sub-phase of ${of}${gated}.` : `${name} added to ${project.name}${gated}.`]);
-}
-
-/**
- * Place a phase on the roadmap, Gantt-style: from a drag (start and end as drawn) or a click (start only:
- * the phase gets its usual duration). A click inside the previous phase starts the new one the working day after that
- * phase's gate, so a quick click always lands somewhere the rules allow; a drawn range is taken as drawn and
- * addPhase refuses it with a reason if it overlaps a neighbour.
- */
-export function placePhase(project: Project, data: Pick<Portfolio, "phases" | "gates">, type: number, start: ISODay, end?: ISODay, newId: NewId = (p) => p, nonWorking?: NonWorkingDays): Outcome {
-  if (!isISODay(start) || (end !== undefined && !isISODay(end))) return no("Pick a valid date.");
-  if (end !== undefined) {
-    const [a, b] = start <= end ? [start, end] : [end, start];
-    const rs = rollForward(a, nonWorking);
-    const re = rollBack(b, nonWorking);
-    return addPhase(project, data, { type, start: rs, end: re < rs ? rs : re }, newId);
-  }
-  const prevEnd = prevPhaseEnd(project, data, type);
-  let s = rollForward(start, nonWorking);
-  if (prevEnd && s <= prevEnd) s = nextWorkday(prevEnd, nonWorking);
-  return addPhase(project, data, { type, start: s, end: addWorkdays(s, (DEFAULT_WORKDAYS[type] ?? 20) - 1, nonWorking) }, newId);
-}
-
-/**
- * Add a phase by duration, one click: the start is the day given or the first free working day (nextPhaseStart), the
- *  end is the duration from there (durationEnd). A duration that doesn't fit between the neighbours is refused by
- *  addPhase with its reason, like a hand-drawn range.
- */
-export function addPhaseByDuration(project: Project, data: Pick<Portfolio, "phases" | "gates">, input: PhaseInput & { duration: Duration; today: ISODay; nonWorking?: NonWorkingDays }, newId: NewId): Outcome {
-  const { duration, today, nonWorking, ...rest } = input;
-  const start = rest.start ?? nextPhaseStart(project, data, rest.type, today, nonWorking);
-  return addPhase(project, data, { ...rest, start, end: durationEnd(start, duration, nonWorking) }, newId);
 }
 
 /** Rename a phase. Dates move through the reschedule rule, status through setPhaseStatus. */

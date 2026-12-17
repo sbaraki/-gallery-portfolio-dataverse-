@@ -52,7 +52,7 @@ export function DecisionsStrip({
                 onClick={(e) => onSelect({ type: "gate", id: g.id }, e.currentTarget)}
                 aria-label={`${project.name}, ${gateTitle(g)}: ${t.phrase}`}
               >
-                <GateMark state={a.state} readiness={a.readiness} size={13} />
+                <GateMark state={a.state} size={13} />
                 <span className="gp-agenda-proj">{project.name}</span>
                 <span className={"gp-agenda-when is-" + a.state}>{t.phrase}</span>
               </button>

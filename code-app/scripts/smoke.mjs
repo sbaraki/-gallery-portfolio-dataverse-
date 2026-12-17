@@ -271,8 +271,9 @@ async function main() {
     const gateDeep = gateDeepModal.locator(".gp-details-sheet");
     await gateDeep.waitFor({ state: "visible", timeout: 20000 });
     const gateText = await gateDeep.innerText();
-    check(/Scope/.test(gateText), "gate deep link shows Scope");
+    check(/AV hardware/.test(gateText), "gate deep link shows the decision's reason");
     check(/Decisions/.test(gateText), "gate deep link shows the decision trail");
+    check(/Change decision/.test(gateText), "gate deep link offers the decision action (Scope lives in the project workspace)");
 
     await page.goto(`${BASE}/?request=ex-408m-case`, { waitUntil: "networkidle" });
     const reqDeepModal = page.locator(".gp-project-page");

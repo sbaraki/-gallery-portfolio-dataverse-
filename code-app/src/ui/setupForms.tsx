@@ -1,4 +1,4 @@
-/** Setup dialogs: new project (optionally from a plan template), project details, phases, gates, sites and galleries.
+/** Setup dialogs: new project, project details, phases, gates, sites and galleries.
  *  The rules (domain/setup.ts, domain/stageGate.ts) decide; these dialogs show their refusals and warnings live. */
 import { suggestCode, cleanCode } from "../domain/project.ts";
 import {
@@ -94,7 +94,7 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
   const permanent = type === ProjectType.Permanent;
   const runClosing = permanent ? undefined : closing || undefined;
   const input = { name, galleryId: gallery, type, budget: num(budget), opening: opening || undefined, closing: runClosing };
-  const out = useMemo(() => createProject(input, [], data, tempId), // eslint-disable-line react-hooks/exhaustive-deps
+  const out = useMemo(() => createProject(input, data, tempId), // eslint-disable-line react-hooks/exhaustive-deps
     [JSON.stringify(input), data]);
   // The form stays until the create's outcome: a refusal keeps the typed project here, and the record only opens
   // once the row really exists (not on a temp id that never landed).

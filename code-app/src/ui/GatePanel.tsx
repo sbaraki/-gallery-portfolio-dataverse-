@@ -1,22 +1,19 @@
 /** Unified Stage inspector body (Phase + closing Gate in one calm, distilled view).
- *  Compact status strip, crisp 2–3 cell metadata bar, requirements, phase milestones, and decisions trail.
- *  Routine edits swap in-place inside the docked rail; Record decision stays a single-layer centered decision dialog. */
-import { Button, Checkbox } from "@fluentui/react-components";
-import { CheckmarkCircle16Filled, Circle16Regular, Edit16Regular } from "@fluentui/react-icons";
+ *  Compact status strip, the decisions trail, and the record-decision action. Gates are independent
+ *  management decisions: Scope items and subtasks live in the project workspace, not on the gate. */
+import { Button } from "@fluentui/react-components";
+import { Edit16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { DECIDED_LABEL, GateDecisionValue } from "../domain/choices.ts";
-import { isSubtaskDone, toggleSubtask } from "../domain/components.ts";
 import { fmtDay } from "../domain/dates.ts";
-import { gateTiming, sortCriteria, sortDecisions, type GateAssessment } from "../domain/stageGate.ts";
+import { gateTiming, sortDecisions, type GateAssessment } from "../domain/stageGate.ts";
 import { ShowAll, useShowAll } from "./bits.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { DetailsProps } from "./Details.tsx";
 import { findPlan } from "./Details.tsx";
-import { runner } from "./PlanTab.tsx";
-import { Requirements } from "./Requirements.tsx";
 import { StageEditForm } from "./setupForms.tsx";
 
-export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSelect, onDecide }: DetailsProps) {
+export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onDecide }: DetailsProps) {
   const [editing, setEditing] = useState(false);
   // Progressive disclosure: the trail shows the latest decision; the rest expand on demand.
   const [showAllDecisions, showAllDecisionsFn] = useShowAll(selection.id);
@@ -34,25 +31,15 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
   }
 
   const canSchedule = ctx.can("customizer");
-  const canWork = canEdit || ctx.can("member", g.projectId);
-  const phaseSubtasks = [...(ix.subtasksByPhase.get(plan.phase.id) ?? [])].sort((x, y) =>
-    (x.sequence ?? 99) - (y.sequence ?? 99)
-    || (x.due ?? "9999-99-99").localeCompare(y.due ?? "9999-99-99")
-    || x.name.localeCompare(y.name)
-  );
-  const legacyCriteria = sortCriteria((ix.criteriaByGate.get(g.id) ?? []).filter((c) => c.deliverableStatus === undefined));
-  const deliverableById = new Map(ctx.data.gateCriteria.map((c) => [c.id, c]));
   const trail = sortDecisions(ix.decisionsByGate.get(g.id) ?? []);
   const t = gateTiming(plan, today, programme)!;
-  const run = runner(ctx);
-  const conditionsMet = a.state === "conditional" && a.total > 0 && !a.blockers.length;
-  const reason = (a.state === "hold" || a.state === "failed" || a.state === "conditional") && !conditionsMet
+  const reason = (a.state === "hold" || a.state === "failed" || a.state === "conditional")
     ? trail[0]?.rationale?.trim() || undefined
     : undefined;
 
   return (
     <div className={"gp-details gp-gate" + (canEdit ? " has-foot" : "")}>
-      <StageStrip a={a} when={a.state === "hold" ? t.short : t.phrase} reason={reason} conditionsMet={conditionsMet} />
+      <StageStrip a={a} when={a.state === "hold" ? t.short : t.phrase} reason={reason} />
 
       <section className="gp-sec" aria-labelledby="gp-sec-dec">
         <h3 id="gp-sec-dec">Decisions</h3>
@@ -76,75 +63,6 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
         )}
       </section>
 
-      <section className="gp-sec gp-sec-rule gp-gate-req" aria-labelledby="gp-sec-req">
-        <h3 id="gp-sec-req">
-          Scope
-          {phaseSubtasks.length > 0 && (
-            <span className="gp-tab-head-count">
-              {phaseSubtasks.filter(isSubtaskDone).length}/{phaseSubtasks.length}
-            </span>
-          )}
-        </h3>
-        {g.criteriaNote && !phaseSubtasks.length && !legacyCriteria.length && <p className="gp-muted gp-small">{g.criteriaNote}</p>}
-        {phaseSubtasks.length > 0 ? (
-          <ul className="gp-req-list">
-            {phaseSubtasks.map((sub) => {
-              const done = isSubtaskDone(sub);
-              const parent = deliverableById.get(sub.requirementId);
-              const late = !done && !!sub.due && sub.due < today;
-              return (
-                <li key={sub.id} className={"gp-req " + (done ? "is-met" : "is-open")}>
-                  <div className="gp-req-row">
-                    <div className="gp-req-lead">
-                      {canWork ? (
-                        <Checkbox
-                          className="gp-req-check"
-                          checked={done}
-                          aria-label={done ? `Mark ${sub.name} open` : `Mark ${sub.name} complete`}
-                          onChange={() => run(
-                            done ? `${sub.name} reopened` : `${sub.name} complete`,
-                            toggleSubtask(sub, ix.gateByPhase),
-                            canEdit ? "admin" : "member"
-                          )}
-                        />
-                      ) : (
-                        <span className={"gp-req-glyph " + (done ? "is-met" : "is-open")} aria-hidden="true">
-                          {done ? <CheckmarkCircle16Filled /> : <Circle16Regular />}
-                        </span>
-                      )}
-                    </div>
-                    <div className="gp-req-body">
-                      <div className="gp-wp-title-line">
-                        <button
-                          type="button"
-                          className="gp-sb-rowbtn gp-ledger-title-btn"
-                          onClick={() => parent && onSelect({ type: "workplan", id: parent.id })}
-                        >
-                          <span className="gp-req-name">{sub.name}</span>
-                        </button>
-                      </div>
-                      <div className="gp-td-sub gp-wp-indicators">
-                        {parent && <span className="gp-wp-ind">{parent.name}</span>}
-                        {sub.assignee && <span className="gp-wp-ind">{sub.assignee}</span>}
-                        {sub.due && (
-                          <span className={"gp-wp-ind" + (late ? " gp-cell-bad" : "")}>
-                            {fmtDay(sub.due, true)}{late ? " · late" : ""}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        ) : legacyCriteria.length > 0 ? (
-          <Requirements ctx={ctx} gate={g} criteria={legacyCriteria} admin={canEdit} run={run} onSelect={onSelect} highlightId={selection.item} />
-        ) : (
-          <p className="gp-reqs-empty">No subtasks tagged to this phase yet. Tag subtasks in Scope to see them here for context.</p>
-        )}
-      </section>
-
       {canEdit && (
         <div className="gp-panel-foot">
           <Button appearance="primary" onClick={() => onDecide(plan, programme)}>
@@ -162,14 +80,13 @@ const decisionPill = (d?: number) => d === GateDecisionValue.Approved ? "is-ok" 
   : d === GateDecisionValue.Hold || d === GateDecisionValue.Recycle ? "is-bad" : "is-neutral";
 
 /** Compact status strip for the docked inspector: 20px mark, concise state + timing, rationale when relevant. */
-function StageStrip({ a, when, reason, conditionsMet }: { a: GateAssessment; when: string; reason?: string; conditionsMet?: boolean }) {
-  const visualState = conditionsMet ? "passed" : a.state;
-  const passedJoy = visualState === "passed";
+function StageStrip({ a, when, reason }: { a: GateAssessment; when: string; reason?: string }) {
+  const passedJoy = a.state === "passed";
   return (
-    <div className={"gp-stage-strip is-" + visualState + (passedJoy ? " is-passed-joy" : "")}>
+    <div className={"gp-stage-strip is-" + a.state + (passedJoy ? " is-passed-joy" : "")}>
       <div className="gp-stage-strip-row">
-        <GateMark state={visualState} readiness={a.readiness} size={20} />
-        <span className="gp-stage-strip-state">{conditionsMet ? "Conditions met" : GATE_STATE_LABEL[a.state]}</span>
+        <GateMark state={a.state} size={20} />
+        <span className="gp-stage-strip-state">{GATE_STATE_LABEL[a.state]}</span>
         {when && <span className="gp-stage-strip-when">{when}</span>}
       </div>
       {reason && <p className="gp-stage-strip-note">{reason}</p>}

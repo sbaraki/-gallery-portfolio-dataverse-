@@ -173,8 +173,6 @@ export const TABLES: Record<Collection, TableSpec> = {
     optional: ["fiscalYear"] },
   keyDates: { entity: "muse_keydate", set: "muse_keydates", order: ["muse_start asc", "muse_name asc"], unnamed: "(unnamed date)",
     fields: { type: ["muse_keydatetype", "int"], start: ["muse_start", "date"], end: ["muse_end", "date"] } },
-  templates: { entity: "muse_plantemplate", set: "muse_plantemplates", order: ["muse_name asc"], unnamed: "(unnamed template)",
-    fields: { body: ["muse_definition", "text"] } },
   /** Who is assigned to which project (and in what exhibition role): members edit only their projects' work. */
   projectMembers: { entity: "muse_projectmember", set: "muse_projectmembers", order: ["muse_name asc"], unnamed: "(unnamed person)",
     fields: { role: ["ram2_role", "role"] },
@@ -198,12 +196,14 @@ export const TABLES: Record<Collection, TableSpec> = {
 };
 
 /** Tables added after the first deployment: an environment whose schema predates them still loads, without them. */
-export const OPTIONAL_TABLES = new Set(["keyDates", "milestones", "templates", "projectMembers", "settings", "acceptanceCriteria", "comments", "personalTasks"]);
+export const OPTIONAL_TABLES = new Set(["keyDates", "milestones", "projectMembers", "settings", "acceptanceCriteria", "comments", "personalTasks"]);
 /** Retired tables parked in schema/model.json for safe PROD upgrades: never fetched or written by the code app. */
 export const PARKED_TABLES = new Set<Collection>(["milestones", "personalTasks"]);
 
-/** Readable only by admins (schema/security.json adminProbeTable): whether this user can read it decides Admin vs Member. */
-export const ADMIN_PROBE = "templates";
+/** The admin/member role probe (schema/security.json adminProbeTable). muse_plantemplate is the one table the Member
+ *  role cannot read, so whether this user can read it decides Admin vs Member. The plan-template feature is retired:
+ *  the table stays in schema/model.json purely as this probe — never fetched into the portfolio, never written. */
+export const ADMIN_PROBE = { entity: "muse_plantemplate", set: "muse_plantemplates" } as const;
 
 const lookupColumn = (nav: string): string => "_" + nav.toLowerCase() + "_value";
 const pkOf = (t: TableSpec): string => t.entity + "id";
@@ -449,9 +449,8 @@ export async function loadPortfolio(client: Pick<SdkClient, "retrieveMultipleRec
  * caller keeps the safer Member view).
  */
 export async function probeRole(client: Pick<SdkClient, "retrieveMultipleRecordsAsync">, { timeoutMs = 30000, sleep }: Opts = {}): Promise<"admin" | "member"> {
-  const t = TABLES[ADMIN_PROBE];
   try {
-    await readAll(client, { table: t.set, select: [pkOf(t)], orderBy: [], top: 1 }, { timeoutMs, sleep });
+    await readAll(client, { table: ADMIN_PROBE.set, select: [ADMIN_PROBE.entity + "id"], orderBy: [], top: 1 }, { timeoutMs, sleep });
     return "admin";
   } catch (e) {
     if ((e as Error & { accessDenied?: boolean }).accessDenied) return "member";

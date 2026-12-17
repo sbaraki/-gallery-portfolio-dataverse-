@@ -50,7 +50,7 @@ export const gateTitle = (g?: { name?: string; label?: string }) => g ? gateName
 export function GateStateBadge({ a }: { a: GateAssessment }) {
   return (
     <span className={"gp-statebadge is-" + a.state}>
-      <GateMark state={a.state} readiness={a.readiness} size={14} />
+      <GateMark state={a.state} size={14} />
       {GATE_STATE_LABEL[a.state]}
     </span>
   );

@@ -21,11 +21,10 @@ import {
   closeRaid, isAwaiting, isOpenRaid, isOverdueRaid, isRaidAlert, projectChecklistOptions,
   removeRaid, saveRaid, spentOf, STAGE_LABEL, stageOf
 } from "../domain/project.ts";
-import { type Actor } from "../domain/requirements.ts";
+import type { AcceptanceCriterion, Actor, ISODay, Phase, Portfolio } from "../domain/types.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
 import { assignableNames, subPhaseOf } from "../domain/setup.ts";
 import { byPhaseOrder, gateName, type Changes, type Index, type PhasePlan, type Programme } from "../domain/stageGate.ts";
-import type { AcceptanceCriterion, ISODay, Phase, Portfolio } from "../domain/types.ts";
 import { gateTitle, money, Person } from "./bits.tsx";
 import { isFinished } from "../domain/list.ts";
 import { phaseHue, segClass } from "./Timeline.tsx";

@@ -2,11 +2,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CriterionStatus, CommentTarget, GateStatus, KeyDateType, PhaseType, ProjectType, RecordStatus } from "../src/domain/choices.ts";
-import { isWorkday, nextWorkday, workdaysBetween } from "../src/domain/dates.ts";
+import { CommentTarget, GateStatus, KeyDateType, PhaseType, ProjectType, RecordStatus } from "../src/domain/choices.ts";
+import { nextWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { indexPortfolio, planProject, type Changes, type Outcome } from "../src/domain/stageGate.ts";
 import {
-  addCriterion, addPhase, addPhaseByDuration, subPhaseOf, assignableNames, assignCriterion, checkPlan, createProject, DEFAULT_WORKDAYS, defaultTypes, draftPlan, DURATION_PRESETS, durationEnd, moveCriterion, nextPhaseStart, OPENING_FLOAT, placePhase, removeCriterion, removeGallery,
+  addCriterion, addPhase, subPhaseOf, assignableNames, assignCriterion, createProject, durationEnd, moveCriterion, removeCriterion, removeGallery,
   clearBaseline, hasBaseline, removeKeyDate, removeLocation, removePhase, removeProject, renameCriterion, saveGallery, saveKeyDate, saveGateDetails, saveLocation, saveProjectDetails, setBaseline, parseLibraryUrl
 } from "../src/domain/setup.ts";
 import { normalizePortfolio, type Portfolio } from "../src/domain/types.ts";
@@ -27,94 +27,27 @@ function applyTo(d: Portfolio, c: Changes): Portfolio {
   return out as unknown as Portfolio;
 }
 
-test("draft plan: back from opening, pre-run phases end with float before it; deinstall after closing", () => {
-  const rows = draftPlan({ types: defaultTypes(ProjectType.Traveller), opening: "2027-09-18", closing: "2028-01-09", today: TODAY });
-  assert.deepEqual(rows.map((r) => r.type), [PhaseType.IdeaDevelopment, PhaseType.ContentDevelopment, PhaseType.DesignDevelopment, PhaseType.Implementation, PhaseType.Deinstall]);
-  const impl = rows[3];
-  assert.equal(workdaysBetween(impl.end!, "2027-09-18") >= OPENING_FLOAT, true);
-  for (let i = 1; i < 4; i++) assert.ok(rows[i].start! > rows[i - 1].end!, "phases don't overlap");
-  for (const r of rows) assert.ok(isWorkday(r.start!) && isWorkday(r.end!), `${r.name} on working days`);
-  assert.ok(rows[4].start! > "2028-01-09", "deinstall after closing");
-  assert.deepEqual(checkPlan(rows, { type: ProjectType.Traveller, opening: "2027-09-18", closing: "2028-01-09" }).reason, undefined);
-});
-
-test("draft plan: with start and opening, the phases fit between them", () => {
-  const rows = draftPlan({ types: defaultTypes(ProjectType.Permanent), start: "2027-01-04", opening: "2027-06-01", today: TODAY });
-  assert.equal(rows.length, 4, "a permanent project has no deinstall by default");
-  assert.equal(rows[0].start, "2027-01-04");
-  assert.ok(rows[3].end! < "2027-06-01");
-  assert.equal(workdaysBetween(rows[3].end!, "2027-06-01"), OPENING_FLOAT + 1);
-  // Tight proportional fit with skewed durations never produces end < start or overlaps
-  const tight = draftPlan({
-    phases: [
-      { type: PhaseType.IdeaDevelopment, days: 20 },
-      { type: PhaseType.ContentDevelopment, days: 30 },
-      { type: PhaseType.DesignDevelopment, days: 50 },
-      { type: PhaseType.Implementation, days: 1 }
-    ],
-    start: "2027-01-04", opening: "2027-01-20", today: TODAY // 6 workdays available between Jan 4 and Jan 11
-  });
-  for (let i = 0; i < tight.length; i++) {
-    assert.ok(tight[i].start && tight[i].end && tight[i].end! >= tight[i].start!, `${tight[i].name} has valid non-inverted dates`);
-    if (i > 0) assert.ok(tight[i].start! > tight[i - 1].end!, `${tight[i].name} starts after previous`);
-  }
-  assert.equal(checkPlan(tight, { type: ProjectType.Permanent, opening: "2027-01-20" }).reason, undefined);
-});
-
-test("draft plan: forward from the next working day without an opening; deinstall undated without closing", () => {
-  const rows = draftPlan({ types: defaultTypes(ProjectType.Traveller), today: TODAY });
-  assert.equal(rows[0].start, "2026-11-19");
-  assert.equal(rows[4].start, undefined);
-  assert.match(checkPlan(rows, { type: ProjectType.Traveller }).warnings.join(" "), /Deinstall has no dates/);
-});
-
-test("check plan: overlap, half dates, duplicates and order are refused; late last gate is a warning", () => {
-  const rows = draftPlan({ types: defaultTypes(ProjectType.Traveller), opening: "2027-09-18", closing: "2028-01-09", today: TODAY });
-  refused(createProject({ name: "X", galleryId: "gal-205", type: ProjectType.Traveller }, [rows[0], { ...rows[1], start: rows[0].end }], data, newId), /must start after Idea development ends/);
-  refused(createProject({ name: "X", galleryId: "gal-205", type: ProjectType.Traveller }, [{ ...rows[0], end: undefined }], data, newId), /needs a start and end/);
-  assert.match(checkPlan([rows[0], rows[0]], { type: ProjectType.Traveller }).reason!, /Two phases are called Idea development/);
-  assert.match(checkPlan([rows[1], rows[0]], { type: ProjectType.Traveller }).reason!, /canonical order|before|must start after/);
-  const late = checkPlan(rows, { type: ProjectType.Traveller, opening: rows[3].end });
-  assert.equal(late.reason, undefined);
-  assert.match(late.warnings.join(" "), /Implementation gate is on or after opening/);
-});
-
-test("create project: project, phases, gates on phase ends with the plan's requirements; renders as a programme", () => {
-  const drafted = draftPlan({ types: defaultTypes(ProjectType.Traveller), opening: "2027-09-18", closing: "2028-01-09", today: TODAY });
-  const rows = drafted.map((r) => ({ ...r, approver: "Exhibitions board", requirements: ["Sign-off", " sign-off ", "", "Budget agreed"] }));
-  refused(createProject({ name: "  ", galleryId: "gal-205", type: ProjectType.Traveller }, rows, data, newId), /name/);
-  refused(createProject({ name: "New", galleryId: "nope", type: ProjectType.Traveller }, rows, data, newId), /gallery/);
-  refused(createProject({ name: data.projects[0].name, galleryId: "gal-205", type: ProjectType.Traveller }, rows, data, newId), /already a project/);
-  refused(createProject({ name: "New", galleryId: "gal-205", type: ProjectType.Permanent, closing: "2028-01-09" }, rows, data, newId), /Permanent/);
-  const c = must(createProject({ name: " Northern Lights ", galleryId: "gal-408", type: ProjectType.Traveller, budget: 120000, opening: "2027-09-18", closing: "2028-01-09" }, rows, data, newId));
-  const by = (col: string) => c.creates.filter((x) => x.collection === col).map((x) => x.record);
-  const [prj] = by("projects");
+test("create project: just the project record, parent first; phases are added on its Plan tab", () => {
+  const input = { name: " Northern Lights ", galleryId: "gal-408", type: ProjectType.Traveller, budget: 120000, opening: "2027-09-18", closing: "2028-01-09" };
+  refused(createProject({ ...input, name: "  " }, data, newId), /name/);
+  refused(createProject({ ...input, galleryId: "nope" }, data, newId), /gallery/);
+  refused(createProject({ ...input, name: data.projects[0].name }, data, newId), /already a project/);
+  refused(createProject({ ...input, type: ProjectType.Permanent }, data, newId), /Permanent/);
+  const c = must(createProject(input, data, newId));
+  assert.equal(c.creates.length, 1, "no phases or gates: they are added on the Plan tab");
+  assert.equal(c.creates[0].collection, "projects", "parent first: the store swaps its id before children are written");
+  const [prj] = c.creates.map((x) => x.record);
   assert.equal(prj.name, "Northern Lights");
   assert.equal(prj.status, RecordStatus.NotStarted);
-  assert.equal(prj.baselineStart, rows[0].start);
-  assert.equal(c.creates[0].collection, "projects", "parent first: the store swaps its id before children are written");
-  assert.equal(by("phases").length, 5);
-  const gates = by("gates");
-  assert.deepEqual(gates.map((g) => g.label), ["Gate 1", "Gate 2", "Gate 3", "Gate 4"], "deinstall has no gate");
-  for (const g of gates) {
-    const ph = by("phases").find((p) => p.id === g.phaseId)!;
-    assert.equal(g.due, ph.end, "the gate sits on its phase's last day");
-    assert.equal(g.status, GateStatus.Upcoming);
-  }
-  assert.ok(gates.every((g) => g.forum === "Exhibitions board"), "gates carry the plan's approver");
-  assert.equal(by("gateCriteria").length, 8, "two requirements per gate: blank and repeated wording skipped");
-  assert.ok(by("gateCriteria").every((x) => x.status === CriterionStatus.Pending));
-  const next = applyTo(data, c);
-  const prog = planProject(next.projects.find((p) => p.id === prj.id)!, indexPortfolio(next), TODAY);
-  assert.equal(prog.phases.length, 5);
-  assert.equal(prog.currentGate?.gate?.label, "Gate 1");
-  assert.equal(prog.opening?.atRisk, false);
-  assert.deepEqual(prog.warnings.filter((w) => !/opening/.test(w)), [], "no shared steps or misplaced phases");
-  const plain = must(createProject({ name: "Plain", galleryId: "gal-408", type: ProjectType.Traveller }, drafted, data, newId));
-  assert.equal(plain.creates.filter((x) => x.collection === "gateCriteria").length, 0, "no built-in requirements");
-  assert.ok(plain.creates.filter((x) => x.collection === "gates").every((x) => x.record.forum === undefined), "no built-in approver");
-  const bare = must(createProject({ name: "Bare", galleryId: "gal-408", type: ProjectType.Capital, opening: "2027-09-18" }, [], data, newId));
-  assert.deepEqual(bare.creates.map((x) => x.collection), ["projects"], "no phases: they are added on the Plan tab");
+  assert.equal(prj.budget, 120000);
+  assert.equal(prj.opening, "2027-09-18");
+  assert.equal(prj.closing, "2028-01-09");
+  assert.equal(prj.end, "2028-01-09", "the project span starts as its run");
+  assert.equal(prj.baselineEnd, "2028-01-09", "baselines are set to the plan as created");
+  assert.equal(prj.start, undefined);
+  assert.equal(c.summary[0], "Northern Lights created.");
+  const bare = must(createProject({ name: "Bare", galleryId: "gal-408", type: ProjectType.Capital, opening: "2027-09-18" }, data, newId));
+  assert.deepEqual(bare.creates.map((x) => x.collection), ["projects"]);
   assert.equal(bare.summary[0], "Bare created.", "the project opens on its Plan tab; the toast doesn't send anyone elsewhere");
 });
 
@@ -137,10 +70,11 @@ test("project details: diff only what changed; permanent clears closing; closing
 test("remove project: only without history; children are listed before the parent", () => {
   const started = data.projects[0];
   refused(removeProject(started, data), /Can't delete/);
-  const rows = draftPlan({ types: defaultTypes(ProjectType.Traveller), today: TODAY }).map((r) => ({ ...r, requirements: ["Ready"] }));
-  const c = must(createProject({ name: "Mistake", galleryId: "gal-408", type: ProjectType.Traveller }, rows, data, newId));
-  const next = applyTo(data, c);
+  let next = applyTo(data, must(createProject({ name: "Mistake", galleryId: "gal-408", type: ProjectType.Traveller }, data, newId)));
   const prj = next.projects.find((p) => p.name === "Mistake")!;
+  next = applyTo(next, must(addPhase(prj, next, { type: PhaseType.IdeaDevelopment, start: "2027-01-04", end: "2027-01-15" }, newId)));
+  const gate = next.gates.find((g) => g.projectId === prj.id)!;
+  next = applyTo(next, must(addCriterion(gate, next.gateCriteria.filter((c) => c.gateId === gate.id), "Ready", newId)));
   const del = must(removeProject(prj, next));
   const order = del.removes!.map((r) => r.collection);
   assert.equal(order[order.length - 1], "projects");
@@ -152,12 +86,12 @@ test("remove project: only without history; children are listed before the paren
 });
 
 test("deleting a project takes its subtasks and logged updates with it, children first", () => {
-  const rows = draftPlan({ types: defaultTypes(ProjectType.Traveller), today: TODAY }).map((r) => ({ ...r, requirements: ["Ready"] }));
-  const c = must(createProject({ name: "Cascade", galleryId: "gal-408", type: ProjectType.Traveller }, rows, data, newId));
-  const next = applyTo(data, c);
+  let next = applyTo(data, must(createProject({ name: "Cascade", galleryId: "gal-408", type: ProjectType.Traveller }, data, newId)));
   const prj = next.projects.find((p) => p.name === "Cascade")!;
+  next = applyTo(next, must(addPhase(prj, next, { type: PhaseType.IdeaDevelopment, start: "2027-01-04", end: "2027-01-15" }, newId)));
   const phase = next.phases.find((p) => p.projectId === prj.id)!;
   const gate = next.gates.find((g) => g.projectId === prj.id)!;
+  next = applyTo(next, must(addCriterion(gate, next.gateCriteria.filter((c) => c.gateId === gate.id), "Ready", newId)));
   const crit = next.gateCriteria.find((x) => x.gateId === gate.id)!;
   next.acceptanceCriteria.push(
     { id: "sub-1", name: "Sub", requirementId: crit.id, sequence: 1, status: 0 },
@@ -181,9 +115,10 @@ test("deleting a project takes its subtasks and logged updates with it, children
 });
 
 test("add phase: missing type in canonical place with its gate; must fit; not before started work", () => {
-  const rows = draftPlan({ types: [PhaseType.IdeaDevelopment, PhaseType.DesignDevelopment], start: "2027-01-04", today: TODAY });
-  const base = applyTo(data, must(createProject({ name: "Gap", galleryId: "gal-408", type: ProjectType.Traveller }, rows, data, newId)));
+  let base = applyTo(data, must(createProject({ name: "Gap", galleryId: "gal-408", type: ProjectType.Traveller }, data, newId)));
   const prj = base.projects.find((p) => p.name === "Gap")!;
+  base = applyTo(base, must(addPhase(prj, base, { type: PhaseType.IdeaDevelopment, start: "2027-01-04", end: "2027-01-15" }, newId)));
+  base = applyTo(base, must(addPhase(prj, base, { type: PhaseType.DesignDevelopment, start: "2027-01-18", end: "2027-02-12" }, newId)));
   refused(addPhase(prj, base, { type: PhaseType.IdeaDevelopment }, newId), /already has/);
   const idea = base.phases.find((p) => p.projectId === prj.id && p.type === PhaseType.IdeaDevelopment)!;
   const design = base.phases.find((p) => p.projectId === prj.id && p.type === PhaseType.DesignDevelopment)!;
@@ -206,17 +141,16 @@ test("add phase: missing type in canonical place with its gate; must fit; not be
 });
 
 test("split phases: Design development as Concept, Refinement and Final, each gated, in date order, renumbered", () => {
-  const rows = draftPlan({ phases: [
-    { type: PhaseType.IdeaDevelopment, days: 10 },
-    { type: PhaseType.DesignDevelopment, name: "Concept", days: 10 },
-    { type: PhaseType.DesignDevelopment, name: "Final", days: 10 },
-    { type: PhaseType.Implementation, days: 10 }
-  ], start: "2027-01-04", today: TODAY });
-  assert.deepEqual(rows.map((r) => r.name), ["Idea development", "Concept", "Final", "Implementation"]);
-  const base = applyTo(data, must(createProject({ name: "Split", galleryId: "gal-408", type: ProjectType.Traveller }, rows, data, newId)));
+  let base = applyTo(data, must(createProject({ name: "Split", galleryId: "gal-408", type: ProjectType.Traveller }, data, newId)));
   const prj = base.projects.find((p) => p.name === "Split")!;
+  const add = (input: { type: number; name?: string; start?: string; end?: string }) => { base = applyTo(base, must(addPhase(prj, base, input, newId))); };
+  add({ type: PhaseType.IdeaDevelopment, start: "2027-01-04", end: "2027-01-15" });
+  add({ type: PhaseType.DesignDevelopment, name: "Concept", start: "2027-01-18", end: "2027-01-29" });
+  add({ type: PhaseType.DesignDevelopment, name: "Final", start: "2027-02-01", end: "2027-02-12" });
+  add({ type: PhaseType.Implementation, start: "2027-02-15", end: "2027-03-12" });
   const mine = () => base.phases.filter((p) => p.projectId === prj.id);
   assert.deepEqual(mine().map((p) => p.sequence), [1, 2, 3, 4]);
+  assert.deepEqual(mine().map((p) => p.name), ["Idea development", "Concept", "Final", "Implementation"]);
   // A blank name falls back to the type's label, so a second blank of a type is refused; so is a name in use.
   refused(addPhase(prj, base, { type: PhaseType.IdeaDevelopment }, newId), /already has the Idea development phase\. Name this sub-phase/);
   refused(addPhase(prj, base, { type: PhaseType.DesignDevelopment, name: " concept " }, newId), /already has a sub-phase called Concept/);
@@ -231,12 +165,11 @@ test("split phases: Design development as Concept, Refinement and Final, each ga
   assert.equal(subPhaseOf({ name: "Build", type: PhaseType.Implementation }, [{ name: "Build", type: PhaseType.Implementation }]), undefined);
   assert.deepEqual(undated.patches.filter((x) => x.collection === "phases").map((x) => x.set), [{ sequence: 5 }]);
   // Dated, it goes among its type by start date.
-  const gapRows = draftPlan({ phases: [
-    { type: PhaseType.DesignDevelopment, name: "Concept", days: 5 },
-    { type: PhaseType.DesignDevelopment, name: "Final", days: 5 }
-  ], start: "2027-01-04", today: TODAY }).map((r, i) => i === 1 ? { ...r, start: "2027-02-01", end: "2027-02-05" } : r);
-  const gapData = applyTo(data, must(createProject({ name: "Gap split", galleryId: "gal-408", type: ProjectType.Traveller }, gapRows, data, newId)));
+  let gapData = applyTo(data, must(createProject({ name: "Gap split", galleryId: "gal-408", type: ProjectType.Traveller }, data, newId)));
   const gp = gapData.projects.find((p) => p.name === "Gap split")!;
+  const addGap = (input: { type: number; name?: string; start?: string; end?: string }) => { gapData = applyTo(gapData, must(addPhase(gp, gapData, input, newId))); };
+  addGap({ type: PhaseType.DesignDevelopment, name: "Concept", start: "2027-01-04", end: "2027-01-08" });
+  addGap({ type: PhaseType.DesignDevelopment, name: "Final", start: "2027-02-01", end: "2027-02-05" });
   const ins = must(addPhase(gp, gapData, { type: PhaseType.DesignDevelopment, name: "Refinement", start: "2027-01-18", end: "2027-01-22" }, newId));
   assert.equal(ins.creates[0].record.sequence, 2);
   const after = applyTo(gapData, ins);
@@ -246,28 +179,6 @@ test("split phases: Design development as Concept, Refinement and Final, each ga
   assert.deepEqual(after.phases.filter((p) => p.projectId === gp.id).sort((a, b) => a.sequence! - b.sequence!).map((p) => [p.name, p.sequence]),
     [["Concept", 1], ["Refinement", 2], ["Final", 3]], "Final is renumbered");
   assert.deepEqual(prog.warnings.filter((w) => !/opening/.test(w)), [], "no shared steps or misplaced phases");
-});
-
-test("place phase on the roadmap: a click gets the usual duration after the previous gate; a drag is taken as drawn", () => {
-  const base = applyTo(data, must(createProject({ name: "Drawn", galleryId: "gal-408", type: ProjectType.Traveller }, [], data, newId)));
-  const prj = base.projects.find((p) => p.name === "Drawn")!;
-  const first = must(placePhase(prj, base, PhaseType.IdeaDevelopment, "2027-01-02", undefined, newId));
-  const idea = first.creates[0].record as unknown as { start: string; end: string };
-  assert.equal(idea.start, "2027-01-04", "a weekend click rolls to the next working day");
-  assert.equal(workdaysBetween(idea.start, idea.end) + 1, DEFAULT_WORKDAYS[PhaseType.IdeaDevelopment]);
-  const next = applyTo(base, first);
-  // A click inside Idea development starts Content development the working day after Gate 1.
-  const second = must(placePhase(prj, next, PhaseType.ContentDevelopment, "2027-01-10", undefined, newId));
-  assert.equal((second.creates[0].record as unknown as { start: string }).start, nextWorkday(idea.end));
-  // Dragging backwards still draws forwards; overlapping the neighbour is refused with a reason.
-  const drawn = must(placePhase(prj, next, PhaseType.DesignDevelopment, "2027-06-30", "2027-05-03", newId));
-  assert.deepEqual([drawn.creates[0].record.start, drawn.creates[0].record.end], ["2027-05-03", "2027-06-30"]);
-  refused(placePhase(prj, next, PhaseType.ContentDevelopment, "2027-01-11", "2027-02-01", newId), /must start after Idea/);
-  // A new gate takes the approver the project's other gates use.
-  const withApprover = applyTo(next, { ok: true, creates: [], summary: [], patches: next.gates.filter((g) => g.projectId === prj.id).map((g) => ({ collection: "gates" as const, id: g.id, set: { forum: "Board" }, prev: {} })) });
-  const gated = must(placePhase(prj, withApprover, PhaseType.ContentDevelopment, "2027-03-01", undefined, newId));
-  assert.equal(gated.creates.find((x) => x.collection === "gates")!.record.forum, "Board");
-  assert.equal(gated.creates.filter((x) => x.collection === "gateCriteria").length, 0);
 });
 
 test("phase durations: weeks are working weeks, months are calendar months rolled back onto a working day", () => {
@@ -283,32 +194,6 @@ test("phase durations: weeks are working weeks, months are calendar months rolle
   // Month-end clamping: May 31 + 2 months is Jul 31, a Saturday, rolls back to Jul 30.
   assert.equal(durationEnd("2027-05-31", { months: 2 }), "2027-07-30");
   assert.equal(durationEnd("2027-01-04", {}), "2027-01-04", "no duration: the day itself");
-  for (const p of DURATION_PRESETS) {
-    const e = durationEnd("2027-01-04", p);
-    assert.ok(e >= "2027-01-04" && isWorkday(e), `${p.label} ends on a working day on or after the start`);
-  }
-});
-
-test("add phase by duration: one click lands after the previous gate, for the duration picked; refusals stay", () => {
-  const base = applyTo(data, must(createProject({ name: "Durations", galleryId: "gal-408", type: ProjectType.Traveller }, [], data, newId)));
-  const prj = base.projects.find((p) => p.name === "Durations")!;
-  // No phases yet: the default start is the next working day.
-  assert.equal(nextPhaseStart(prj, base, PhaseType.DesignDevelopment, TODAY), "2026-11-19");
-  // "4 months" on an empty project: Thu 2026-11-19 to Fri 2027-03-19, with its gate on the last day.
-  const concept = must(addPhaseByDuration(prj, base, { type: PhaseType.DesignDevelopment, name: "Concept", duration: { months: 4 }, today: TODAY }, newId));
-  const ph = concept.creates[0].record as unknown as { start: string; end: string };
-  assert.deepEqual([ph.start, ph.end], ["2026-11-19", "2027-03-19"]);
-  const gate = concept.creates.find((x) => x.collection === "gates")!.record as unknown as { due: string };
-  assert.equal(gate.due, ph.end);
-  assert.match(concept.summary[0], /Concept added to Durations, with its gate/);
-  // With a phase down, the next one starts the working day after its gate.
-  const next = applyTo(base, concept);
-  assert.equal(nextPhaseStart(prj, next, PhaseType.Implementation, TODAY), nextWorkday("2027-03-19"));
-  // "4 weeks" from a picked start: 20 working days from Mon 2027-03-22.
-  const impl = must(addPhaseByDuration(prj, next, { type: PhaseType.Implementation, duration: { weeks: 4 }, today: TODAY, start: "2027-03-22" }, newId));
-  assert.deepEqual([(impl.creates[0].record as unknown as { start: string }).start, (impl.creates[0].record as unknown as { end: string }).end], ["2027-03-22", "2027-04-16"]);
-  // A duration that would run into the next dated phase is refused, like a hand-drawn overlap.
-  refused(addPhaseByDuration(prj, next, { type: PhaseType.ContentDevelopment, duration: { months: 6 }, today: TODAY, start: "2027-01-04" }, newId), /must end before Concept starts/);
 });
 
 test("remove phase and criteria edits respect the decision record", () => {
@@ -348,8 +233,10 @@ test("baseline: copies the plan into the baseline, refuses when nothing changes"
 });
 
 test("baseline: remove takes it off the project and every phase; a new phase doesn't bring it back", () => {
-  const rows = draftPlan({ types: [PhaseType.IdeaDevelopment, PhaseType.DesignDevelopment], start: "2027-01-04", today: TODAY });
-  const base = applyTo(data, must(createProject({ name: "Unbased", galleryId: "gal-408", type: ProjectType.Traveller }, rows, data, newId)));
+  let base = applyTo(data, must(createProject({ name: "Unbased", galleryId: "gal-408", type: ProjectType.Traveller }, data, newId)));
+  const prj0 = base.projects.find((p) => p.name === "Unbased")!;
+  base = applyTo(base, must(addPhase(prj0, base, { type: PhaseType.IdeaDevelopment, start: "2027-01-04", end: "2027-01-15" }, newId)));
+  base = applyTo(base, must(addPhase(prj0, base, { type: PhaseType.DesignDevelopment, start: "2027-01-18", end: "2027-02-12" }, newId)));
   const prj = () => cur.projects.find((p) => p.name === "Unbased")!;
   const mine = () => cur.phases.filter((p) => p.projectId === prj().id);
   let cur = base;
@@ -417,7 +304,7 @@ test("gates are named in full: new gates say Gate N, and short labels read from 
   assert.equal(p.gates[0].label, "Gate 2");
 });
 
-test("assignments: requirements go to someone on the project's team, or nobody", () => {
+test("assignments: Scope items go to someone on the project's team, or nobody", () => {
   const gate = data.gates.find((g) => g.status !== GateStatus.Passed && g.status !== GateStatus.Failed)!;
   const crit = data.gateCriteria.find((c) => c.gateId === gate.id) ?? { id: "crit-x", name: "Loans signed", gateId: gate.id };
   const team = ["Ana Ruiz", "Sam Okafor"];

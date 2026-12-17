@@ -561,7 +561,7 @@ function drawHatch(page: PDFPage, x: number, y: number, w: number, h: number, co
 }
 
 /** Draw the canonical GateMark diamond + vector glyph matching GateMark.tsx. */
-function drawGateMark(page: PDFPage, cx: number, cy: number, state: GateState, readiness: number, size: number, locked: boolean): void {
+function drawGateMark(page: PDFPage, cx: number, cy: number, state: GateState, size: number, locked: boolean): void {
   const r = size / 2;
   const c = gateToneColor(state);
   const solid = state === "passed" || state === "conditional" || state === "hold" || state === "failed";
@@ -579,14 +579,6 @@ function drawGateMark(page: PDFPage, cx: number, cy: number, state: GateState, r
     borderWidth: solid ? 0 : 1.1,
     borderDashArray: !solid && locked ? [2, 1.5] : undefined
   });
-
-  if (!solid && readiness > 0) {
-    const frac = Math.max(0, Math.min(100, readiness)) / 100;
-    const fillH = frac * size;
-    page.pushOperators(pushGraphicsState(), rectangle(cx - r, cy - r, size, fillH), clip(), endPath());
-    page.drawSvgPath(dPath, { x: cx, y: cy, color: c, opacity: 0.32 });
-    page.pushOperators(popGraphicsState());
-  }
 
   const k = r * 0.48;
   if (state === "passed" || state === "conditional") {
@@ -1102,11 +1094,10 @@ function drawProjectLane(
     const day = pl.gate ? gateMarkDay(pl) : undefined;
     if (!pl.gate || !pl.assessment || !day) continue;
     const gx = chartX0 + scale.x(day);
-    drawGateMark(page, gx, laneY, pl.assessment.state, pl.assessment.readiness, gateSz, pl.locked);
+    drawGateMark(page, gx, laneY, pl.assessment.state, gateSz, pl.locked);
     if (pl === p.currentGate && gx >= chartX0 - 1 && gx <= chartX0 + CHART_W + 1) {
       const a = pl.assessment;
-      const detail = a.state === "passed" ? "" : a.open ? (a.state === "conditional" ? "Cond." : a.state === "hold" ? "Hold" : "Sent back")
-        : a.total ? `${a.met + a.waived}/${a.total}` : `${a.readiness}%`;
+      const detail = a.state === "passed" ? "" : a.open ? (a.state === "conditional" ? "Cond." : a.state === "hold" ? "Hold" : "Sent back") : "";
       const showGateYear = multiYear && day.slice(0, 4) !== today.slice(0, 4);
       const callout = pdfText([detail, fmtPdfDay(day, showGateYear)].filter(Boolean).join(" \u00B7 "));
       if (callout) {
@@ -1244,7 +1235,7 @@ function drawPhaseBar(page: PDFPage, pl: PhasePlan, scale: Scale, chartX0: numbe
   }
 
   if (pl.gate && pl.assessment && gDay && gx !== undefined && gx >= chartX0 - 1 && gx <= chartX0 + CHART_W + 1) {
-    drawGateMark(page, gx, barYCenter, pl.assessment.state, pl.assessment.readiness, gSz, pl.locked);
+    drawGateMark(page, gx, barYCenter, pl.assessment.state, gSz, pl.locked);
     const gTxt = pdfText(fmtDay(gDay, true));
     const gTxtSz = clamp(6 * textScale, 5.2, 7);
     const gTw = bold.widthOfTextAtSize(gTxt, gTxtSz);

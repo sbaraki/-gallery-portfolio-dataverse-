@@ -8,10 +8,9 @@ import {
   deliverableStatusOf, ExpenseStatus
 } from "./choices.ts";
 import { fiscalLabel, isFiscalYear, isISODay } from "./dates.ts";
-import { isSettled, parseSuccessCriteriaItems, type Actor } from "./requirements.ts";
+import type { AcceptanceCriterion, Actor, Expense, ExpenseLine, Gate, GateCriterion, ISODay, Project } from "./types.ts";
 import { isAwaiting, lineYear, requestYear, type FiscalPlan } from "./project.ts";
 import { type NewRecord, type Outcome, type Patch, type Removal } from "./stageGate.ts";
-import type { AcceptanceCriterion, Expense, ExpenseLine, Gate, GateCriterion, ISODay, Project } from "./types.ts";
 
 type NewId = (prefix: string) => string;
 const ok = (patches: Patch[], summary: string[], creates: NewRecord[] = [], removes: Removal[] = []): Outcome =>
@@ -20,17 +19,11 @@ const no = (reason: string): Outcome => ({ ok: false, reason });
 const roundCents = (n: number) => Math.round(n * 100) / 100;
 const URL_RE = /^https?:\/\/\S+$/i;
 
-/** Whether a Scope deliverable is still open. For deliverables, the Status pill is the source of truth
- *  (Complete means Complete, regardless of unchecked subtasks). Legacy rows without deliverableStatus keep legacy rules. */
-export function isWorkplanItemOpen(c: GateCriterion, subtasks?: readonly AcceptanceCriterion[]): boolean {
-  if (c.status === CriterionStatus.Waived && c.deliverableStatus === undefined) return false;
-  if (c.deliverableStatus !== undefined) {
-    return c.deliverableStatus !== DeliverableStatus.Complete;
-  }
-  if (!isSettled(c)) return true;
-  if (subtasks && subtasks.length > 0) return subtasks.some((s) => !isSubtaskDone(s));
-  const sc = parseSuccessCriteriaItems(c.description);
-  return sc.length > 0 && sc.some((item) => !item.done);
+/** Whether a Scope item is still open. The Status pill is the source of truth (Complete means Complete,
+ *  regardless of unchecked subtasks). Retired requirement rows (no Scope status) read as closed. */
+export function isWorkplanItemOpen(c: GateCriterion): boolean {
+  if (c.deliverableStatus === undefined) return false;
+  return c.deliverableStatus !== DeliverableStatus.Complete;
 }
 
 /* ------------------------------------------- Deliverables & Subtasks */

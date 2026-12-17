@@ -2,11 +2,11 @@
 import { Menu, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, Tooltip } from "@fluentui/react-components";
 import { ArrowRight12Regular, ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
 import { createContext, Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { CriterionStatus, KEY_DATE_TYPE_LABEL, keyDateKind, PhaseType, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
+import { KEY_DATE_TYPE_LABEL, keyDateKind, PhaseType, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
 import { addDays, addWorkdays, buildNonWorkingSet, fmtDay, fmtRange, rollForward, stepWorkdayRange, timelineKeyStep, type NonWorkingDays } from "../domain/dates.ts";
 import { DEFAULT_WORKDAYS, subPhaseOf } from "../domain/setup.ts";
 import { buildAxis, CHAR_PX, milestoneLabels, phaseGroupStatusBadge, phaseStatusBadge, projectStatusBadge, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
-import { gateCardLines, gateMarkDay, gateTiming, gateUnlocks, openingGap, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { gateMarkDay, gateTiming, gateUnlocks, openingGap, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Milestone } from "../domain/types.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { gateTitle, keyDateClass } from "./bits.tsx";
@@ -1005,7 +1005,7 @@ function GalleryLane({ p, scale, today, onSelect, selection, showPhases, hideMsL
   const cgDay = cg?.gate ? gateMarkDay(cg) : undefined;
   if (cg && cgDay && laneMsLabels.length) {
     const a = cg.assessment;
-    const detail = !a || a.state === "passed" ? "" : a.open ? GATE_STATE_LABEL[a.state] : a.total ? `${a.met + a.waived}/${a.total}` : `${a.readiness}%`;
+    const detail = !a || a.state === "passed" ? "" : a.open ? GATE_STATE_LABEL[a.state] : "";
     const dateStr = fmtDay(cgDay, true);
     const gateText = `${detail}${detail && dateStr ? " · " : ""}${dateStr}`;
     const gx = scale.x(cgDay);
@@ -1261,7 +1261,7 @@ function PhaseBar({ pl, programme, prev, afterGroup, scale, today, onSelect, sel
       {isHeld(pl) && <Overrun pl={pl} scale={scale} on="bar" />}
       {pl.gate && gateMarkDay(pl) && (
         <GateButton pl={pl} today={today} x={scale.x(gateMarkDay(pl)!) + gateShift} size={18} onSelect={onSelect}
-          selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel date={gateDate} extra={gateAssignees(pl)}
+          selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel date={gateDate}
           onKeyDown={api && (pl.gate.due ?? ph.end) ? (e) => {
             const step = timelineKeyStep(e);
             if (!step || step.mode !== "move") return;
@@ -1287,13 +1287,6 @@ function PhaseBar({ pl, programme, prev, afterGroup, scale, today, onSelect, sel
   );
 }
 
-/** Open requirement assignees for a gate, shown inline on the Gantt chart. */
-function gateAssignees(pl: PhasePlan): string | undefined {
-  const names = [...new Set((pl.assessment?.blockers ?? []).map((b) => b.assignee).filter((x): x is string => !!x))];
-  if (!names.length) return undefined;
-  return names.length <= 2 ? names.join(", ") : `${names.slice(0, 2).join(", ")} +${names.length - 2}`;
-}
-
 /** A held or overdue gate: drawn on the day it was due, with the phase held open to today. */
 const isHeld = (pl: PhasePlan) => !!pl.gate && !!pl.gateForecast && gateMarkDay(pl) !== pl.gateForecast;
 /** Where the phase bar ends: with the work, not with a hold that keeps its gate open. */
@@ -1309,20 +1302,19 @@ function Overrun({ pl, scale, on }: { pl: PhasePlan; scale: Scale; on: "lane" | 
 
 const TONE_PILL = { success: "is-ok", warning: "is-warn", danger: "is-bad", info: "is-info", neutral: "is-neutral" } as const;
 
-/** What hovering (or focusing) a gate shows: its status and date, its requirements with who has each, the last
- *  decision. Read-only; a click opens the gate panel. */
+/** What hovering (or focusing) a gate shows: its status and date, and the last decision. Read-only; a click
+ *  opens the gate panel. */
 function GateCard({ pl, today }: { pl: PhasePlan; today: ISODay }) {
   const g = pl.gate!;
   const a = pl.assessment!;
   const label = gateTitle(g);
   const t = gateTiming(pl, today)!;
-  const { lines, more } = gateCardLines(a);
   const who = a.latest?.by;
   const rationale = a.latest?.rationale?.trim();
   return (
     <div className="gp-gatecard">
       <div className="gp-gc-head">
-        <GateMark state={a.state} readiness={a.readiness} size={14} />
+        <GateMark state={a.state} size={14} />
         <b>{label}</b>
         <span className={"gp-pill " + TONE_PILL[a.tone]}>{GATE_STATE_LABEL[a.state]}</span>
       </div>
@@ -1335,38 +1327,15 @@ function GateCard({ pl, today }: { pl: PhasePlan; today: ISODay }) {
       </div>
       {rationale && <div className="gp-gc-muted">{rationale}</div>}
       {t.note && <div className="gp-gc-muted">{t.note[0].toUpperCase() + t.note.slice(1)}.</div>}
-      {a.total > 0 && (
-        <>
-          <div className="gp-gc-count">
-            <span>Scope context: {a.met + a.waived} of {a.total} complete</span>
-          </div>
-          <ul className="gp-gc-list">
-            {lines.map((c) => {
-              const st = c.status ?? CriterionStatus.Pending;
-              const isMet = st === CriterionStatus.Met || st === CriterionStatus.Waived;
-              const isBad = st === CriterionStatus.NotMet;
-              return (
-                <li key={c.id} className={isMet ? "is-done" : isBad ? "is-bad" : undefined}>
-                  <span className="gp-gc-glyph" aria-hidden="true">{isMet ? "✓" : isBad ? "!" : "○"}</span>
-                  <span className="gp-gc-name">{c.name}</span>
-                  {c.assignee && <span className="gp-gc-who">{c.assignee}</span>}
-                </li>
-              );
-            })}
-          </ul>
-          {more > 0 && <div className="gp-gc-muted">+{more} more</div>}
-        </>
-      )}
     </div>
   );
 }
 
-/** A gate mark's accessible name: name, state, when, and optional scope context count. */
+/** A gate mark's accessible name: name, state, and when. */
 function gateButtonName(pl: PhasePlan, today: ISODay): string {
   const a = pl.assessment!;
   const t = gateTiming(pl, today);
-  return [`${gateTitle(pl.gate!)}: ${GATE_STATE_LABEL[a.state]}`, t?.date ? `${t.dateLabel.toLowerCase()} ${fmtDay(t.date)}` : undefined,
-    a.total ? `${a.met + a.waived} of ${a.total} subtasks complete` : undefined].filter(Boolean).join(", ");
+  return [`${gateTitle(pl.gate!)}: ${GATE_STATE_LABEL[a.state]}`, t?.date ? `${t.dateLabel.toLowerCase()} ${fmtDay(t.date)}` : undefined].filter(Boolean).join(", ");
 }
 
 function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameless, onRun, extra, date, onPointerDown, onKeyDown }: {
@@ -1384,7 +1353,7 @@ function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameles
   const a = pl.assessment!;
   const label = gateTitle(g);
   // A passed gate's green check says it; the word stays for the states that need reading (hold, conditions, sent back).
-  const detail = a.state === "passed" ? "" : a.open ? GATE_STATE_LABEL[a.state] : a.total ? `${a.met + a.waived}/${a.total}` : `${a.readiness}%`;
+  const detail = a.state === "passed" ? "" : a.open ? GATE_STATE_LABEL[a.state] : "";
   return (
     <>
       {/* The card mounts only while shown (dozens of gates stay cheap); the button's name says what it says. */}
@@ -1394,7 +1363,7 @@ function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameles
           onPointerDown={onPointerDown}
           onKeyDown={onKeyDown}
           onClick={(e) => { e.stopPropagation(); onSelect({ type: "gate", id: g.id }, e.currentTarget); }} aria-label={gateButtonName(pl, today)}>
-          <GateMark state={a.state} readiness={a.readiness} size={size} locked={pl.locked} />
+          <GateMark state={a.state} size={size} locked={pl.locked} />
         </button>
       </Tooltip>
       {showLabel && (!nameless || detail || extra) && (

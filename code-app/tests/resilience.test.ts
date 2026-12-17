@@ -2,7 +2,7 @@
  * refusal to overwrite a colleague's newer change. A fake SDK client; no network. */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ADMIN_PROBE, QUERIES, TABLES, createDataverseAdapter, isAccessDenied, loadPortfolio, probeRole, toDataverse, toPortfolio } from "../src/dataverse.ts";
+import { ADMIN_PROBE, QUERIES, createDataverseAdapter, isAccessDenied, loadPortfolio, probeRole, toDataverse, toPortfolio } from "../src/dataverse.ts";
 import { pruneUndo, staleRows } from "../src/data/store.ts";
 
 const noSleep = async () => {};
@@ -52,24 +52,13 @@ test("access denied is recognized however the host words it", () => {
 });
 
 test("the role comes from Dataverse: admins can read the probe table, members are refused", async () => {
-  const probeSet = TABLES[ADMIN_PROBE].set;
+  const probeSet = ADMIN_PROBE.set;
   assert.equal(await probeRole(scripted({ [probeSet]: [ok([])] }), { sleep: noSleep }), "admin");
   assert.equal(await probeRole(scripted({ [probeSet]: [fail(403, "missing prvReadmuse_plantemplate privilege")] }), { sleep: noSleep }), "member");
   await assert.rejects(probeRole(scripted({ [probeSet]: [fail(500, "boom")] }), { sleep: noSleep }), /boom/, "unknown failures don't guess a role");
   const c = scripted({ [probeSet]: [ok([])] });
   await probeRole(c);
   assert.equal(c.calls[0].opts.top, 1, "the probe reads one row at most");
-});
-
-test("a member's load skips the admin-only table quietly instead of failing", async () => {
-  const warn = console.warn; const warned: string[] = [];
-  console.warn = (m: string) => warned.push(m);
-  try {
-    const c = scripted({ [TABLES[ADMIN_PROBE].set]: [fail(403, "missing prvReadmuse_plantemplate privilege")] });
-    const data = await loadPortfolio(c, { sleep: noSleep });
-    assert.deepEqual(data.templates, []);
-    assert.deepEqual(warned, []);
-  } finally { console.warn = warn; }
 });
 
 test("every row carries its change stamp; assignments keep their user even though users aren't loaded", () => {

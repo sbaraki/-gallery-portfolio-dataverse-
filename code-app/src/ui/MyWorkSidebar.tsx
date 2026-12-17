@@ -13,14 +13,13 @@ import { myProjectIds } from "../domain/access.ts";
 import {
   assignmentCounts, assignments, dueText, filterAssignments, type Assignment
 } from "../domain/assignments.ts";
-import { CriterionStatus, Priority, RAID_TYPE_LABEL } from "../domain/choices.ts";
+import { Priority, RAID_TYPE_LABEL } from "../domain/choices.ts";
 import { isSubtaskDone, toggleSubtask } from "../domain/components.ts";
 import { buildNonWorkingSet, fmtDay } from "../domain/dates.ts";
 import { isStale, waitingDays } from "../domain/emailApproval.ts";
 import {
   isAwaiting, isOverdueRaid, isRaidAlert, nextReference, projectView, stageOf
 } from "../domain/project.ts";
-import { markRequirement, requirementActions, statusOf } from "../domain/requirements.ts";
 import { indexPortfolio, planProject } from "../domain/stageGate.ts";
 import type { Expense, RaidItem } from "../domain/types.ts";
 import { isPm } from "./approval.ts";
@@ -136,8 +135,6 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
   const programmes = useMemo(() => data.projects.map((p) => planProject(p, ix, today, nonWorking)), [data, ix, today, nonWorking]);
 
   const projectById = useMemo(() => new Map(data.projects.map((p) => [p.id, p])), [data.projects]);
-  const gateById = useMemo(() => new Map(data.gates.map((g) => [g.id, g])), [data.gates]);
-  const criterionById = useMemo(() => new Map(data.gateCriteria.map((c) => [c.id, c])), [data.gateCriteria]);
   const subtaskById = useMemo(() => new Map(data.acceptanceCriteria.map((s) => [s.id, s])), [data.acceptanceCriteria]);
 
   const assignedProjects = useMemo(() => {
@@ -157,19 +154,6 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
   };
 
   const activeInsp = sheet?.kind === "inspect" ? sheet.item : undefined;
-  const who = me || ctx.user?.trim() || "Team member";
-
-  const toggleRequirement = (reqId: string) => {
-    if (!isAdmin) return;
-    const req = criterionById.get(reqId);
-    const gate = req ? gateById.get(req.gateId) : undefined;
-    if (!req || !gate) return;
-    const st = statusOf(req);
-    const done = st === CriterionStatus.Met || st === CriterionStatus.Waived;
-    const out = markRequirement(gate, req, !done, { by: who, today });
-    if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-    ctx.apply(`${req.name} ${done ? "reopened" : "completed"}`, out, "admin");
-  };
 
   const toggleSubtaskItem = (subId: string) => {
     const sub = subtaskById.get(subId);
@@ -200,18 +184,13 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     const due = a.when ?? (a.due ? dueText(a.due, today) : undefined);
     const dueSoon = !a.overdue && a.due && due === "today";
     const dueLabel = a.overdue && a.due ? `${fmtDay(a.due, true)} · late` : due;
-    const subId = a.kind === "requirement" && a.key.startsWith("sub:") ? a.key.slice(4) : undefined;
+    const subId = a.kind === "scope" && a.key.startsWith("sub:") ? a.key.slice(4) : undefined;
     const sub = subId ? subtaskById.get(subId) : undefined;
     const subDone = sub ? isSubtaskDone(sub) : false;
     const canToggleSub = !!(sub && (isAdmin || ctx.can("member", a.projectId)));
 
-    const reqId = a.kind === "requirement" && a.key.startsWith("req:") ? a.key.slice(4) : undefined;
-    const req = reqId ? criterionById.get(reqId) : undefined;
-    const reqGate = req ? gateById.get(req.gateId) : undefined;
-    const reqDone = req ? (statusOf(req) === CriterionStatus.Met || statusOf(req) === CriterionStatus.Waived) : false;
-    const canToggleReq = !!(req && req.deliverableStatus === undefined && reqGate && isAdmin && requirementActions(reqGate, req, { admin: true, member: false }).mark);
-    const showCheck = (subId && canToggleSub) || (reqId && canToggleReq);
-    const isChecked = subId ? subDone : reqDone;
+    const showCheck = !!(subId && canToggleSub);
+    const isChecked = subDone;
 
     return (
       <li key={a.key} className={"gp-mywork-item" + (a.overdue ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
@@ -220,7 +199,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
             <Checkbox
               checked={isChecked}
               aria-label={`Mark ${a.name} ${isChecked ? "open" : "complete"}`}
-              onChange={() => (subId ? toggleSubtaskItem(subId) : toggleRequirement(reqId!))}
+              onChange={() => toggleSubtaskItem(subId!)}
             />
           </div>
         )}

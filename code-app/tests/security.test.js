@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { planRoles } from "../../scripts/security-plan.mjs";
-import { ADMIN_PROBE, TABLES } from "../src/dataverse.ts";
+import { ADMIN_PROBE } from "../src/dataverse.ts";
 
 const read = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), "utf8"));
 const model = read("../../schema/model.json");
@@ -43,7 +43,7 @@ test("a member's creates can attach to their parents (Append on the child, Appen
 });
 
 test("the app's admin probe is the table only admins can read", () => {
-  assert.equal(TABLES[ADMIN_PROBE].entity, security.adminProbeTable);
+  assert.equal(ADMIN_PROBE.entity, security.adminProbeTable);
   assert.deepEqual(role("member").byTable[security.adminProbeTable], []);
   assert.ok(role("admin").byTable[security.adminProbeTable].includes("Read"));
 });

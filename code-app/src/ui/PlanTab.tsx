@@ -26,10 +26,9 @@ import { tempId } from "../data/store.ts";
 import { fiscalLabel, fmtDay } from "../domain/dates.ts";
 import { matchesSearch, pageOf, TABLE_PAGE } from "../domain/list.ts";
 import { itemUpdates } from "../domain/project.ts";
-import { parseSuccessCriteriaItems, type Actor } from "../domain/requirements.ts";
+import type { AcceptanceCriterion, Actor, Gate, GateCriterion, Project, User } from "../domain/types.ts";
 import { sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { assignableNames } from "../domain/setup.ts";
-import type { AcceptanceCriterion, Gate, GateRequirement, Project, User } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { ItemLink, money, Person, ShowAll, useShowAll } from "./bits.tsx";
 import { inspectorOfRoute } from "./route.ts";
@@ -134,7 +133,7 @@ export function DeliverableStatusPill({
 }
 
 interface ScopeRowData {
-  item: GateRequirement;
+  item: GateCriterion;
   gate: Gate;
   subtasks: AcceptanceCriterion[];
   effectiveDue: ReturnType<typeof effectiveDueOf>;
@@ -197,13 +196,14 @@ export function PlanTab({
 
   const allRows = useMemo<ScopeRowData[]>(() => {
     const gateById = new Map(projectGates.map((g) => [g.id, g]));
-    const projectItems = sortCriteria(data.gateCriteria.filter((c) => gateById.has(c.gateId)));
+    // Scope items only: retired requirement rows (no Scope status) never appear in the Scope tab.
+    const projectItems = sortCriteria(data.gateCriteria.filter((c) => gateById.has(c.gateId) && c.deliverableStatus !== undefined));
     return projectItems.map((item) => {
       const gate = gateById.get(item.gateId)!;
       const subtasks = subtasksOf(item.id, data.acceptanceCriteria);
       const effectiveDue = effectiveDueOf(item, subtasks);
       const status = deliverableStatusOf(item);
-      const open = isWorkplanItemOpen(item, subtasks);
+      const open = isWorkplanItemOpen(item);
       return { item, gate, subtasks, effectiveDue, status, open };
     });
   }, [projectGates, data.gateCriteria, data.acceptanceCriteria]);
@@ -622,11 +622,8 @@ function ScopeTableRow({ ctx, row, team, run, showBuildRoute, showOwner, selecte
   const complete = status === DeliverableStatus.Complete;
   const who: Actor = { by: myName(ctx) ?? "", today: ctx.today };
 
-  const legacyCriteria = subtasks.length === 0 ? parseSuccessCriteriaItems(r.description) : [];
-  const taskTotal = subtasks.length > 0 ? subtasks.length : legacyCriteria.length;
-  const taskDone = subtasks.length > 0
-    ? subtasks.filter(isSubtaskDone).length
-    : legacyCriteria.filter((c) => c.done).length;
+  const taskTotal = subtasks.length;
+  const taskDone = subtasks.filter(isSubtaskDone).length;
   const updatesCount = itemUpdates(ctx.data.comments, CommentTarget.Requirement, r.id).length;
   const late = !complete && !!effectiveDue.date && effectiveDue.date < ctx.today;
   const openDetail = () => ctx.open({ type: "workplan", id: r.id });

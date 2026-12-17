@@ -39,7 +39,7 @@ export function ExportPdfDialog({
   const [showKeyDates, setShowKeyDates] = useState(defaultShowKeyDates);
   const [busy, setBusy] = useState(false);
 
-  // Baseline auto-fitted plan (used to seed custom start/end dates when the user switches to Custom).
+  // The auto-fitted plan (used to seed custom start/end dates when the user switches to Custom).
   const autoPlan = useMemo(() => planRoadmapPdf(
     data,
     { today, filter, sort, collapsed, expanded, me },

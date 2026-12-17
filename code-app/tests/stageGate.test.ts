@@ -4,11 +4,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CheckStatus, CriterionStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType, RecordStatus } from "../src/domain/choices.ts";
+import { DeliverableStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType, RecordStatus } from "../src/domain/choices.ts";
 import { addWorkdays, inclusiveWorkdays, isWorkday, workdaysBetween } from "../src/domain/dates.ts";
-import { normalizePortfolio, type Gate, type ISODay, type Milestone, type Phase } from "../src/domain/types.ts";
+import { normalizePortfolio, type Gate, type ISODay, type Milestone, type Phase, type Portfolio } from "../src/domain/types.ts";
 import {
-  assessGate, decisionsDue, gateCardLines, gateMarkDay, gateTiming, gateUnlocks, indexPortfolio, openingGap, openGateConditions, planProject, previewScheduleChange, programmeHealth, recordDecision, reschedulePhase, scheduleVariance, setCriterion, setGateDate,
+  assessGate, decisionsDue, gateMarkDay, gateTiming, gateUnlocks, indexPortfolio, openingGap, planProject, previewScheduleChange, programmeHealth, recordDecision, reschedulePhase, scheduleVariance, setGateDate,
   setPhaseStatus
 } from "../src/domain/stageGate.ts";
 
@@ -59,32 +59,18 @@ test("seed: permanents open at a milestone, exhibitions run between opening and 
   }
 });
 
-test("gate assessment: criteria drive readiness, blockers and the verdict", () => {
+test("gate assessment: the record and its decision trail alone — Scope work never holds a gate", () => {
   const g = data.gates.find((x) => x.id === "gate-408-g4")!;
-  const a = assessGate(g, ix.criteriaByGate.get(g.id)!, [], TODAY);
-  assert.equal(a.total, 8);
-  assert.equal(a.met, 3);
-  assert.equal(a.notMet, 1);
-  assert.equal(a.pending, 4);
-  assert.equal(a.readiness, 38);
-  assert.equal(a.blockers[0].name, "Spare parts list", "not-met criteria lead");
+  const a = assessGate(g, ix.decisionsByGate.get(g.id) ?? [], TODAY);
   assert.equal(a.state, "in-review");
-  assert.match(a.verdict, /Blocked: 1 incomplete, 4 open/);
+  assert.equal(a.open, false);
+  assert.match(a.verdict, /Ready to decide/);
   const e308 = data.gates.find((x) => x.id === "gate-e308-g4")!;
-  assert.equal(assessGate(e308, ix.criteriaByGate.get(e308.id)!, [], TODAY).state, "due-soon", "Dec 8 is 20 days out");
-});
-
-test("gate hover card: open requirements first, then settled ones, capped with a count", () => {
-  const g = data.gates.find((x) => x.id === "gate-408-g4")!;
-  const a = assessGate(g, ix.criteriaByGate.get(g.id)!, [], TODAY);
-  assert.equal(a.criteria.length, 8, "the assessment keeps every checklist item");
-  const all = gateCardLines(a, 10);
-  assert.deepEqual(all.lines.map((c) => c.id), [...a.blockers, ...a.criteria.filter((c) => !a.blockers.includes(c))].map((c) => c.id));
-  assert.equal(all.more, 0);
-  const two = gateCardLines(a, 2);
-  assert.equal(two.lines.length, 2);
-  assert.equal(two.more, 6);
-  assert.equal(two.lines[0].name, "Spare parts list", "not met leads");
+  assert.equal(assessGate(e308, ix.decisionsByGate.get(e308.id) ?? [], TODAY).state, "due-soon", "Dec 8 is 20 days out");
+  // Settling every Scope item changes nothing about any gate: Scope is context beside the gate, never an input to it.
+  const settled = { ...data, gateCriteria: data.gateCriteria.map((c) => ({ ...c, deliverableStatus: DeliverableStatus.Complete })) };
+  const states = (d: Portfolio) => planProject(d.projects.find((p) => p.id === "prj-408")!, indexPortfolio(d), TODAY).phases.map((pl) => pl.assessment?.state);
+  assert.deepEqual(states(settled), states(data));
 });
 
 test("a conditional go passes the gate but reads as conditional", () => {
@@ -93,28 +79,6 @@ test("a conditional go passes the gate but reads as conditional", () => {
   assert.equal(p.phases[2].assessment!.open, true);
   assert.equal(p.phases[3].locked, false);
   assert.equal(p.currentGate!.gate!.id, "gate-408-g4");
-  const openConds = openGateConditions(p);
-  assert.equal(openConds.length, p.phases[2].assessment!.blockers.length > 0 ? 1 : 0);
-});
-
-test("openGateConditions surfaces conditional gates with unsettled requirements until all are met", () => {
-  const p = plan("prj-408");
-  const condPhase = p.phases[2];
-  const condGate = condPhase.gate!;
-  // Force one phase-tagged subtask to be open so we deterministically verify openGateConditions
-  const modified = {
-    ...data,
-    acceptanceCriteria: data.acceptanceCriteria.map((s) => s.phaseId === condPhase.phase.id ? { ...s, status: CheckStatus.Open } : s)
-  };
-  const pOpen = planProject(modified.projects.find((x) => x.id === "prj-408")!, indexPortfolio(modified), TODAY);
-  assert.deepEqual(openGateConditions(pOpen).map((pl) => pl.gate!.id), [condGate.id]);
-  // Once all phase-tagged subtasks are Met, openGateConditions clears
-  const settled = {
-    ...data,
-    acceptanceCriteria: data.acceptanceCriteria.map((s) => s.phaseId === condPhase.phase.id ? { ...s, status: CheckStatus.Met } : s)
-  };
-  const pSettled = planProject(settled.projects.find((x) => x.id === "prj-408")!, indexPortfolio(settled), TODAY);
-  assert.deepEqual(openGateConditions(pSettled), []);
 });
 
 test("scheduleVariance summarizes opening float, baseline slip, and slipped phases", () => {
@@ -355,25 +319,10 @@ test("gate mark: held and overdue gates are drawn on the day they were due; the 
   assert.ok(checked > 0, "the seed has a held or overdue gate");
 });
 
-test("blocked means a requirement failed; pending is said as pending", () => {
-  for (const prog of data.projects.map((p) => plan(p.id))) for (const pl of prog.phases) {
-    const a = pl.assessment;
-    if (!a || a.open) continue;
-    if (a.notMet) assert.match(a.detail, /^Blocked: /);
-    else assert.doesNotMatch(a.detail, /Blocked/);
-    if (!a.notMet && a.pending) assert.match(a.detail, new RegExp(`^${a.pending} requirements? open\\.$`));
-  }
-});
-
-test("criteria: approving after every blocker is met succeeds", () => {
-  const g = data.gates.find((x) => x.id === "gate-e308-g4")!;
-  const crit = ix.criteriaByGate.get(g.id)!.map((c) => ({ ...c, status: CriterionStatus.Met }));
-  const ix2 = indexPortfolio({ ...data, gateCriteria: [...data.gateCriteria.filter((c) => c.gateId !== g.id), ...crit] });
-  const p = planProject(project("prj-e308"), ix2, TODAY);
+test("an undecided gate reads ready to decide, and a decision is recorded independently of Scope", () => {
+  const p = planProject(project("prj-e308"), ix, TODAY);
   assert.equal(p.currentGate!.assessment!.verdict, "Ready to decide.");
   assert.ok(recordDecision(p.currentGate!, p, { decision: GateDecisionValue.Approved, date: TODAY, by: "Director" }, () => "n").ok);
-  const one = setCriterion(ix.criteriaByGate.get(g.id)![0], CriterionStatus.Waived, "Accepted at 99.1%");
-  assert.ok(one.ok && one.patches[0].set.status === CriterionStatus.Waived);
 });
 
 test("a gate's phase belongs to its project: foreign or missing phaseIds re-seat with a warning", () => {
@@ -792,7 +741,7 @@ test("deliberate fast-tracking: allowOverlap permits overlapping dates with visi
   assert.equal(programmeHealth(prog), "watch", "active fast-tracked phase surfaces as watch/at-risk");
 });
 
-test("Conditional Go unlocks phase N+1 while keeping unresolved Gate N conditions flagged", () => {
+test("Conditional Go unlocks phase N+1; Scope items are context, not conditions", () => {
   const pf = normalizePortfolio({
     projects: [{ id: "P", name: "CondShow", galleryId: "G", type: ProjectType.Traveller, opening: "2027-06-01", closing: "2027-09-01" }],
     phases: [
@@ -804,7 +753,7 @@ test("Conditional Go unlocks phase N+1 while keeping unresolved Gate N condition
       { id: "gb", name: "Impl gate", label: "Gate 4", projectId: "P", phaseId: "b", due: "2027-03-15", status: GateStatus.Upcoming }
     ],
     gateCriteria: [
-      { id: "c1", name: "Lighting sign-off", gateId: "ga", status: CriterionStatus.Pending }
+      { id: "c1", name: "Lighting sign-off", gateId: "ga", deliverableStatus: DeliverableStatus.Open }
     ]
   });
   const prog = planProject(pf.projects[0], indexPortfolio(pf), "2027-02-05");
@@ -814,10 +763,8 @@ test("Conditional Go unlocks phase N+1 while keeping unresolved Gate N condition
   assert.equal(prog.phases[1].locked, false, "Phase N+1 is unlocked after Conditional Go");
   const startNext = setPhaseStatus(prog.phases[1], RecordStatus.InProgress);
   assert.ok(startNext.ok, "team can log concurrent work in Phase N+1");
-  const openCond = openGateConditions(prog);
-  assert.equal(openCond.length, 1);
-  assert.equal(openCond[0].gate?.id, "ga");
-  assert.equal(openCond[0].assessment?.blockers.length, 1);
+  // The open Scope item changes nothing about the gate: it is work beside the decision, not a condition on it.
+  assert.equal(prog.phases[0].assessment?.state, "conditional");
 });
 
 test("partial-phase travelling and permanent projects run cleanly without phantom overdue gates", () => {

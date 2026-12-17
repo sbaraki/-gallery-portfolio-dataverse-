@@ -1,4 +1,4 @@
-/** Settings admin dialog: opened from the header gear — Sites & galleries, Key dates, Templates, and the
+/** Settings admin dialog: opened from the header gear — Sites & galleries, Key dates, and the
  *  EO/PM email + notification settings the intake flow reads from muse_setting. A centred wide dialog on the
  *  design system's dialog ladder (`.gp-dialog.gp-dialog-wide`, 760px); Archive / Data health / System info
  *  lived on the retired Portfolio/Settings screens and are cut. */

@@ -128,7 +128,7 @@ test("assignmentNotices: someone with no directory address is named, not emailed
 });
 
 test("noticeSubject and dev: one item names project and task; DEV emails say so in the subject", () => {
-  const w = { kind: "requirement" as const, name: "Final drawings", project: "Mammoths", open: "#/?gate=g" };
+  const w = { kind: "scope" as const, name: "Final drawings", project: "Mammoths", open: "#/?gate=g" };
   assert.equal(noticeSubject([w]), "Assigned to you: Mammoths - Final drawings");
   assert.equal(noticeSubject([w], true), "[DEV] Assigned to you: Mammoths - Final drawings");
   const { emails } = notice(change({ creates: [{ collection: "milestones", record: { id: "m2", name: "Paint", phaseId: "ph", assignee: "Ana Ruiz" } }] }), { dev: true });

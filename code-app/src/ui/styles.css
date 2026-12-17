@@ -540,7 +540,6 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 .gp-overrun { position: absolute; height: 2px; margin-top: -1px; background: var(--gp-bad); border-radius: 1px; pointer-events: none; }
 .gp-overrun::after { content: ""; position: absolute; right: -1px; top: -3px; width: 2px; height: 8px; background: var(--gp-bad); border-radius: 1px; }
 .gp-ghost { position: absolute; top: 3px; height: 12px; border-radius: 3px; border: 1.5px dashed var(--gp-muted); box-sizing: border-box; }
-.gp-baseline { position: absolute; top: 17px; height: 3px; border-radius: 2px; background: var(--gp-done); }
 .gp-link {
   position: absolute; top: -23px; height: 32px; box-sizing: border-box; pointer-events: none;
   border-left: 1.5px dashed var(--gp-link); border-bottom: 1.5px dashed var(--gp-link); border-bottom-left-radius: 6px;
@@ -1106,7 +1105,7 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 /* Windows High Contrast (forced colours): the browser repaints backgrounds as Canvas, which would erase every bar,
    meter and mark on the chart. Data marks keep their own colours; selection, focus and pills use system colours. */
 @media (forced-colors: active) {
-  .gp-phasebar, .gp-seg, .gp-phasemark, .gp-run, .gp-seg-run, .gp-mile, .gp-msmark, .gp-gatemark, .gp-critbar, .gp-meter, .gp-overrun, .gp-baseline, .gp-ghost, .gp-today, .gp-today-flag, .gp-kd-head, .gp-kd-band, .gp-kd-chip, .gp-key-bar, .gp-key-kd, .gp-dot, .gp-trail li, .gp-draw-band {
+  .gp-phasebar, .gp-seg, .gp-phasemark, .gp-run, .gp-seg-run, .gp-mile, .gp-msmark, .gp-gatemark, .gp-critbar, .gp-meter, .gp-overrun, .gp-ghost, .gp-today, .gp-today-flag, .gp-kd-head, .gp-kd-band, .gp-kd-chip, .gp-key-bar, .gp-key-kd, .gp-dot, .gp-trail li, .gp-draw-band {
     forced-color-adjust: none;
   }
   .gp-theme :focus-visible { outline-color: Highlight !important; }

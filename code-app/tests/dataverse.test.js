@@ -90,7 +90,7 @@ test("seed rows shaped like Dataverse map to the same portfolio as src/data/samp
   const data = await loadPortfolio(client);
   assert.equal(data.dropped, 0);
   const valid = normalizePortfolio(data);
-  for (const k of Object.keys(QUERIES)) assert.equal((valid[k] ?? data[k]).length, (portfolio[k] ?? []).length, k); // the seed has no templates: planners make their own
+  for (const k of Object.keys(QUERIES)) assert.equal((valid[k] ?? data[k]).length, (portfolio[k] ?? []).length, k);
   const expRaid = portfolio.raidItems.find((r) => r.details);
   const gotRaid = valid.raidItems.find((r) => r.id === guid.get(expRaid.id));
   for (const f of ["name", "type", "priority", "status", "due", "details"]) assert.equal(gotRaid[f], expRaid[f], "raid." + f);

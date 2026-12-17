@@ -3,6 +3,9 @@
 
 export type ISODay = string;
 
+/** Who is doing it, for a confirmation stamp. */
+export interface Actor { by: string; today: ISODay }
+
 /** A physical site of the museum (the `muse_locations` table). Exhibitions belong to a site and a gallery within it. */
 export interface Location {
   id: string; name: string; code?: string; color?: string; status?: number;
@@ -35,8 +38,8 @@ export interface Gate {
   decisionBy?: string; forum?: string; criteriaNote?: string;
 }
 
-/** A phase checklist item (the `muse_gatecriterion` table; the name is historical) — anything that needs to be done
- *  before its gate closes: a document, action, review/meeting, or key date. Rules: domain/requirements.ts. */
+/** A Scope item under a gate (the `muse_gatecriterion` table; the name is historical): a deliverable the project must
+ *  produce. Its Scope status (deliverableStatus) is the source of truth; subtasks hang under it. Rules: domain/components.ts. */
 export interface GateCriterion {
   id: string; name: string; gateId: string; sequence?: number; status?: number;
   /** Optional target date; dated items appear as dots on the phase's timeline bar. */
@@ -70,7 +73,6 @@ export interface GateCriterion {
   /** Deliverable lifecycle status (DeliverableStatus choice: Open, In Progress, Ready for Review, Ready for Production, Complete). */
   deliverableStatus?: number;
 }
-export type GateRequirement = GateCriterion;
 
 /** A subtask under a Scope deliverable (the `muse_requirementcriterion` table).
  *  Four core fields: Checkbox (status === CheckStatus.Met), Task (name), Assignee, Due Date — plus an optional Phase tag. */
@@ -175,12 +177,6 @@ export interface KeyDate {
   id: string; name: string; type?: number; start?: ISODay; end?: ISODay;
 }
 
-/** A reusable phase plan a planner saved (the `muse_plantemplates` table). `body` is the plan as JSON:
- *  domain/templates.ts reads and writes it. */
-export interface PlanTemplate {
-  id: string; name: string; body?: string;
-}
-
 /** Someone assigned to a project (the `muse_projectmembers` table). `userId` is their Dataverse user and is what
  *  access checks match; `name` mirrors their display name; `role` is their exhibition role on this project
  *  (e.g. Lead Curator, Exhibit Designer, Conservator). Rules: domain/access.ts. */
@@ -236,7 +232,6 @@ export interface Portfolio {
   expenses: Expense[];
   expenseLines: ExpenseLine[];
   keyDates: KeyDate[];
-  templates: PlanTemplate[];
   projectMembers: ProjectMember[];
   settings: Setting[];
   comments: Comment[];
@@ -247,7 +242,7 @@ export type Collection = keyof Portfolio;
 export const COLLECTIONS: Collection[] = [
   "locations", "galleries", "phases", "milestones", "projects",
   "gates", "gateCriteria", "acceptanceCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines",
-  "keyDates", "templates", "projectMembers", "settings", "comments", "personalTasks"
+  "keyDates", "projectMembers", "settings", "comments", "personalTasks"
 ];
 
 /** Fill missing collections so older payloads (and partial live reads) still load. */

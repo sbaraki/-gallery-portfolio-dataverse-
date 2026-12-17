@@ -1,25 +1,23 @@
 /** Assignments: everything someone has to do, across every project, in one list — gate decisions (the approver's),
- *  requirements to deliver (each with its checklist progress), milestones, RAID items and spending requests. Work that
- *  leads to a gate carries the gate's id, so the list can show it under the gate it blocks. The portfolio's
- *  Assignments tab reads it; a row opens the record where the work is done. Pure: no React, no Fluent. */
-import { CriterionStatus, DELIVERABLE_STATUS_LABEL, deliverableStatusOf, isDeliverableComplete, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, CRITERION_LABEL } from "./choices.ts";
+ *  Scope items and their subtasks, milestones, RAID items and spending requests. Work that leads to a gate carries
+ *  the gate's id, so the list can show it under the gate it blocks. The portfolio's Assignments tab reads it; a row
+ *  opens the record where the work is done. Pure: no React, no Fluent. */
+import { DELIVERABLE_STATUS_LABEL, deliverableStatusOf, isDeliverableComplete, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus } from "./choices.ts";
 import { effectiveDueOf, isSubtaskDone, subtasksOf } from "./components.ts";
 import { addMonths, daysBetween } from "./dates.ts";
 import { isStale, waitingDays } from "./emailApproval.ts";
 import { isFinished } from "./list.ts";
 import { budgetOf, isRaidAlert, stageOf, STAGE_LABEL } from "./project.ts";
-import { hasReferenceLink, isSettled, parseLabel } from "./requirements.ts";
 import { gateName, gateTiming, type GateState, type Programme } from "./stageGate.ts";
 import type { Expense, ISODay, Portfolio } from "./types.ts";
 
-/** Checklist items are not listed on their own: only an admin can tick them, and the requirement row carries their
- *  progress ("Checklist 2 of 5"). */
-export type AssignmentKind = "gate" | "requirement" | "milestone" | "raid" | "request";
+/** Scope items and their subtasks are listed where the actions live. */
+export type AssignmentKind = "gate" | "scope" | "milestone" | "raid" | "request";
 export const KIND_LABEL: Record<AssignmentKind, string> = {
-  gate: "Gate decision", requirement: "Requirement", milestone: "Milestone", raid: "Log item", request: "Spending request"
+  gate: "Gate decision", scope: "Scope item", milestone: "Milestone", raid: "Log item", request: "Spending request"
 };
 export const KIND_PLURAL: Record<AssignmentKind, string> = {
-  gate: "Gate decisions", requirement: "Requirements", milestone: "Milestones", raid: "Log items", request: "Spending requests"
+  gate: "Gate decisions", scope: "Scope items", milestone: "Milestones", raid: "Log items", request: "Spending requests"
 };
 
 /** Where an assignment stands: still to do, waiting on someone else (a spending request with its approver), sent back,
@@ -81,11 +79,6 @@ export function assignments(
   const late = (due: ISODay | undefined, state: AssignmentState) => !!due && state !== "done" && due < today;
   const gateById = new Map(data.gates.map((g) => [g.id, g]));
   const planByGate = new Map(programmes.flatMap((p) => p.phases.filter((pl) => pl.gate).map((pl) => [pl.gate!.id, pl] as const)));
-  const decided = (gateId: string) => {
-    const a = planByGate.get(gateId)?.assessment;
-    // A conditional pass unlocks the next phase, but its unsettled requirements remain open work until settled.
-    return !!a && ((a.open && a.state !== "conditional") || a.state === "failed");
-  };
 
   for (const g of data.gates) {
     const pr = live.get(g.projectId);
@@ -98,7 +91,6 @@ export function assignments(
     out.push({
       key: "gate:" + g.id, kind: "gate", name: gateName(g), owner: g.forum, approver: true, projectId: pr.id, project: pr.name, partOf: pl.phase.name,
       due: t?.date ?? g.due, when: a.state === "hold" || a.state === "failed" ? t?.short : undefined, state, status: GATE_STATUS[a.state],
-      progress: a.total ? `${a.met + a.waived} of ${a.total} complete` : undefined,
       overdue: a.state === "overdue" || a.state === "hold", gateState: a.state, gateId: g.id, target: { type: "gate", id: g.id }
     });
   }
@@ -107,49 +99,40 @@ export function assignments(
   const critById = new Map(data.gateCriteria.map((c) => [c.id, c]));
 
   for (const r of data.gateCriteria) {
+    // Scope items only: legacy requirement rows (no Scope status) are being retired and never listed.
+    if (r.deliverableStatus === undefined) continue;
     const g = gateById.get(r.gateId);
     const pr = g && live.get(g.projectId);
     if (!g || !pr) continue;
-    const isDel = r.deliverableStatus !== undefined;
     const subs = subtasksOf(r.id, data.acceptanceCriteria);
-    if (isDel) {
-      // When a deliverable has subtasks, My Work lists those subtasks directly (where the actions live)
-      // instead of duplicating the parent deliverable. Only deliverables with no subtasks yet appear on their own.
-      if (subs.length === 0) {
-        const st = deliverableStatusOf(r);
-        const state: AssignmentState = isDeliverableComplete(r) ? "done" : "todo";
-        const due = effectiveDueOf(r, subs).date;
-        out.push({
-          key: "req:" + r.id, kind: "requirement", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name,
-          partOf: "Scope", due, state, status: DELIVERABLE_STATUS_LABEL[st] ?? "Open", overdue: late(due, state),
-          gateId: g.id, waitingOnExternal: r.waitingOnExternal, target: { type: "workplan", id: r.id }
-        });
-      }
-    } else {
-      const s = r.status ?? CriterionStatus.Pending;
-      const state: AssignmentState = isSettled(r) || decided(g.id) ? "done" : s === CriterionStatus.NotMet ? "returned" : "todo";
-      const linkReady = hasReferenceLink(r);
-      const due = r.due ?? g.due;
+    // When a Scope item has subtasks, My Work lists those subtasks directly (where the actions live)
+    // instead of duplicating the parent. Only Scope items with no subtasks yet appear on their own.
+    if (subs.length === 0) {
+      const st = deliverableStatusOf(r);
+      const state: AssignmentState = isDeliverableComplete(r) ? "done" : "todo";
+      const due = effectiveDueOf(r, subs).date;
       out.push({
-        key: "req:" + r.id, kind: "requirement", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name, partOf: gateName(g),
-        due, state, status: linkReady ? "Link added" : (CRITERION_LABEL[s] ?? "Open"), overdue: late(due, state), gateId: g.id,
-        progress: parseLabel(r.category).text || undefined, waitingOnExternal: r.waitingOnExternal, target: { type: "gate", id: g.id }
+        key: "req:" + r.id, kind: "scope", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name,
+        partOf: "Scope", due, state, status: DELIVERABLE_STATUS_LABEL[st] ?? "Open", overdue: late(due, state),
+        gateId: g.id, waitingOnExternal: r.waitingOnExternal, target: { type: "workplan", id: r.id }
       });
     }
   }
 
   for (const sub of data.acceptanceCriteria) {
     const parent = critById.get(sub.requirementId);
-    const g = parent ? gateById.get(parent.gateId) : undefined;
+    // Subtasks of retired legacy rows are not listed either.
+    if (!parent || parent.deliverableStatus === undefined) continue;
+    const g = gateById.get(parent.gateId);
     const pr = g && live.get(g.projectId);
-    if (!parent || !g || !pr) continue;
+    if (!g || !pr) continue;
     const pl = sub.phaseId ? planByPhase.get(sub.phaseId) : undefined;
     const targetGate = pl?.gate ?? g;
     const done = isSubtaskDone(sub);
     const state: AssignmentState = done ? "done" : "todo";
     const due = sub.due ?? pl?.gate?.due;
     out.push({
-      key: "sub:" + sub.id, kind: "requirement", name: sub.name, owner: sub.assignee, projectId: pr.id, project: pr.name,
+      key: "sub:" + sub.id, kind: "scope", name: sub.name, owner: sub.assignee, projectId: pr.id, project: pr.name,
       partOf: parent.name, due, state, status: done ? "Complete" : "Open", overdue: late(due, state),
       gateId: targetGate.id, progress: pl ? pl.phase.name : undefined, target: { type: "workplan", id: parent.id }
     });
@@ -326,7 +309,7 @@ export function capacityTimeline(
       total: 0,
       open: 0,
       done: 0,
-      counts: { gate: 0, requirement: 0, milestone: 0, raid: 0, request: 0 },
+      counts: { gate: 0, scope: 0, milestone: 0, raid: 0, request: 0 },
       owners: [],
       ownerMap: new Map(),
     };

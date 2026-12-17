@@ -494,8 +494,7 @@
       "decision": 100000000,
       "decisionDate": "2026-02-26",
       "decisionBy": "2026-02-26 · Exhibitions committee",
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Concept direction approved by curatorial panel (pass) · Interpretation themes agreed (pass)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-205-g2",
@@ -508,8 +507,7 @@
       "decision": 100000000,
       "decisionDate": "2026-04-09",
       "decisionBy": "2026-04-09 · Exhibitions committee",
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Content development complete (pass) · Loans list confirmed (pass)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-205-g3",
@@ -522,8 +520,7 @@
       "decision": 100000000,
       "decisionDate": "2026-05-28",
       "decisionBy": "2026-05-28 · Exhibitions committee",
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Concept design approved by curatorial panel (pass) · Interpretation plan signed off (pass) · Budget confirmed at $82,000 (pass)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-205-g4",
@@ -536,8 +533,7 @@
       "decision": 100000000,
       "decisionDate": "2026-10-08",
       "decisionBy": "2026-10-08 · Director",
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Casework fabricated and inspected (pass) · Mounts signed off by registrar (pass) · Snag list: zero critical items (pass) · Casework installed (pending) · Lighting focused (pending)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-408-g1",
@@ -550,8 +546,7 @@
       "decision": 100000000,
       "decisionDate": "2026-04-23",
       "decisionBy": "2026-04-23 · Exhibitions committee",
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Concept design approved by curatorial panel (pass) · Loans list confirmed (pass)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-408-g2",
@@ -564,8 +559,7 @@
       "decision": 100000000,
       "decisionDate": "2026-06-25",
       "decisionBy": "2026-06-25 · Exhibitions committee",
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Content development complete (pass) · Object list finalised (pass)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-408-g3",
@@ -579,7 +573,7 @@
       "decisionDate": "2026-09-24",
       "decisionBy": "2026-09-24 · Exhibitions committee",
       "forum": "Exhibitions committee",
-      "criteriaNote": "Casework fabricated (pass) · AV hardware ordered (pending, On order; delivery to site during installation.) · Design frozen for fabrication (pass) · Central feature vitrines & plinths (pass) · Intro projection wall & directional audio (pending) · Exhibition title wall & bilingual graphics (pending) · Track lighting re-lamping & blackout baffles (pending)"
+      "criteriaNote": "Central feature vitrines & plinths (pass) · Intro projection wall & directional audio (pending) · Exhibition title wall & bilingual graphics (pending) · Track lighting re-lamping & blackout baffles (pending)"
     },
     {
       "id": "gate-408-g4",
@@ -589,8 +583,7 @@
       "phaseId": "ph-408-4",
       "due": "2027-01-29",
       "status": 100000001,
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Visitor pilot NPS of 45 or higher (pass) · Snag list: zero critical items (pending) · Maintenance schedule for every AV unit (pass) · Spare parts list (fail, Sections 3–4 outstanding.) · Supplier contacts and warranties (pass) · Mock-up signed off (pending) · AV installed (pending) · Objects installed (pending)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-e214-g1",
@@ -603,8 +596,7 @@
       "decision": 100000000,
       "decisionDate": "2026-02-12",
       "decisionBy": "2026-02-12 · Exhibitions committee",
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Court layout approved (pass)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-e214-g2",
@@ -617,8 +609,7 @@
       "decision": 100000000,
       "decisionDate": "2026-04-02",
       "decisionBy": "2026-04-02 · Exhibitions committee",
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Mounts plan signed off by registrar (pass)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-e214-g3",
@@ -631,8 +622,7 @@
       "decision": 100000000,
       "decisionDate": "2026-07-23",
       "decisionBy": "2026-07-23 · Exhibitions committee",
-      "forum": "Exhibitions committee",
-      "criteriaNote": "All mounts fabricated and signed off by registrar (pass) · Courtyard environmental checks passed (pass)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-e214-g4",
@@ -645,8 +635,7 @@
       "decision": 100000000,
       "decisionDate": "2026-09-24",
       "decisionBy": "2026-09-24 · Director",
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Plinths installed and levelled (pass) · Visitor route signed off (pass) · Lighting plot signed off (pass) · Plinths set (pending)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-e308-g1",
@@ -659,8 +648,7 @@
       "decision": 100000000,
       "decisionDate": "2026-03-26",
       "decisionBy": "2026-03-26 · Exhibitions committee",
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Interactive concepts tested (pass)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-e308-g2",
@@ -673,8 +661,7 @@
       "decision": 100000000,
       "decisionDate": "2026-04-30",
       "decisionBy": "2026-04-30 · Exhibitions committee",
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Prototype kiosks built (pass) · Content scripts approved (pass)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-e308-g3",
@@ -687,8 +674,7 @@
       "decision": 100000000,
       "decisionDate": "2026-08-13",
       "decisionBy": "2026-08-13 · Exhibitions committee",
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Media hardware delivered (pass) · Gallery environmental checks passed (pass)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-e308-g4",
@@ -698,8 +684,7 @@
       "phaseId": "ph-e308-4",
       "due": "2026-12-08",
       "status": 100000001,
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Interactive uptime 99.5% in soak tests (pass) · Front-of-house walkthrough complete (pass) · Gallery readiness 80% (pending) · Kiosks installed (pending) · Soak test done (pending)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-sga-g1",
@@ -712,8 +697,7 @@
       "decision": 100000000,
       "decisionDate": "2026-06-04",
       "decisionBy": "2026-06-04 · Exhibitions committee",
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Light levels certified for works on paper (pass) · Layout approved by collections committee (pass)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-sga-g2",
@@ -726,8 +710,7 @@
       "decision": 100000000,
       "decisionDate": "2026-08-14",
       "decisionBy": "2026-08-14 · Exhibitions committee",
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Rotations schedule agreed with registrar (pass)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-sga-g3",
@@ -737,8 +720,7 @@
       "phaseId": "ph-sga-3",
       "due": "2026-10-30",
       "status": 100000001,
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Casework fabricated (fail, Fabricator slipped two weeks; motifs in production.) · Lighting fixtures delivered (pass) · Environmental readings in range (pending) · Floor plan and elevations at 1:50 (pass) · Case layouts with object numbers (pass) · Graphics and label schedule (pending) · Lighting design with lux levels for works on paper (pending) · Barrier-free design review (pending) · Casework delivered (pending)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-sga-g4",
@@ -748,8 +730,7 @@
       "phaseId": "ph-sga-4",
       "due": "2027-01-20",
       "status": 100000000,
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Works on paper installed (pending) · Light levels certified (pending) · Works on paper hung (pending)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-vis-g1",
@@ -762,8 +743,7 @@
       "decision": 100000000,
       "decisionDate": "2026-08-14",
       "decisionBy": "2026-08-14 · Exhibitions committee",
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Storage layout approved (pass)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-vis-g2",
@@ -776,8 +756,7 @@
       "decision": 100000001,
       "decisionDate": "2026-10-29",
       "decisionBy": "2026-10-29 · Exhibitions committee",
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Handling route surveyed (pending, Survey to complete during fit-out, per the conditional go.) · Display layout approved (pass)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-vis-g3a",
@@ -787,8 +766,7 @@
       "phaseId": "ph-vis-3a",
       "due": "2026-12-04",
       "status": 100000000,
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Concept layout signed off (pass) · Casework elevation study (pending)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-vis-g3b",
@@ -798,8 +776,7 @@
       "phaseId": "ph-vis-3b",
       "due": "2027-01-15",
       "status": 100000000,
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Lighting & HVAC coordinated (pending) · Fit-out stage 1 reviewed (pending) · Fit-out stage 1 (pending)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-vis-g3",
@@ -809,8 +786,7 @@
       "phaseId": "ph-vis-3",
       "due": "2027-02-26",
       "status": 100000000,
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Fit-out phase 1 complete (pending) · Visible storage cases loaded (pending) · Visitor route signed off (pending) · Floor plan and elevations at 1:50 (pending) · Case layouts with object numbers (pending) · Graphics and label schedule (pending) · Barrier-free design review (pending)"
+      "forum": "Exhibitions committee"
     },
     {
       "id": "gate-vis-g4",
@@ -820,745 +796,10 @@
       "phaseId": "ph-vis-4",
       "due": "2027-05-28",
       "status": 100000000,
-      "forum": "Exhibitions committee",
-      "criteriaNote": "Environmental plant commissioned (pending) · Object handling route signed off (pending) · Cases loaded (pending)"
+      "forum": "Exhibitions committee"
     }
   ],
   "gateCriteria": [
-    {
-      "id": "cr-205-g1-1",
-      "name": "Concept direction approved by curatorial panel",
-      "gateId": "gate-205-g1",
-      "sequence": 1,
-      "status": 100000001
-    },
-    {
-      "id": "cr-205-g1-2",
-      "name": "Interpretation themes agreed",
-      "gateId": "gate-205-g1",
-      "sequence": 2,
-      "status": 100000001
-    },
-    {
-      "id": "cr-205-g2-1",
-      "name": "Content development complete",
-      "gateId": "gate-205-g2",
-      "sequence": 1,
-      "status": 100000001
-    },
-    {
-      "id": "cr-205-g2-2",
-      "name": "Loans list confirmed",
-      "gateId": "gate-205-g2",
-      "sequence": 2,
-      "status": 100000001
-    },
-    {
-      "id": "cr-205-g3-1",
-      "name": "Concept design approved by curatorial panel",
-      "gateId": "gate-205-g3",
-      "sequence": 1,
-      "status": 100000001
-    },
-    {
-      "id": "cr-205-g3-2",
-      "name": "Interpretation plan signed off",
-      "gateId": "gate-205-g3",
-      "sequence": 2,
-      "status": 100000001
-    },
-    {
-      "id": "cr-205-g3-3",
-      "name": "Budget confirmed at $82,000",
-      "gateId": "gate-205-g3",
-      "sequence": 3,
-      "status": 100000001
-    },
-    {
-      "id": "cr-205-g4-1",
-      "name": "Casework fabricated and inspected",
-      "gateId": "gate-205-g4",
-      "sequence": 1,
-      "status": 100000001
-    },
-    {
-      "id": "cr-205-g4-2",
-      "name": "Mounts signed off by registrar",
-      "gateId": "gate-205-g4",
-      "sequence": 2,
-      "status": 100000001
-    },
-    {
-      "id": "cr-205-g4-3",
-      "name": "Snag list: zero critical items",
-      "gateId": "gate-205-g4",
-      "sequence": 3,
-      "status": 100000001
-    },
-    {
-      "id": "cr-408-g1-1",
-      "name": "Concept design approved by curatorial panel",
-      "gateId": "gate-408-g1",
-      "sequence": 1,
-      "status": 100000001
-    },
-    {
-      "id": "cr-408-g1-2",
-      "name": "Loans list confirmed",
-      "gateId": "gate-408-g1",
-      "sequence": 2,
-      "status": 100000001
-    },
-    {
-      "id": "cr-408-g2-1",
-      "name": "Content development complete",
-      "gateId": "gate-408-g2",
-      "sequence": 1,
-      "status": 100000001
-    },
-    {
-      "id": "cr-408-g2-2",
-      "name": "Object list finalised",
-      "gateId": "gate-408-g2",
-      "sequence": 2,
-      "status": 100000001
-    },
-    {
-      "id": "cr-408-g3-1",
-      "name": "Casework fabricated",
-      "gateId": "gate-408-g3",
-      "sequence": 1,
-      "status": 100000001
-    },
-    {
-      "id": "cr-408-g3-2",
-      "name": "AV hardware ordered",
-      "gateId": "gate-408-g3",
-      "sequence": 2,
-      "status": 100000003,
-      "evidence": "On order; delivery to site during installation."
-    },
-    {
-      "id": "cr-408-g3-3",
-      "name": "Design frozen for fabrication",
-      "gateId": "gate-408-g3",
-      "sequence": 3,
-      "status": 100000001
-    },
-    {
-      "id": "cr-408-g4-1",
-      "name": "Visitor pilot NPS of 45 or higher",
-      "gateId": "gate-408-g4",
-      "sequence": 1,
-      "status": 100000001
-    },
-    {
-      "id": "cr-408-g4-2",
-      "name": "Snag list: zero critical items",
-      "gateId": "gate-408-g4",
-      "sequence": 2,
-      "status": 100000000
-    },
-    {
-      "id": "ac-408-g4-3-1",
-      "name": "Maintenance schedule for every AV unit",
-      "gateId": "gate-408-g4",
-      "sequence": 4,
-      "status": 100000001,
-      "category": "Document"
-    },
-    {
-      "id": "ac-408-g4-3-2",
-      "name": "Spare parts list",
-      "gateId": "gate-408-g4",
-      "sequence": 5,
-      "status": 100000002,
-      "category": "Document",
-      "evidence": "Sections 3–4 outstanding."
-    },
-    {
-      "id": "ac-408-g4-3-3",
-      "name": "Supplier contacts and warranties",
-      "gateId": "gate-408-g4",
-      "sequence": 6,
-      "status": 100000001,
-      "category": "Document"
-    },
-    {
-      "id": "cr-e214-g1-1",
-      "name": "Court layout approved",
-      "gateId": "gate-e214-g1",
-      "sequence": 1,
-      "status": 100000001
-    },
-    {
-      "id": "cr-e214-g2-1",
-      "name": "Mounts plan signed off by registrar",
-      "gateId": "gate-e214-g2",
-      "sequence": 1,
-      "status": 100000001
-    },
-    {
-      "id": "cr-e214-g3-1",
-      "name": "All mounts fabricated and signed off by registrar",
-      "gateId": "gate-e214-g3",
-      "sequence": 1,
-      "status": 100000001
-    },
-    {
-      "id": "cr-e214-g3-2",
-      "name": "Courtyard environmental checks passed",
-      "gateId": "gate-e214-g3",
-      "sequence": 2,
-      "status": 100000001
-    },
-    {
-      "id": "cr-e214-g4-1",
-      "name": "Plinths installed and levelled",
-      "gateId": "gate-e214-g4",
-      "sequence": 1,
-      "status": 100000001
-    },
-    {
-      "id": "cr-e214-g4-2",
-      "name": "Visitor route signed off",
-      "gateId": "gate-e214-g4",
-      "sequence": 2,
-      "status": 100000001
-    },
-    {
-      "id": "cr-e214-g4-3",
-      "name": "Lighting plot signed off",
-      "gateId": "gate-e214-g4",
-      "sequence": 3,
-      "status": 100000001
-    },
-    {
-      "id": "cr-e308-g1-1",
-      "name": "Interactive concepts tested",
-      "gateId": "gate-e308-g1",
-      "sequence": 1,
-      "status": 100000001
-    },
-    {
-      "id": "cr-e308-g2-1",
-      "name": "Prototype kiosks built",
-      "gateId": "gate-e308-g2",
-      "sequence": 1,
-      "status": 100000001
-    },
-    {
-      "id": "cr-e308-g2-2",
-      "name": "Content scripts approved",
-      "gateId": "gate-e308-g2",
-      "sequence": 2,
-      "status": 100000001
-    },
-    {
-      "id": "cr-e308-g3-1",
-      "name": "Media hardware delivered",
-      "gateId": "gate-e308-g3",
-      "sequence": 1,
-      "status": 100000001
-    },
-    {
-      "id": "cr-e308-g3-2",
-      "name": "Gallery environmental checks passed",
-      "gateId": "gate-e308-g3",
-      "sequence": 2,
-      "status": 100000001
-    },
-    {
-      "id": "cr-e308-g4-1",
-      "name": "Interactive uptime 99.5% in soak tests",
-      "gateId": "gate-e308-g4",
-      "sequence": 1,
-      "status": 100000001
-    },
-    {
-      "id": "cr-e308-g4-2",
-      "name": "Front-of-house walkthrough complete",
-      "gateId": "gate-e308-g4",
-      "sequence": 2,
-      "status": 100000001
-    },
-    {
-      "id": "cr-e308-g4-4",
-      "name": "Gallery readiness 80%",
-      "gateId": "gate-e308-g4",
-      "sequence": 3,
-      "status": 100000000
-    },
-    {
-      "id": "cr-sga-g1-1",
-      "name": "Light levels certified for works on paper",
-      "gateId": "gate-sga-g1",
-      "sequence": 1,
-      "status": 100000001
-    },
-    {
-      "id": "cr-sga-g1-2",
-      "name": "Layout approved by collections committee",
-      "gateId": "gate-sga-g1",
-      "sequence": 2,
-      "status": 100000001
-    },
-    {
-      "id": "cr-sga-g2-1",
-      "name": "Rotations schedule agreed with registrar",
-      "gateId": "gate-sga-g2",
-      "sequence": 1,
-      "status": 100000001
-    },
-    {
-      "id": "cr-sga-g3-1",
-      "name": "Casework fabricated",
-      "gateId": "gate-sga-g3",
-      "sequence": 1,
-      "status": 100000002,
-      "evidence": "Fabricator slipped two weeks; motifs in production."
-    },
-    {
-      "id": "cr-sga-g3-2",
-      "name": "Lighting fixtures delivered",
-      "gateId": "gate-sga-g3",
-      "sequence": 2,
-      "status": 100000001
-    },
-    {
-      "id": "cr-sga-g3-3",
-      "name": "Environmental readings in range",
-      "gateId": "gate-sga-g3",
-      "sequence": 3,
-      "status": 100000000
-    },
-    {
-      "id": "cr-sga-g4-1",
-      "name": "Works on paper installed",
-      "gateId": "gate-sga-g4",
-      "sequence": 1,
-      "status": 100000000
-    },
-    {
-      "id": "cr-sga-g4-2",
-      "name": "Light levels certified",
-      "gateId": "gate-sga-g4",
-      "sequence": 2,
-      "status": 100000000
-    },
-    {
-      "id": "cr-vis-g1-1",
-      "name": "Storage layout approved",
-      "gateId": "gate-vis-g1",
-      "sequence": 1,
-      "status": 100000001,
-      "due": "2026-06-12",
-      "category": "[blue]Planning",
-      "assignee": "Tom Nakamura",
-      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/01-Storage-Layout-Approved.pdf",
-      "code": "VIS-01",
-      "buildRoute": 100000000,
-      "estimate": 6500,
-      "targetFy": 2026,
-      "budgetLine": 100000007
-    },
-    {
-      "id": "cr-vis-g2-1",
-      "name": "Handling route surveyed",
-      "gateId": "gate-vis-g2",
-      "sequence": 1,
-      "status": 100000003,
-      "due": "2026-08-14",
-      "category": "[amber]Conservation",
-      "evidence": "Survey to complete during fit-out, per the conditional go.",
-      "assignee": "Sana Iqbal",
-      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/02-Handling-Route-Survey.docx",
-      "code": "VIS-02",
-      "buildRoute": 100000000,
-      "estimate": 4200,
-      "targetFy": 2026,
-      "budgetLine": 100000009
-    },
-    {
-      "id": "cr-vis-g2-2",
-      "name": "Display layout approved",
-      "gateId": "gate-vis-g2",
-      "sequence": 2,
-      "status": 100000001,
-      "due": "2026-08-28",
-      "category": "[blue]Design",
-      "assignee": "Tom Nakamura",
-      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/03-Display-Layout-v2.pdf",
-      "code": "VIS-03",
-      "buildRoute": 100000000,
-      "estimate": 8500,
-      "targetFy": 2026,
-      "budgetLine": 100000000
-    },
-    {
-      "id": "cr-vis-g3a-1",
-      "name": "Concept layout signed off",
-      "gateId": "gate-vis-g3a",
-      "sequence": 1,
-      "status": 100000001,
-      "due": "2026-10-09",
-      "category": "[blue]Design",
-      "assignee": "Tom Nakamura",
-      "description": "[x] Curatorial sign-off on zone layout\n[x] Clearances verified for trolley access",
-      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Concept-Layout-Signoff.pdf",
-      "code": "VIS-04",
-      "buildRoute": 100000000,
-      "estimate": 12000,
-      "targetFy": 2026,
-      "budgetLine": 100000000
-    },
-    {
-      "id": "cr-vis-g3a-2",
-      "name": "Casework elevation study",
-      "gateId": "gate-vis-g3a",
-      "sequence": 2,
-      "status": 100000000,
-      "due": "2026-11-20",
-      "category": "[blue]Casework",
-      "assignee": "Sana Iqbal",
-      "description": "[x] Drawer load ratings confirmed\n[x] Glazing spec reviewed with Conservation\nFabricator shop drawing check complete",
-      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Casework-Elevations-Rev3.pdf",
-      "code": "VIS-05",
-      "buildRoute": 100000001,
-      "estimate": 64000,
-      "targetFy": 2026,
-      "budgetLine": 100000000
-    },
-    {
-      "id": "cr-vis-g3b-1",
-      "name": "Lighting & HVAC coordinated",
-      "gateId": "gate-vis-g3b",
-      "sequence": 1,
-      "status": 100000000,
-      "due": "2026-12-04",
-      "category": "[green]Facilities",
-      "assignee": "Tom Nakamura",
-      "description": "[x] Track layout marked up\nSupply diffuser balancing confirmed by Facilities\nLux limit sign-off from Conservation",
-      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Lighting-HVAC-Coordination-Pack.pdf",
-      "code": "VIS-06",
-      "buildRoute": 100000002,
-      "estimate": 38500,
-      "targetFy": 2026,
-      "budgetLine": 100000007
-    },
-    {
-      "id": "cr-vis-g3b-2",
-      "name": "Fit-out stage 1 reviewed",
-      "gateId": "gate-vis-g3b",
-      "sequence": 2,
-      "status": 100000000,
-      "due": "2026-12-18",
-      "category": "[purple]Fabrication",
-      "assignee": "Sana Iqbal",
-      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Fitout-Stage1-Review-Minutes.docx",
-      "code": "VIS-07",
-      "buildRoute": 100000001,
-      "estimate": 42000,
-      "targetFy": 2026,
-      "budgetLine": 100000000
-    },
-    {
-      "id": "cr-vis-g3-1",
-      "name": "Fit-out phase 1 complete",
-      "gateId": "gate-vis-g3",
-      "sequence": 1,
-      "status": 100000000,
-      "due": "2027-01-22",
-      "category": "[purple]Fabrication",
-      "description": "[x] Partition framing & backing complete\n[x] Electrical rough-in inspected\nMillwork installation signed off\nDeficiency walk-through closed",
-      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Fitout-Phase1-Drawings-IFC.pdf",
-      "code": "VIS-08",
-      "buildRoute": 100000001,
-      "estimate": 54000,
-      "targetFy": 2026,
-      "budgetLine": 100000007
-    },
-    {
-      "id": "cr-vis-g3-2",
-      "name": "Visible storage cases loaded",
-      "gateId": "gate-vis-g3",
-      "sequence": 2,
-      "status": 100000000,
-      "due": "2027-02-12",
-      "category": "[amber]Conservation",
-      "description": "[x] Mount fabrication list locked\nOff-gassing clearance passed\nAll 420 objects placed and logged",
-      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Case-Loading-Schedule.xlsx",
-      "code": "VIS-09",
-      "buildRoute": 100000000,
-      "estimate": 14500,
-      "targetFy": 2027,
-      "budgetLine": 100000009
-    },
-    {
-      "id": "cr-vis-g3-3",
-      "name": "Visitor route signed off",
-      "gateId": "gate-vis-g3",
-      "sequence": 3,
-      "status": 100000000,
-      "due": "2027-02-19",
-      "category": "[teal]Accessibility",
-      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Visitor-Circulation-Plan.pdf",
-      "code": "VIS-10",
-      "buildRoute": 100000000,
-      "estimate": 6800,
-      "targetFy": 2027,
-      "budgetLine": 100000007
-    },
-    {
-      "id": "ac-sga-g3-4-1",
-      "name": "Floor plan and elevations at 1:50",
-      "gateId": "gate-sga-g3",
-      "sequence": 5,
-      "status": 100000001,
-      "category": "Document",
-      "assignee": "Elena Ortiz",
-      "documentUrl": "https://example.sharepoint.com/sites/exhibitions/SGA/Design/SGA-floor-plan-and-elevations.pdf"
-    },
-    {
-      "id": "ac-sga-g3-4-2",
-      "name": "Case layouts with object numbers",
-      "gateId": "gate-sga-g3",
-      "sequence": 6,
-      "status": 100000001,
-      "category": "Document",
-      "assignee": "Elena Ortiz"
-    },
-    {
-      "id": "ac-sga-g3-4-3",
-      "name": "Graphics and label schedule",
-      "gateId": "gate-sga-g3",
-      "sequence": 7,
-      "status": 100000000,
-      "category": "Document",
-      "assignee": "Elena Ortiz"
-    },
-    {
-      "id": "ac-sga-g3-4-4",
-      "name": "Lighting design with lux levels for works on paper",
-      "gateId": "gate-sga-g3",
-      "sequence": 8,
-      "status": 100000000,
-      "category": "Document",
-      "assignee": "Elena Ortiz"
-    },
-    {
-      "id": "ac-sga-g3-4-5",
-      "name": "Barrier-free design review",
-      "gateId": "gate-sga-g3",
-      "sequence": 9,
-      "status": 100000000,
-      "category": "Document",
-      "assignee": "Elena Ortiz"
-    },
-    {
-      "id": "ac-vis-g3-4-1",
-      "name": "Floor plan and elevations at 1:50",
-      "gateId": "gate-vis-g3",
-      "sequence": 5,
-      "status": 100000000,
-      "due": "2027-01-15",
-      "category": "[blue]Drawings",
-      "assignee": "Tom Nakamura",
-      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/1-50-Floor-Plan-Elevations.pdf",
-      "code": "VIS-11",
-      "buildRoute": 100000000,
-      "estimate": 5200,
-      "targetFy": 2026,
-      "budgetLine": 100000007
-    },
-    {
-      "id": "ac-vis-g3-4-2",
-      "name": "Case layouts with object numbers",
-      "gateId": "gate-vis-g3",
-      "sequence": 6,
-      "status": 100000000,
-      "due": "2027-01-29",
-      "category": "[amber]Conservation",
-      "assignee": "Tom Nakamura",
-      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Case-Object-Index-v4.xlsx",
-      "code": "VIS-12",
-      "buildRoute": 100000000,
-      "estimate": 3900,
-      "targetFy": 2027,
-      "budgetLine": 100000009
-    },
-    {
-      "id": "ac-vis-g3-4-3",
-      "name": "Graphics and label schedule",
-      "gateId": "gate-vis-g3",
-      "sequence": 7,
-      "status": 100000000,
-      "due": "2027-02-05",
-      "category": "[teal]Graphics",
-      "assignee": "Tom Nakamura",
-      "description": "[x] Bilingual copy edited\nProofs approved by Curatorial\nPrint files sent to vendor",
-      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Graphics-Label-Schedule.xlsx",
-      "code": "VIS-13",
-      "buildRoute": 100000002,
-      "estimate": 19500,
-      "targetFy": 2027,
-      "budgetLine": 100000003
-    },
-    {
-      "id": "ac-vis-g3-4-4",
-      "name": "Barrier-free design review",
-      "gateId": "gate-vis-g3",
-      "sequence": 8,
-      "status": 100000000,
-      "due": "2027-02-10",
-      "category": "[teal]Accessibility",
-      "assignee": "Tom Nakamura",
-      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Barrier-Free-Audit-Checklist.pdf",
-      "code": "VIS-14",
-      "buildRoute": 100000003,
-      "estimate": 4800,
-      "targetFy": 2027,
-      "budgetLine": 100000007
-    },
-    {
-      "id": "cr-vis-g4-1",
-      "name": "Environmental plant commissioned",
-      "gateId": "gate-vis-g4",
-      "sequence": 1,
-      "status": 100000000,
-      "due": "2027-04-16",
-      "category": "[green]Facilities",
-      "assignee": "Priya Patel",
-      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Environmental-Commissioning-Spec.pdf",
-      "code": "VIS-15",
-      "buildRoute": 100000001,
-      "estimate": 28000,
-      "targetFy": 2027,
-      "budgetLine": 100000007
-    },
-    {
-      "id": "cr-vis-g4-2",
-      "name": "Object handling route signed off",
-      "gateId": "gate-vis-g4",
-      "sequence": 2,
-      "status": 100000000,
-      "due": "2027-05-07",
-      "category": "[amber]Conservation",
-      "assignee": "Sana Iqbal",
-      "code": "VIS-16",
-      "buildRoute": 100000000,
-      "estimate": 3200,
-      "targetFy": 2027,
-      "budgetLine": 100000009
-    },
-    {
-      "id": "ms-205-case",
-      "name": "Casework installed",
-      "gateId": "gate-205-g4",
-      "sequence": 4,
-      "status": 100000000,
-      "due": "2026-08-28",
-      "category": "Key date"
-    },
-    {
-      "id": "ms-205-light",
-      "name": "Lighting focused",
-      "gateId": "gate-205-g4",
-      "sequence": 5,
-      "status": 100000000,
-      "due": "2026-09-25",
-      "category": "Key date"
-    },
-    {
-      "id": "ms-408-mock",
-      "name": "Mock-up signed off",
-      "gateId": "gate-408-g4",
-      "sequence": 7,
-      "status": 100000000,
-      "due": "2026-10-30",
-      "category": "Key date"
-    },
-    {
-      "id": "ms-408-av",
-      "name": "AV installed",
-      "gateId": "gate-408-g4",
-      "sequence": 8,
-      "status": 100000000,
-      "due": "2026-12-11",
-      "category": "Key date"
-    },
-    {
-      "id": "ms-408-install",
-      "name": "Objects installed",
-      "gateId": "gate-408-g4",
-      "sequence": 9,
-      "status": 100000000,
-      "due": "2027-01-15",
-      "category": "Key date"
-    },
-    {
-      "id": "ms-e214-plinth",
-      "name": "Plinths set",
-      "gateId": "gate-e214-g4",
-      "sequence": 4,
-      "status": 100000000,
-      "due": "2026-08-21",
-      "category": "Key date"
-    },
-    {
-      "id": "ms-e308-kiosk",
-      "name": "Kiosks installed",
-      "gateId": "gate-e308-g4",
-      "sequence": 4,
-      "status": 100000000,
-      "due": "2026-11-06",
-      "category": "Key date"
-    },
-    {
-      "id": "ms-e308-soak",
-      "name": "Soak test done",
-      "gateId": "gate-e308-g4",
-      "sequence": 5,
-      "status": 100000000,
-      "due": "2026-11-27",
-      "category": "Key date"
-    },
-    {
-      "id": "ms-sga-case",
-      "name": "Casework delivered",
-      "gateId": "gate-sga-g3",
-      "sequence": 10,
-      "status": 100000000,
-      "due": "2026-10-16",
-      "category": "Key date"
-    },
-    {
-      "id": "ms-sga-hang",
-      "name": "Works on paper hung",
-      "gateId": "gate-sga-g4",
-      "sequence": 3,
-      "status": 100000000,
-      "due": "2027-01-08",
-      "category": "Key date"
-    },
-    {
-      "id": "ms-vis-fit",
-      "name": "Fit-out stage 1",
-      "gateId": "gate-vis-g3b",
-      "sequence": 3,
-      "status": 100000000,
-      "due": "2026-12-18",
-      "category": "Key date"
-    },
-    {
-      "id": "ms-vis-cases",
-      "name": "Cases loaded",
-      "gateId": "gate-vis-g4",
-      "sequence": 3,
-      "status": 100000000,
-      "due": "2027-04-30",
-      "category": "Key date"
-    },
     {
       "id": "gc-408-cr01",
       "name": "Central feature vitrines & plinths",

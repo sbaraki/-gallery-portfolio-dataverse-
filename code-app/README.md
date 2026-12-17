@@ -44,32 +44,32 @@ bar on one shared link only, append `?hideNavBar=true` to the play URL; to hide 
 
 ## What the roadmap shows
 
-- **Next gates** — every project's current gate as a card (or, folded, a line of chips): overdue and on-hold first, requirements bar, what it unlocks (the opening, for the last gate before the run). Whether an opening is at risk is the stakeholders' call: the app shows dates, never an "opening at risk" banner.
+- **Next gates** — every project's current gate as a card (or, folded, a line of chips): overdue and on-hold first, what it unlocks (the opening, for the last gate before the run). Whether an opening is at risk is the stakeholders' call: the app shows dates, never an "opening at risk" banner.
 - **Filters** — Site, Gallery and Project dropdowns drill the roadmap and the portfolio down (one filter, shared by both screens; `src/ui/Filters.tsx`); each list is narrowed by the one above it and offers only places with projects, and the Next gates cards and footer follow. A filter that leaves nothing says so, with Clear filters and New project (in the chosen gallery). The filter rides in the link (`#/?f.site=…&f.gallery=…&f.project=…`, shareable) and is remembered per browser; stale ids drop out. Picking a project opens it. Health and RAID stay on the project page, not on roadmap rows.
 - **Project rows** — phase segments, gate diamonds and the public run on one lane; under the name only what it's waiting on (next gate or opening date), with "Permanent ·" for permanent projects. The gallery heads the group, so it isn't repeated. Chart labels sit above the today line; axis labels step aside for the Today flag.
-- **Phase rows** — the bar (hatched + lock when the gate before it hasn't passed), a dashed link from the gate before it, a dashed ghost of the planned dates when it's forecast late, the baseline underneath, and its gate at the end.
-- **Gate panel** — state and verdict, due/forecast, what it closes and unlocks, the requirements (admins set Complete / Waived / Incomplete / Open and assign them while the gate is undecided), the decision trail, **Record decision**, **Edit gate**.
+- **Phase rows** — the bar (hatched + lock when the gate before it hasn't passed), a dashed link from the gate before it, a dashed ghost of the planned dates when it's forecast late, and its gate at the end.
+- **Gate panel** — state and verdict, due/forecast, what it closes and unlocks, the decision trail, **Record decision**, **Edit gate**. A gate is an independent management decision: the Scope under it is context shown beside the gate, never an input to it.
 - **Editing on the chart** (admins) — drag a phase bar to move it or either end to change its start or finish; drag a
   gate diamond, a milestone dot, or the public run (or its ends) to re-date it. A chip shows the new dates while dragging;
   Escape cancels. Drops run the same rules as the phase and gate forms (push-forward cascade, refusals explained) and can be undone.
-- **Assignments** — every requirement and milestone can name one person from the project's team: a quiet person chip
-  under the wording (Assign until someone is picked). Requirements freeze with the gate's decision; milestones are the
-  team's to tick and reassign. Someone who has left the team stays on what they held, greyed out, until replaced or cleared.
+- **Assignments** — every Scope item, subtask and milestone can name one person from the project's team: a quiet person chip
+  under the wording (Assign until someone is picked). Someone who has left the team stays on what they held, greyed out, until replaced or cleared.
 - **Frame** — the chart always fills the window (the time scale stretches to the frame's width; the grid runs to its
   foot). Drag the project column's right edge (or focus it and use the arrow keys) to resize it; double-click resets.
   The width is remembered per browser.
 - **Naming** — gates are named in full ("Gate 1", never "G1"; short labels read from older rows are shown in full), and
-  what a gate needs is a **requirement** (stored in `muse_gatecriterion` — the table name is unchanged).
+  the work under a gate is **Scope**: items stored in `muse_gatecriterion` (the table name is unchanged), each with its
+  subtasks in `muse_requirementcriterion`.
 - **Gate statuses** — six, one meaning each: Upcoming (every undecided gate; how soon is said by its date), Overdue,
-  On hold, Passed, Passed with conditions, Sent back. A requirement is Open, Complete, Incomplete or Waived. Decisions are Pass,
-  Pass with conditions, Hold or Send back. No float or working-day counts are shown: just dates.
+  On hold, Passed, Passed with conditions, Sent back. A Scope item is Open, In Progress, Ready for Review, Ready for
+  Production or Complete. Decisions are Pass, Pass with conditions, Hold or Send back. No float or working-day counts are shown: just dates.
 - **Phase** — planned/forecast/baseline, status, lock, its milestones (tick, assign); **Edit phase** (name, dates with a
   live preview of what a slip pushes, status) is the one place to change it.
 - **Everything opens centred** — a click on the roadmap (a gate, phase, project or gallery) or a portfolio row opens
   the record in a modal over that screen; Escape or Close puts you back where you were. Gate, phase and project link to
   one another inside the modal, with Back. Each record's edit button opens its form as a smaller modal on top. **Show on
   roadmap** closes the modal and highlights the record on the timeline.
-- **Typing in place** — adding or renaming requirements, checklist items and milestones, notes and reasons all use one
+- **Typing in place** — adding or renaming Scope items, subtasks and milestones, notes and reasons all use one
   labelled field with Save/Add and Cancel; Enter saves, Escape cancels, clicking away never saves.
 
 ## Project drawer, My Work, and Settings
@@ -77,25 +77,23 @@ bar on one shared link only, append `?hideNavBar=true` to the play URL; to hide 
 - **Project** (opens in the docked right rail over the roadmap, `?project=<id>`): where its gallery stands in the stage-gates (links to the gate), schedule and budget
   health, **Edit project** for admins (name, gallery, kind, status, budget, progress, opening/closing; delete a project
   with no history), and four tabs — **Overview** (budget meter, RAID counts, what needs attention), **Plan**
-  (`/plan`: every phase with its gate and requirements — admins edit and reschedule phases with a preview of what
+  (`/plan`: every phase with its gate and Scope — admins edit and reschedule phases with a preview of what
   the slip pushes, add missing phases, remove phases with no history, edit gate details, add / reword / reorder /
-  remove requirements, set their status and assign a team member to each, set or remove the baseline), **RAID log** (filter by
+  remove Scope items, set their status and assign a team member to each), **RAID log** (filter by
   open / alerts / closed; add and edit; closing needs a resolution), **Spending** (budget strip, the triage
   list with counts; draft the EO email / approve with the EO's approval attached / return with a note; the expense grid
   per approved request; new and edit requests). The Overview also lists every
   phase beside the gate that closes it, each one click from its own modal.
-- **My Work** (`?work=1`, docked rail): everyone's assignments across projects in one list (gate decisions for their approver, requirements with their checklist progress, milestones, RAID items, spending requests), with saved-view tabs To do / Waiting / Done, plus the admin **Needs approval** queue (Draft EO email / Approve / Return) and **Flagged items**, reading the unfiltered portfolio so a roadmap filter never hides waiting work. Rules: `src/domain/assignments.ts`.
+- **My Work** (`?work=1`, docked rail): everyone's assignments across projects in one list (gate decisions for their approver, Scope items and subtasks, milestones, RAID items, spending requests), with saved-view tabs To do / Waiting / Done, plus the admin **Needs approval** queue (Draft EO email / Approve / Return) and **Flagged items**, reading the unfiltered portfolio so a roadmap filter never hides waiting work. Rules: `src/domain/assignments.ts`.
 - **Timeline axis** (Roadmap): three rows at every zoom — fiscal quarters (fiscal year April 1 – March 31, e.g.
   "Q3 · FY 2026-27"), then months with their year (day, month zoom) or calendar years (quarter, year zoom), then days,
   weeks, or months. Labels use the fullest wording that fits, stay pinned while you scroll, and give the full range on
   hover; April 1 draws a dashed fiscal-year line, and weekends are shaded at day and month zoom. Rules: `buildAxis`
   in `src/domain/roadmap.ts`.
-- **Settings dialog** (header gear; admins): **Sites & galleries**, **Key dates** (closures, holidays and special days — shaded bands down the roadmap timeline; an environment whose schema predates `muse_keydate` still loads), **Plan templates**, and **Email & notifications** (the EO/PM addresses the intake flow reads from `muse_setting`). Cross-project rollups are not in the app: they live in the Power BI dashboard over Dataverse (`docs/reporting.md`).
+- **Settings dialog** (header gear; admins): **Sites & galleries**, **Key dates** (closures, holidays and special days — shaded bands down the roadmap timeline; an environment whose schema predates `muse_keydate` still loads), and **Email & notifications** (the EO/PM addresses the intake flow reads from `muse_setting`). Cross-project rollups are not in the app: they live in the Power BI dashboard over Dataverse (`docs/reporting.md`).
 - **New project** (Roadmap, Settings dialog; admins): name, gallery, kind, start, opening, closing,
-  budget and gate forum; the phase plan is drafted live (back from the opening with a few days in hand, fitted to the start when
-  given; deinstall after closing) and can be adjusted row by row before **Create project** writes the project, its
-  phases, gates and starting criteria to Dataverse in one change (parent first: children are re-pointed at the ids
-  Dataverse issues). Deletes can't be undone, so they are confirmed; everything else can be.
+  budget and gate forum; **Create project** writes the project to Dataverse, and its phases, gates and Scope are added
+  on the Plan tab. Deletes can't be undone, so they are confirmed; everything else can be.
 
 Roles come from Dataverse security roles, probed at startup (fail-safe: member). Admins create and shape projects, phases,
 gates, criteria, sites and galleries, change schedules and decisions, and approve spending; members work on the projects they
