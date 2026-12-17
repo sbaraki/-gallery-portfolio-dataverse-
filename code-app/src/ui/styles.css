@@ -3469,8 +3469,16 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   flex-direction: column;
   gap: 2px;
 }
+.gp-ds-hero-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
 .gp-ds-title {
   margin: 0;
+  flex: 1;
+  min-width: 0;
   font-size: 16px;
   line-height: 22px;
   font-weight: 600;
@@ -4475,10 +4483,8 @@ button.gp-req-raidlink.is-closed {
     container-type: inline-size;
     container-name: gp-workspace;
   }
-  .gp-project-page .gp-pm-left-scroll > .gp-project-tab {
-    max-width: 1520px;
-  }
-  .gp-project-page .gp-details-sheet.is-docked {
+  .gp-project-page .gp-details-sheet.is-docked,
+  .gp-project-page .gp-overview-sheet {
     position: relative;
     top: auto;
     right: auto;
@@ -4487,10 +4493,95 @@ button.gp-req-raidlink.is-closed {
     flex: 0 0 clamp(440px, 36vw, 600px);
     width: auto;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--gp-surface);
     border-left: 1px solid var(--gp-line);
     box-shadow: none;
+  }
+  .gp-project-page .gp-details-sheet.is-docked {
     animation: gp-dock-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
+  .gp-project-page .gp-overview-sheet {
+    animation: none;
+  }
+}
+.gp-overview-gate {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--gp-radius-md);
+  border: 1px solid var(--gp-line-soft);
+  background: var(--gp-canvas);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.gp-overview-gate:hover {
+  background: var(--gp-hover);
+  border-color: var(--gp-line);
+}
+.gp-overview-gate:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: -2px;
+}
+.gp-overview-gate-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gp-overview-gate-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gp-text);
+}
+.gp-overview-go {
+  flex: none;
+  color: var(--gp-muted);
+}
+.gp-overview-gate:hover .gp-overview-go {
+  color: var(--gp-text);
+}
+.gp-overview-nav {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gp-overview-nav button {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--gp-radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--gp-text);
+  transition: background-color 120ms ease;
+}
+.gp-overview-nav button:hover {
+  background: var(--gp-hover);
+}
+.gp-overview-nav button:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: -2px;
+}
+.gp-overview-team-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 @media (max-width: 680px) {
   .gp-project-page { --gp-modal-x: 16px; }

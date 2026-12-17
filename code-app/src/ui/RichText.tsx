@@ -514,7 +514,7 @@ export function NotesSection({
   canEdit,
   recordKey,
   itemName,
-  placeholder = "Notes, context, or constraints…",
+  placeholder,
   onSave
 }: {
   value?: string;

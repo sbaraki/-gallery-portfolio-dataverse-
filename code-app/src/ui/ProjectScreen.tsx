@@ -2,7 +2,7 @@
  *  - Top tab bar: Plan | Spending | Log, plus a compact Team trigger (opens TeamTab in DetailsSheet).
  *  - Full-width workspace scroll area for each tab. */
 import { Button, Dropdown, Field, Menu, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
-import { Add16Regular, ChevronDown16Regular, Delete16Regular, Note16Regular, Person16Regular } from "@fluentui/react-icons";
+import { Add16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, Note16Regular, Person16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FEATURES } from "../config/features.ts";
 import { tempId } from "../data/store.ts";
@@ -19,6 +19,7 @@ import { type Programme } from "../domain/stageGate.ts";
 import { scrollBehavior } from "./keys.ts";
 import type { Expense, Gallery, Location, Project } from "../domain/types.ts";
 import { ItemLink, Person, SaveErrorBar, ShowAll, useShowAll, UserAvatar } from "./bits.tsx";
+import { GATE_STATE_LABEL, GateMark } from "./GateMark.tsx";
 import { TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { inspectorOfRoute, type ProjectTab } from "./route.ts";
@@ -85,6 +86,115 @@ export interface ProjectTabCounts {
   raidAlerts: number;
   spending: number;
   waitingSpend: number;
+}
+
+/** Always-docked default right-sidebar overview shown on wide screens when no specific record is selected. */
+export function ProjectOverviewSidebar({ ctx, project, programme, gallery, site, counts, onOpenGate, onSelectTab, onManageTeam }: {
+  ctx: Ctx;
+  project: Project;
+  programme: Programme;
+  gallery?: Gallery;
+  site?: Location;
+  counts: ProjectTabCounts;
+  onOpenGate(pl: Programme["phases"][number]): void;
+  onSelectTab(tab: ProjectTab): void;
+  onManageTeam(): void;
+}) {
+  const members = useMemo(() => teamOf(ctx.data, project.id), [ctx.data, project.id]);
+  const typeLabel = (project.type !== undefined ? PROJECT_TYPE_LABEL[project.type] : undefined) ?? "Exhibition";
+  const statusLabel = RECORD_STATUS_LABEL[project.status ?? RecordStatus.NotStarted] ?? "Not started";
+  const locationLabel = [site?.name, gallery?.name].filter(Boolean).join(" · ") || "—";
+  const runLabel = !project.opening
+    ? "TBD"
+    : project.type === ProjectType.Permanent || !project.closing || project.closing < project.opening
+      ? `Opens ${fmtDay(project.opening)}`
+      : fmtRange(project.opening, project.closing);
+  const current = programme.currentGate;
+  const gateDue = current?.gateForecast ?? current?.gate?.due;
+
+  return (
+    <aside className="gp-overview-sheet" role="region" aria-label="Project overview">
+      <header className="gp-ds-head">
+        <div className="gp-ds-hero">
+          <h2 className="gp-ds-title">Project overview</h2>
+          <p className="gp-inspector-meta">Select any row or phase to inspect details</p>
+        </div>
+      </header>
+      <div className="gp-ds-body">
+        <div className="gp-details">
+          {current?.gate && current.assessment ? (
+            <section className="gp-sec">
+              <h3>Current gate</h3>
+              <button type="button" className="gp-overview-gate" onClick={() => onOpenGate(current)}>
+                <GateMark state={current.assessment.state} size={18} />
+                <span className="gp-overview-gate-main">
+                  <span className="gp-overview-gate-title">{current.phase.name}</span>
+                  <span className="gp-muted">
+                    {GATE_STATE_LABEL[current.assessment.state]}
+                    {gateDue ? ` · ${fmtDay(gateDue, true)}` : ""}
+                  </span>
+                </span>
+                <ChevronRight16Regular className="gp-overview-go" aria-hidden="true" />
+              </button>
+            </section>
+          ) : programme.phases.length > 0 && (
+            <section className="gp-sec">
+              <h3>Stage gates</h3>
+              <p className="gp-muted">All stage gates have passed.</p>
+            </section>
+          )}
+
+          <dl className="gp-meta-grid">
+            <div><dt>Type</dt><dd>{typeLabel}</dd></div>
+            <div><dt>Status</dt><dd>{statusLabel}</dd></div>
+            <div><dt>{project.type === ProjectType.Permanent ? "Opening" : "Public run"}</dt><dd>{runLabel}</dd></div>
+            <div><dt>Location</dt><dd>{locationLabel}</dd></div>
+          </dl>
+
+          <section className="gp-sec">
+            <h3>Workspace</h3>
+            <ul className="gp-overview-nav">
+              <li>
+                <button type="button" onClick={() => onSelectTab("plan")}>
+                  <span>Open scope</span>
+                  <span className="gp-tabcount">{counts.openScope}</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => onSelectTab("raid")}>
+                  <span>Open log items</span>
+                  <span className={"gp-tabcount" + (counts.raidAlerts > 0 ? " is-bad" : "")}>{counts.openRaid}</span>
+                </button>
+              </li>
+              {FEATURES.spending && (
+                <li>
+                  <button type="button" onClick={() => onSelectTab("spending")}>
+                    <span>Budget items</span>
+                    <span className={"gp-tabcount" + (counts.waitingSpend > 0 ? " is-due" : "")}>{counts.spending}</span>
+                  </button>
+                </li>
+              )}
+              <li>
+                <button type="button" onClick={onManageTeam}>
+                  <span>Team members</span>
+                  <span className="gp-overview-team-end">
+                    {members.length > 0 && (
+                      <span className="gp-pm-team-stack" aria-hidden="true">
+                        {members.slice(0, 3).map((m) => (
+                          <UserAvatar key={m.id} name={m.name} users={ctx.users} size={16} />
+                        ))}
+                      </span>
+                    )}
+                    <span className="gp-tabcount">{members.length}</span>
+                  </span>
+                </button>
+              </li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </aside>
+  );
 }
 
 const TAB_ITEMS: { value: ProjectTab; label: string }[] = [
@@ -155,7 +265,6 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
   const view = useMemo(() => projectView(data, project, today, programme.end), [data, project, today, programme.end]);
   const approvedRequests = useMemo(() => view.expenses.filter(canLogExpenses), [view.expenses]);
   const [planFilter, setPlanFilter] = useState<WorkplanStatusFilter>("all");
-  const [planPhase, setPlanPhase] = useState("");
   const [planSearch, setPlanSearch] = useState("");
   const [raidFilter, setRaidFilter] = useState<RaidFilter>("open");
   const [raidSearch, setRaidSearch] = useState("");
@@ -168,7 +277,6 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
 
   useEffect(() => {
     setPlanFilter("all");
-    setPlanPhase("");
     setPlanSearch("");
     setRaidFilter("open");
     setRaidSearch("");
@@ -212,7 +320,6 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
                 <ScheduleAndGatesTab
                   ctx={ctx} project={project} programme={programme} view={view}
                   filter={planFilter} onFilter={setPlanFilter}
-                  phaseFilter={planPhase} onPhaseFilter={setPlanPhase}
                   search={planSearch} onSearch={setPlanSearch}
                   onAddPhase={onAddPhase} onNewItem={onNewWorkplan}
                 />
@@ -246,10 +353,9 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
 
 /* ----------------------------------------------------- schedule & gates */
 
-function ScheduleAndGatesTab({ ctx, project, programme, view, filter, onFilter, phaseFilter, onPhaseFilter, search, onSearch, onAddPhase, onNewItem }: {
+function ScheduleAndGatesTab({ ctx, project, programme, view, filter, onFilter, search, onSearch, onAddPhase, onNewItem }: {
   ctx: Ctx; project: Project; programme: Programme; view: ProjectView;
   filter: WorkplanStatusFilter; onFilter(f: WorkplanStatusFilter): void;
-  phaseFilter: string; onPhaseFilter(p: string): void;
   search: string; onSearch(s: string): void;
   onAddPhase?(): void; onNewItem?(defaultPhaseId?: string): void;
 }) {
@@ -265,7 +371,6 @@ function ScheduleAndGatesTab({ ctx, project, programme, view, filter, onFilter, 
     <PlanTab
       ctx={ctx} project={project} programme={programme} alerts={alerts}
       filter={filter} onFilter={onFilter}
-      phaseFilter={phaseFilter} onPhaseFilter={onPhaseFilter}
       search={search} onSearch={onSearch}
       onAddPhase={onAddPhase} onNewItem={onNewItem}
     />

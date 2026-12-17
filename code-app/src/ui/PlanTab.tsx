@@ -146,12 +146,11 @@ const UNASSIGNED_ROUTE_KEY = -1;
 
 export function PlanTab({
   ctx, project, programme, alerts,
-  filter: propFilter, onFilter, phaseFilter: propPhase, onPhaseFilter, search: propSearch, onSearch,
+  filter: propFilter, onFilter, search: propSearch, onSearch,
   onNewItem
 }: {
   ctx: Ctx; project: Project; programme: Programme; alerts?: ReactNode;
   filter?: WorkplanStatusFilter; onFilter?(f: WorkplanStatusFilter): void;
-  phaseFilter?: string; onPhaseFilter?(p: string): void;
   search?: string; onSearch?(s: string): void;
   onAddPhase?(): void; onNewItem?(defaultPhaseId?: string): void;
 }) {
@@ -160,9 +159,6 @@ export function PlanTab({
   const [localFilter, setLocalFilter] = useState<WorkplanStatusFilter>("all");
   const statusFilter = onFilter ? (propFilter ?? "all") : localFilter;
   const setStatusFilter = onFilter ?? setLocalFilter;
-  const [localPhase, setLocalPhase] = useState("");
-  const phaseFilter = onPhaseFilter ? (propPhase ?? "") : localPhase;
-  const setPhaseFilter = onPhaseFilter ?? setLocalPhase;
   const [localSearch, setLocalSearch] = useState("");
   const search = onSearch ? (propSearch ?? "") : localSearch;
   const setSearch = onSearch ?? setLocalSearch;
@@ -212,25 +208,18 @@ export function PlanTab({
     });
   }, [projectGates, data.gateCriteria, data.acceptanceCriteria]);
 
-  const phaseScopedRows = useMemo(() => {
-    if (!phaseFilter) return allRows;
-    return allRows.filter((r) =>
-      r.subtasks.some((s) => s.phaseId === phaseFilter && !isSubtaskDone(s))
-    );
-  }, [allRows, phaseFilter]);
-
   const counts = useMemo(() => {
     let open = 0;
     let done = 0;
-    for (const r of phaseScopedRows) {
+    for (const r of allRows) {
       if (r.open) open++;
       else done++;
     }
-    return { all: phaseScopedRows.length, open, done };
-  }, [phaseScopedRows]);
+    return { all: allRows.length, open, done };
+  }, [allRows]);
 
   const visibleRows = useMemo(() => {
-    const filtered = phaseScopedRows.filter((row) => {
+    const filtered = allRows.filter((row) => {
       if (statusFilter === "open" && !row.open) return false;
       if (statusFilter === "done" && row.open) return false;
       if (search && !matchesSearch(search, [
@@ -284,16 +273,16 @@ export function PlanTab({
       copy.sort((a, b) => mult * a.item.name.localeCompare(b.item.name));
     }
     return copy;
-  }, [phaseScopedRows, statusFilter, search, sort, sortDir, phaseOrder]);
+  }, [allRows, statusFilter, search, sort, sortDir, phaseOrder]);
 
-  const [showAll, onShowAll] = useShowAll(statusFilter, phaseFilter, search, sort);
+  const [showAll, onShowAll] = useShowAll(statusFilter, search, sort);
   const { shown, more } = pageOf(visibleRows, showAll, TABLE_PAGE);
 
   const groupedBy = sort === "build" || sort === "phase" || sort === "owner" ? sort : undefined;
   const showBuildRoute = groupedBy !== "build";
   const showOwner = groupedBy !== "owner";
   const tableColCount = 7 + (showOwner ? 1 : 0) + (showBuildRoute ? 1 : 0);
-  const hasActiveFilter = !!(search.trim() || phaseFilter || statusFilter !== "all");
+  const hasActiveFilter = !!(search.trim() || statusFilter !== "all");
 
   const scopeGroups = useMemo(() => {
     if (!groupedBy) return [];
@@ -363,7 +352,6 @@ export function PlanTab({
     () => visibleRows.reduce((s, r) => s + (r.item.estimate ?? 0), 0),
     [visibleRows]
   );
-  const activePhaseName = phases.find((p) => p.phase.id === phaseFilter)?.phase.name;
 
   const openGatedPhases = useMemo(
     () => phases.filter((pl): pl is PhasePlan & { gate: Gate } => !!pl.gate && !(pl.assessment?.open || pl.assessment?.state === "failed")),
@@ -389,30 +377,6 @@ export function PlanTab({
           </div>
 
           <div className="gp-tab-head-acts gp-tab-filters-end">
-            {phases.length > 1 && (
-              <Menu positioning="below-end">
-                <MenuTrigger disableButtonEnhancement>
-                  <Button
-                    size="small"
-                    appearance="subtle"
-                    icon={<ChevronDown16Regular />}
-                    iconPosition="after"
-                    className={"gp-scope-menu-btn" + (phaseFilter ? " is-active" : "")}
-                  >
-                    Phase: {activePhaseName ?? "All"}
-                  </Button>
-                </MenuTrigger>
-                <MenuPopover>
-                  <MenuList checkedValues={{ phase: [phaseFilter] }} onCheckedValueChange={(_, d) => setPhaseFilter(d.checkedItems[0] ?? "")}>
-                    <MenuItemRadio name="phase" value="">All scope</MenuItemRadio>
-                    <MenuDivider />
-                    {phases.map((pl) => (
-                      <MenuItemRadio key={pl.phase.id} name="phase" value={pl.phase.id}>Open in {pl.phase.name}</MenuItemRadio>
-                    ))}
-                  </MenuList>
-                </MenuPopover>
-              </Menu>
-            )}
             {(allRows.length > 0 || gatedPhases.length > 0) && (
               <Menu positioning="below-end">
                 <MenuTrigger disableButtonEnhancement>
@@ -625,11 +589,11 @@ export function PlanTab({
         ) : (
           <div className="gp-empty gp-scope-empty">
             <span>Nothing matches the current filters.</span>
-            {(search || phaseFilter || statusFilter !== "all") && (
+            {(search || statusFilter !== "all") && (
               <Button
                 size="small"
                 appearance="subtle"
-                onClick={() => { setSearch(""); setPhaseFilter(""); setStatusFilter("all"); }}
+                onClick={() => { setSearch(""); setStatusFilter("all"); }}
               >
                 Clear filters
               </Button>

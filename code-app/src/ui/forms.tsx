@@ -127,7 +127,6 @@ export function RaidForm({ item, projectId, projectName, projects, projectMember
           value={details}
           onChange={setDetails}
           minRows={4}
-          placeholder="Context, impact, mitigation, or next steps…"
           ariaLabel="Notes"
         />
       </Field>

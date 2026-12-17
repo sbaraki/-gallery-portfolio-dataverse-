@@ -92,7 +92,7 @@ export function detailsTitle(sel: InspectorOpen, data: Portfolio, programmes: Pr
     return {
       title: c?.name ?? "Scope",
       subtitle: c?.buildRoute !== undefined ? BUILD_ROUTE_LABEL[c.buildRoute] : undefined,
-      kindLabel: c?.code ?? "Deliverable"
+      kindLabel: c?.code || undefined
     };
   }
   const r = data.raidItems.find((x) => x.id === sel.id);
@@ -321,7 +321,6 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
         canEdit={canWork}
         recordKey={r.id}
         itemName={r.name}
-        placeholder="Context, impact, mitigation, or next steps…"
         onSave={(next, done) => {
           const out = saveRaid(r, r.projectId, {
             name: r.name,

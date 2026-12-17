@@ -20,7 +20,7 @@ import { ExpenseForm, ExpenseLineForm, RaidForm, WorkplanItemForm } from "./form
 import { AddPhaseForm, ProjectDetailsForm } from "./setupForms.tsx";
 import { DetailsSheet, DiscardDialog, hasAnyDrafts, ProjectModal } from "./Modal.tsx";
 import { PhaseTrack } from "./PhaseTrack.tsx";
-import { ProjectBody, ProjectMetaLine, ProjectOverviewCard, TeamTab, type ProjectTabCounts } from "./ProjectScreen.tsx";
+import { ProjectBody, ProjectMetaLine, ProjectOverviewCard, ProjectOverviewSidebar, TeamTab, type ProjectTabCounts } from "./ProjectScreen.tsx";
 import { type InspectorOpen, type Open, type ProjectTab } from "./route.ts";
 import { DecisionDialogs, RequestDetails, type LineEdit } from "./SpendingTab.tsx";
 
@@ -335,21 +335,16 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       const info = detailsTitle(subInspect, data, programmes);
       const { stageFound, stageList, stageIdx, prevStage, nextStage, openStage } = stageMeta(subInspect);
 
-      const sheetCrumb = (
-        <>
-          <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={closeSheet}>
-            <ArrowLeft16Regular aria-hidden="true" /> {TAB_LABEL[activeTab]}
-          </button>
-          <span className="gp-crumb-sep" aria-hidden="true">›</span>
-          <span>
-            {stageFound
-              ? `Phase ${stageIdx + 1}/${stageList.length}`
-              : subInspect.type === "request"
-                ? "Spending request"
-                : info.kindLabel ?? "Item"}
-          </span>
-        </>
+      const backCrumb = (
+        <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={closeSheet}>
+          <ArrowLeft16Regular aria-hidden="true" /> {TAB_LABEL[activeTab]}
+        </button>
       );
+      const sheetCrumb = stageFound
+        ? `Phase ${stageIdx + 1}/${stageList.length}`
+        : subInspect.type === "request"
+          ? "Spending request"
+          : info.kindLabel;
 
       const sheetActions = (
         <>
@@ -371,6 +366,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 
       sheetNode = (
         <DetailsSheet
+          overlayCrumb={backCrumb}
           crumb={sheetCrumb}
           title={subExists ? info.title : "Not found"}
           subtitle={subExists ? info.subtitle : undefined}
@@ -400,7 +396,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
             : `edit-line:${sheetForm.expense.id}:${sheetForm.line?.id ?? "new"}`;
       sheetNode = (
         <DetailsSheet
-          crumb={
+          overlayCrumb={
             <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={closeSheet}>
               <ArrowLeft16Regular aria-hidden="true" /> {TAB_LABEL[activeTab]}
             </button>
@@ -473,7 +469,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     } else if (managingTeam) {
       sheetNode = (
         <DetailsSheet
-          crumb={
+          overlayCrumb={
             <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={closeSheet}>
               <ArrowLeft16Regular aria-hidden="true" /> {TAB_LABEL[activeTab]}
             </button>
@@ -555,6 +551,27 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       />
     );
 
+    const defaultSheetNode = (
+      <ProjectOverviewSidebar
+        ctx={guardedCtx}
+        project={project}
+        programme={programme}
+        gallery={gallery}
+        site={site}
+        counts={tabCounts}
+        onOpenGate={(pl) => guardNav(() => {
+          setManagingTeam(false);
+          setSheetForm(undefined);
+          ctx.open(pl.gate ? { type: "gate", id: pl.gate.id } : { type: "phase", id: pl.phase.id });
+        })}
+        onSelectTab={selectTab}
+        onManageTeam={() => guardNav(() => {
+          setSheetForm(undefined);
+          setManagingTeam(true);
+        })}
+      />
+    );
+
     return (
       <>
         <ProjectModal
@@ -566,6 +583,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           foot={foot}
           onClose={onClose}
           sheet={sheetNode}
+          defaultSheet={defaultSheetNode}
         >
           <ProjectBody
             ctx={guardedCtx}

@@ -353,7 +353,7 @@ function useMinWidth(px: number): boolean {
 
 /** Wide centered 2-column Project Modal with an optional in-modal Slide-Over Details Sheet (or compact read-only card). */
 export function ProjectModal({
-  title, subtitle, crumb, actions, strip, foot, onClose, sheet, compact, ariaLabel, children
+  title, subtitle, crumb, actions, strip, foot, onClose, sheet, defaultSheet, compact, ariaLabel, children
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -363,6 +363,7 @@ export function ProjectModal({
   foot?: ReactNode;
   onClose(): void;
   sheet?: ReactNode;
+  defaultSheet?: ReactNode;
   compact?: boolean;
   ariaLabel?: string;
   children: ReactNode;
@@ -439,7 +440,9 @@ export function ProjectModal({
           </div>
           <div className="gp-pm-body">
             <div className="gp-pm-content" ref={contentRef}>{children}</div>
-            <SheetModeContext.Provider value={sheetMode}>{sheet}</SheetModeContext.Provider>
+            <SheetModeContext.Provider value={sheetMode}>
+              {sheet ?? (sheetMode === "docked" ? defaultSheet : undefined)}
+            </SheetModeContext.Provider>
           </div>
           {foot !== undefined && <footer className="gp-modal-foot" ref={footRef}>{foot}</footer>}
         </section>
@@ -478,7 +481,9 @@ export function ProjectModal({
           </div>
           <div className="gp-pm-body">
             <div className="gp-pm-content" ref={contentRef}>{children}</div>
-            <SheetModeContext.Provider value={sheetMode}>{sheet}</SheetModeContext.Provider>
+            <SheetModeContext.Provider value={sheetMode}>
+              {sheet ?? (sheetMode === "docked" ? defaultSheet : undefined)}
+            </SheetModeContext.Provider>
           </div>
           {foot !== undefined && <footer className="gp-modal-foot" ref={footRef}>{foot}</footer>}
         </DialogSurface>
@@ -490,9 +495,10 @@ export function ProjectModal({
 
 /** In-workspace Details Sheet: docked side-by-side on wide screens (>=1280px), or slide-over overlay on narrow screens & inside modals. */
 export function DetailsSheet({
-  crumb, title, subtitle, actions, onClose, recordKey, ariaLabel = "Details", children
+  crumb, overlayCrumb, title, subtitle, actions, onClose, recordKey, ariaLabel = "Details", children
 }: {
   crumb?: ReactNode;
+  overlayCrumb?: ReactNode;
   title?: ReactNode;
   subtitle?: ReactNode;
   actions?: ReactNode;
@@ -503,6 +509,11 @@ export function DetailsSheet({
 }) {
   const mode = useContext(SheetModeContext);
   const docked = mode === "docked";
+  const effectiveCrumb = docked
+    ? crumb
+    : (overlayCrumb && crumb
+        ? <>{overlayCrumb}<span className="gp-crumb-sep" aria-hidden="true">›</span>{crumb}</>
+        : (overlayCrumb ?? crumb));
   const sheetRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null);
@@ -574,18 +585,30 @@ export function DetailsSheet({
       {!docked && <div className="gp-details-scrim" onClick={close} aria-hidden="true" />}
       <section ref={sheetRef} className={"gp-details-sheet" + (docked ? " is-docked" : "")} role="region" tabIndex={-1} aria-label={ariaLabel}>
         <header className="gp-ds-head">
-          <div className="gp-inspector-bar">
-            <div className="gp-inspector-crumb">{crumb}</div>
-            <div className="gp-modal-tools">
-              {actions}
-              <Tooltip content="Close details (Esc)" relationship="label">
-                <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close details" onClick={close} />
-              </Tooltip>
+          {effectiveCrumb && (
+            <div className="gp-inspector-bar">
+              <div className="gp-inspector-crumb">{effectiveCrumb}</div>
+              <div className="gp-modal-tools">
+                {actions}
+                <Tooltip content="Close details (Esc)" relationship="label">
+                  <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close details" onClick={close} />
+                </Tooltip>
+              </div>
             </div>
-          </div>
-          {(title || subtitle) && (
+          )}
+          {(title || subtitle || !effectiveCrumb) && (
             <div className="gp-ds-hero">
-              {title && <h3 className="gp-ds-title" tabIndex={-1}>{title}</h3>}
+              <div className="gp-ds-hero-row">
+                {title && <h3 className="gp-ds-title" tabIndex={-1}>{title}</h3>}
+                {!effectiveCrumb && (
+                  <div className="gp-modal-tools">
+                    {actions}
+                    <Tooltip content="Close details (Esc)" relationship="label">
+                      <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close details" onClick={close} />
+                    </Tooltip>
+                  </div>
+                )}
+              </div>
               {subtitle && <p className="gp-inspector-meta">{subtitle}</p>}
             </div>
           )}
