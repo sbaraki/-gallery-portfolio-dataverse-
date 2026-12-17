@@ -6,6 +6,7 @@ import {
   continueRichList,
   parseInlines,
   parseRichText,
+  richTextToHtml,
   safeRichHref
 } from "../src/domain/richText.ts";
 
@@ -112,4 +113,12 @@ test("BRIEF_TEMPLATE parses into structured headings and lists", () => {
   const blocks = parseRichText(BRIEF_TEMPLATE);
   assert.ok(blocks.some((b) => b.type === "heading"));
   assert.ok(blocks.some((b) => b.type === "ul"));
+});
+
+test("richTextToHtml converts Markdown-lite text into escaped HTML for WYSIWYG preview", () => {
+  const html = richTextToHtml("## Scope\n- **Bold** & <script>\n- [Spec](https://example.com)");
+  assert.ok(html.includes("<h4>Scope</h4>"));
+  assert.ok(html.includes("<strong>Bold</strong> &amp; &lt;script&gt;"));
+  assert.ok(html.includes('<a href="https://example.com" target="_blank" rel="noopener noreferrer">Spec</a>'));
+  assert.equal(richTextToHtml("   "), "");
 });

@@ -1,10 +1,8 @@
 /**
- * Rich text (Markdown-lite) viewer and toolbar-assisted editor for Notes / formal briefs.
+ * Rich text (Markdown-lite) viewer and WYSIWYG ("preview by default") editor for Notes and Details.
  */
-import { Button, Textarea, Tooltip } from "@fluentui/react-components";
+import { Button, Input, Tooltip } from "@fluentui/react-components";
 import {
-  Edit16Regular,
-  Eye16Regular,
   Link16Regular,
   TextBold16Regular,
   TextBulletList16Regular,
@@ -12,17 +10,15 @@ import {
   TextNumberListLtr16Regular,
   TextQuote16Regular
 } from "@fluentui/react-icons";
-import { Fragment, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  applyRichFormat,
-  BRIEF_TEMPLATE,
-  continueRichList,
   NOTES_MAX_LENGTH,
   parseRichText,
+  richTextToHtml,
+  safeRichHref,
   type RichBlock,
   type RichFormat,
-  type RichInline,
-  type TextEdit
+  type RichInline
 } from "../domain/richText.ts";
 
 function renderInlines(nodes: readonly RichInline[], keyPrefix: string): ReactNode[] {
@@ -106,7 +102,87 @@ export function RichTextView({ text, className }: { text: string; className?: st
   );
 }
 
-/** Toolbar-assisted rich text area storing compact Markdown-lite text. */
+function serializeInline(node: Node): string {
+  if (node.nodeType === Node.TEXT_NODE) {
+    return (node.textContent ?? "").replace(/\u00a0/g, " ").replace(/\r/g, "");
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return "";
+  const el = node as HTMLElement;
+  const tag = el.tagName.toLowerCase();
+  if (tag === "br") return "\n";
+  const inner = Array.from(el.childNodes).map(serializeInline).join("");
+  if (tag === "strong" || tag === "b") return inner.trim() ? `**${inner}**` : inner;
+  if (tag === "em" || tag === "i") return inner.trim() ? `*${inner}*` : inner;
+  if (tag === "code") return inner.trim() ? `\`${inner}\`` : inner;
+  if (tag === "a") {
+    const href = safeRichHref(el.getAttribute("href") ?? "");
+    const label = inner.trim() || href || "";
+    return href ? `[${label}](${href})` : inner;
+  }
+  return inner;
+}
+
+function serializeBlocks(root: HTMLElement): string {
+  const blocks: string[] = [];
+  let inlineBuf = "";
+
+  const flushInline = () => {
+    const trimmed = inlineBuf.replace(/\n+$/, "");
+    if (trimmed.trim()) blocks.push(trimmed);
+    inlineBuf = "";
+  };
+
+  for (const child of Array.from(root.childNodes)) {
+    if (child.nodeType === Node.TEXT_NODE) {
+      inlineBuf += (child.textContent ?? "").replace(/\u00a0/g, " ").replace(/\r/g, "");
+      continue;
+    }
+    if (child.nodeType !== Node.ELEMENT_NODE) continue;
+    const el = child as HTMLElement;
+    const tag = el.tagName.toLowerCase();
+
+    if (tag === "h1" || tag === "h2" || tag === "h3" || tag === "h4") {
+      flushInline();
+      const txt = serializeInline(el).trim();
+      if (txt) blocks.push(`## ${txt}`);
+    } else if (tag === "h5" || tag === "h6") {
+      flushInline();
+      const txt = serializeInline(el).trim();
+      if (txt) blocks.push(`### ${txt}`);
+    } else if (tag === "ul") {
+      flushInline();
+      const items = Array.from(el.querySelectorAll(":scope > li"))
+        .map((li) => `- ${Array.from(li.childNodes).map(serializeInline).join("").trim()}`)
+        .filter((line) => line.length > 2);
+      if (items.length) blocks.push(items.join("\n"));
+    } else if (tag === "ol") {
+      flushInline();
+      const items = Array.from(el.querySelectorAll(":scope > li"))
+        .map((li, i) => `${i + 1}. ${Array.from(li.childNodes).map(serializeInline).join("").trim()}`)
+        .filter((line) => !/^\d+\.\s*$/.test(line));
+      if (items.length) blocks.push(items.join("\n"));
+    } else if (tag === "blockquote") {
+      flushInline();
+      const txt = Array.from(el.childNodes).map(serializeInline).join("").trim();
+      if (txt) {
+        blocks.push(txt.split("\n").map((l) => `> ${l}`).join("\n"));
+      }
+    } else if (tag === "hr") {
+      flushInline();
+      blocks.push("---");
+    } else if (tag === "p" || tag === "div") {
+      flushInline();
+      const txt = Array.from(el.childNodes).map(serializeInline).join("").replace(/\n+$/, "");
+      if (txt.trim()) blocks.push(txt);
+    } else {
+      inlineBuf += serializeInline(el);
+    }
+  }
+  flushInline();
+  return blocks.join("\n\n").trim();
+}
+
+/** Simple WYSIWYG ("preview by default") rich text box storing compact Markdown-lite text. */
 export function RichTextEditor({
   value,
   onChange,
@@ -114,8 +190,7 @@ export function RichTextEditor({
   ariaLabel,
   minRows = 6,
   maxLength = NOTES_MAX_LENGTH,
-  autoFocus,
-  showTemplateButton = false
+  autoFocus
 }: {
   value: string;
   onChange: (next: string) => void;
@@ -126,31 +201,106 @@ export function RichTextEditor({
   autoFocus?: boolean;
   showTemplateButton?: boolean;
 }) {
-  const [preview, setPreview] = useState(false);
-  const taRef = useRef<HTMLTextAreaElement>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const lastEmittedRef = useRef<string | undefined>(undefined);
+  const savedRangeRef = useRef<Range | null>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("");
 
-  const commitEdit = (edit: TextEdit) => {
-    onChange(edit.value);
-    requestAnimationFrame(() => {
-      const ta = taRef.current;
-      if (!ta) return;
-      ta.focus();
-      ta.setSelectionRange(edit.selectionStart, edit.selectionEnd);
-    });
+  useEffect(() => {
+    const el = editorRef.current;
+    if (!el) return;
+    if (lastEmittedRef.current === value) return;
+    el.innerHTML = richTextToHtml(value);
+    lastEmittedRef.current = value;
+  }, [value]);
+
+  useEffect(() => {
+    if (autoFocus) {
+      editorRef.current?.focus();
+    }
+  }, [autoFocus]);
+
+  const syncFromDom = () => {
+    const el = editorRef.current;
+    if (!el) return;
+    const next = serializeBlocks(el);
+    lastEmittedRef.current = next;
+    onChange(next);
   };
 
-  const format = (kind: RichFormat) => {
-    const ta = taRef.current;
-    const start = ta?.selectionStart ?? value.length;
-    const end = ta?.selectionEnd ?? value.length;
-    if (preview) setPreview(false);
-    commitEdit(applyRichFormat(value, start, end, kind));
+  const applyCmd = (kind: RichFormat) => {
+    const el = editorRef.current;
+    if (!el) return;
+    el.focus();
+    if (kind === "link") {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && el.contains(sel.anchorNode)) {
+        savedRangeRef.current = sel.getRangeAt(0).cloneRange();
+      } else {
+        savedRangeRef.current = null;
+      }
+      setLinkUrl("");
+      setLinkOpen(true);
+      return;
+    }
+    switch (kind) {
+      case "bold":
+        document.execCommand("bold");
+        break;
+      case "italic":
+        document.execCommand("italic");
+        break;
+      case "ul":
+        document.execCommand("insertUnorderedList");
+        break;
+      case "ol":
+        document.execCommand("insertOrderedList");
+        break;
+      case "heading": {
+        const cur = (document.queryCommandValue("formatBlock") || "").toLowerCase();
+        document.execCommand("formatBlock", false, cur === "h4" ? "p" : "h4");
+        break;
+      }
+      case "quote": {
+        const cur = (document.queryCommandValue("formatBlock") || "").toLowerCase();
+        document.execCommand("formatBlock", false, cur === "blockquote" ? "p" : "blockquote");
+        break;
+      }
+    }
+    syncFromDom();
   };
 
-  const insertBriefTemplate = () => {
-    setPreview(false);
-    const cursor = BRIEF_TEMPLATE.indexOf("\n") + 1;
-    commitEdit({ value: BRIEF_TEMPLATE, selectionStart: cursor, selectionEnd: cursor });
+  const applyLink = () => {
+    const el = editorRef.current;
+    const href = safeRichHref(linkUrl);
+    setLinkOpen(false);
+    if (!el || !href) return;
+    el.focus();
+    const sel = window.getSelection();
+    if (sel && savedRangeRef.current) {
+      sel.removeAllRanges();
+      sel.addRange(savedRangeRef.current);
+    }
+    if (sel && !sel.isCollapsed) {
+      document.execCommand("createLink", false, href);
+    } else {
+      const a = document.createElement("a");
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = href;
+      if (sel && sel.rangeCount > 0) {
+        const r = sel.getRangeAt(0);
+        r.insertNode(a);
+        r.setStartAfter(a);
+        r.collapse(true);
+      } else {
+        el.appendChild(a);
+      }
+    }
+    savedRangeRef.current = null;
+    syncFromDom();
   };
 
   const len = value.length;
@@ -167,9 +317,9 @@ export function RichTextEditor({
               appearance="subtle"
               type="button"
               className="gp-rte-btn gp-rte-hbtn"
-              disabled={preview}
               aria-label="Heading"
-              onClick={() => format("heading")}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => applyCmd("heading")}
             >
               H
             </Button>
@@ -180,10 +330,10 @@ export function RichTextEditor({
               appearance="subtle"
               type="button"
               className="gp-rte-btn"
-              disabled={preview}
               icon={<TextBold16Regular />}
               aria-label="Bold"
-              onClick={() => format("bold")}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => applyCmd("bold")}
             />
           </Tooltip>
           <Tooltip content="Italic (Ctrl+I)" relationship="label">
@@ -192,10 +342,10 @@ export function RichTextEditor({
               appearance="subtle"
               type="button"
               className="gp-rte-btn"
-              disabled={preview}
               icon={<TextItalic16Regular />}
               aria-label="Italic"
-              onClick={() => format("italic")}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => applyCmd("italic")}
             />
           </Tooltip>
           <span className="gp-rte-sep" aria-hidden="true" />
@@ -205,10 +355,10 @@ export function RichTextEditor({
               appearance="subtle"
               type="button"
               className="gp-rte-btn"
-              disabled={preview}
               icon={<TextBulletList16Regular />}
               aria-label="Bulleted list"
-              onClick={() => format("ul")}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => applyCmd("ul")}
             />
           </Tooltip>
           <Tooltip content="Numbered list" relationship="label">
@@ -217,10 +367,10 @@ export function RichTextEditor({
               appearance="subtle"
               type="button"
               className="gp-rte-btn"
-              disabled={preview}
               icon={<TextNumberListLtr16Regular />}
               aria-label="Numbered list"
-              onClick={() => format("ol")}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => applyCmd("ol")}
             />
           </Tooltip>
           <Tooltip content="Callout / quote" relationship="label">
@@ -229,10 +379,10 @@ export function RichTextEditor({
               appearance="subtle"
               type="button"
               className="gp-rte-btn"
-              disabled={preview}
               icon={<TextQuote16Regular />}
               aria-label="Quote"
-              onClick={() => format("quote")}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => applyCmd("quote")}
             />
           </Tooltip>
           <Tooltip content="Insert link (Ctrl+K)" relationship="label">
@@ -241,77 +391,61 @@ export function RichTextEditor({
               appearance="subtle"
               type="button"
               className="gp-rte-btn"
-              disabled={preview}
               icon={<Link16Regular />}
               aria-label="Insert link"
-              onClick={() => format("link")}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => applyCmd("link")}
             />
           </Tooltip>
-          {showTemplateButton && !value.trim() && (
-            <>
-              <span className="gp-rte-sep" aria-hidden="true" />
-              <Button
-                size="small"
-                appearance="subtle"
-                type="button"
-                className="gp-rte-tpl"
-                onClick={insertBriefTemplate}
-              >
-                Brief outline
-              </Button>
-            </>
-          )}
         </div>
-        <Button
-          size="small"
-          appearance="subtle"
-          type="button"
-          className="gp-rte-mode"
-          icon={preview ? <Edit16Regular /> : <Eye16Regular />}
-          onClick={() => setPreview((p) => !p)}
-        >
-          {preview ? "Write" : "Preview"}
-        </Button>
       </div>
 
-      {preview ? (
-        <div className="gp-rte-preview" style={{ minHeight: `${minRows * 22 + 16}px` }}>
-          {value.trim() ? (
-            <RichTextView text={value} />
-          ) : (
-            <p className="gp-muted gp-small" style={{ margin: 0 }}>Nothing to preview yet.</p>
-          )}
+      {linkOpen && (
+        <div className="gp-rte-linkbar">
+          <Input
+            size="small"
+            value={linkUrl}
+            onChange={(_, d) => setLinkUrl(d.value)}
+            placeholder="https://…"
+            aria-label="Link URL"
+            autoFocus
+            onKeyDown={(e) => {
+              if (e.key === "Enter") { e.preventDefault(); applyLink(); }
+              if (e.key === "Escape") { e.preventDefault(); setLinkOpen(false); editorRef.current?.focus(); }
+            }}
+          />
+          <Button size="small" appearance="primary" type="button" disabled={!safeRichHref(linkUrl)} onClick={applyLink}>Apply</Button>
+          <Button size="small" appearance="subtle" type="button" onClick={() => { setLinkOpen(false); editorRef.current?.focus(); }}>Cancel</Button>
         </div>
-      ) : (
-        <Textarea
-          ref={taRef}
-          className="gp-rte-input"
-          value={value}
-          onChange={(_, d) => onChange(d.value)}
-          rows={minRows}
-          resize="vertical"
-          placeholder={placeholder}
-          aria-label={ariaLabel}
-          autoFocus={autoFocus}
-          onKeyDown={(e) => {
-            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
-              const k = e.key.toLowerCase();
-              if (k === "b") { e.preventDefault(); format("bold"); return; }
-              if (k === "i") { e.preventDefault(); format("italic"); return; }
-              if (k === "k") { e.preventDefault(); format("link"); return; }
-            }
-            if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
-              const ta = taRef.current;
-              if (!ta) return;
-              const next = continueRichList(value, ta.selectionStart, ta.selectionEnd);
-              if (next) {
-                e.preventDefault();
-                commitEdit(next);
-              }
-            }
-          }}
-        />
       )}
+
+      <div
+        ref={editorRef}
+        className="gp-rte-editable gp-rich"
+        contentEditable
+        role="textbox"
+        aria-multiline="true"
+        aria-label={ariaLabel}
+        data-placeholder={placeholder}
+        style={{ minHeight: `${minRows * 22 + 16}px` }}
+        onInput={syncFromDom}
+        onPaste={(e) => {
+          const text = e.clipboardData?.getData("text/plain");
+          if (text !== undefined) {
+            e.preventDefault();
+            document.execCommand("insertText", false, text);
+            syncFromDom();
+          }
+        }}
+        onKeyDown={(e) => {
+          if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+            const k = e.key.toLowerCase();
+            if (k === "b") { e.preventDefault(); applyCmd("bold"); }
+            else if (k === "i") { e.preventDefault(); applyCmd("italic"); }
+            else if (k === "k") { e.preventDefault(); applyCmd("link"); }
+          }
+        }}
+      />
 
       <div className="gp-rte-foot">
         <span className="gp-rte-hint">Headings, lists, bold, links · Ctrl+B / I / K</span>

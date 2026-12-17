@@ -123,7 +123,13 @@ export function RaidForm({ item, projectId, projectName, projects, projectMember
         </Field>
       </div>
       <Field label="Details">
-        <Textarea value={details} onChange={(_, d) => setDetails(d.value)} rows={4} resize="vertical" />
+        <RichTextEditor
+          value={details}
+          onChange={setDetails}
+          minRows={4}
+          placeholder="Context, impact, mitigation, or next steps…"
+          ariaLabel="Details"
+        />
       </Field>
       {checklist && checklist.length > 0 && (
         <Field label="Scope (optional)">
@@ -208,7 +214,15 @@ export function ExpenseForm({ expense, projectId, projects, projectMembers, work
         validationState={over && !saving ? "warning" : undefined} validationMessage={over && !saving ? `Only ${money(projRemaining)} remaining` : undefined}>
         <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="decimal" contentBefore="$" />
       </Field>
-      <Field label="Rationale"><Textarea value={why} onChange={(_, d) => setWhy(d.value)} rows={3} resize="vertical" /></Field>
+      <Field label="Rationale">
+        <RichTextEditor
+          value={why}
+          onChange={setWhy}
+          minRows={3}
+          placeholder="Why this spend is needed, vendor quotes, or context…"
+          ariaLabel="Rationale"
+        />
+      </Field>
       <div className="gp-form-sec">
         <div className="gp-form-sec-title" role="heading" aria-level={inline ? 4 : 3}>Details</div>
         <div className="gp-two">
@@ -871,8 +885,7 @@ export function WorkplanItemForm({
           value={notes}
           onChange={setNotes}
           minRows={6}
-          showTemplateButton
-          placeholder="Write a brief — scope, deliverables, constraints, or vendor context…"
+          placeholder="Notes, deliverables, constraints, or vendor context…"
           ariaLabel="Notes"
         />
       </Field>

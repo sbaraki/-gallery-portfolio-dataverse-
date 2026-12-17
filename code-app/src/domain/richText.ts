@@ -420,3 +420,46 @@ export function continueRichList(value: string, selStart: number, selEnd: number
 
   return undefined;
 }
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function inlinesToHtml(nodes: readonly RichInline[]): string {
+  return nodes.map((n) => {
+    switch (n.type) {
+      case "text": return escapeHtml(n.text);
+      case "bold": return `<strong>${inlinesToHtml(n.children)}</strong>`;
+      case "italic": return `<em>${inlinesToHtml(n.children)}</em>`;
+      case "code": return `<code>${escapeHtml(n.text)}</code>`;
+      case "link": return `<a href="${escapeHtml(n.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(n.label)}</a>`;
+    }
+  }).join("");
+}
+
+/** Convert Markdown-lite text into sanitized HTML for WYSIWYG editing. */
+export function richTextToHtml(raw: string): string {
+  if (!raw.trim()) return "";
+  return parseRichText(raw).map((block) => {
+    switch (block.type) {
+      case "heading": {
+        const tag = block.level === 3 ? "h5" : "h4";
+        return `<${tag}>${inlinesToHtml(block.inlines)}</${tag}>`;
+      }
+      case "paragraph":
+        return `<p>${block.lines.map(inlinesToHtml).join("<br>")}</p>`;
+      case "ul":
+        return `<ul>${block.items.map((it) => `<li>${it.checked !== undefined ? `${it.checked ? "✓ " : "○ "}` : ""}${inlinesToHtml(it.inlines)}</li>`).join("")}</ul>`;
+      case "ol":
+        return `<ol>${block.items.map((it) => `<li>${inlinesToHtml(it.inlines)}</li>`).join("")}</ol>`;
+      case "quote":
+        return `<blockquote>${block.lines.map(inlinesToHtml).join("<br>")}</blockquote>`;
+      case "hr":
+        return "<hr>";
+    }
+  }).join("");
+}

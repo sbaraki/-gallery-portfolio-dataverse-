@@ -32,6 +32,7 @@ import {
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
 import { SEARCH_FROM } from "../domain/list.ts";
 import { FindBox, ItemLink, approveImpact, money } from "./bits.tsx";
+import { RichTextView } from "./RichText.tsx";
 import { UpdatesSection } from "./UpdatesSection.tsx";
 import type { Ctx } from "./ctx.ts";
 import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
@@ -1061,7 +1062,7 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onSelect }: {
         {st !== "approved" && e.justification && (
           <section className="gp-sec">
             <h3>Rationale</h3>
-            <p className="gp-request-why">{e.justification}</p>
+            <RichTextView text={e.justification} className="gp-request-why" />
           </section>
         )}
 
@@ -1159,13 +1160,13 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onSelect }: {
         {decided && (
           <section className="gp-sec gp-sec-rule">
             <h3>{st === "approved" ? "Approval" : "Decision"}</h3>
-            {st === "approved" && e.justification && <p className="gp-request-why">{e.justification}</p>}
+            {st === "approved" && e.justification && <RichTextView text={e.justification} className="gp-request-why" />}
             <dl className="gp-meta-grid">
               {e.decisionBy && <div><dt>{st === "approved" ? "Approved by" : "Returned by"}</dt><dd>{e.decisionBy}</dd></div>}
               {e.decisionDate && <div><dt>Date</dt><dd>{fmtDay(e.decisionDate, true)}</dd></div>}
               {e.budgetReference && <div><dt>Budget ref</dt><dd>{e.budgetReference}</dd></div>}
             </dl>
-            {e.decisionNote && <p className="gp-request-why">{e.decisionNote}</p>}
+            {e.decisionNote && <RichTextView text={e.decisionNote} className="gp-request-why" />}
             {st === "approved" && (e.approvalFileName || pm) && (
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                 {e.approvalFileName ? (

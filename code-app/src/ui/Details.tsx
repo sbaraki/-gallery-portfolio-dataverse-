@@ -319,7 +319,7 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
       <section className="gp-sec">
         <h3>Details</h3>
         {r.details ? (
-          <p className="gp-request-why">{r.details}</p>
+          <RichTextView text={r.details} className="gp-request-why" />
         ) : (
           <p className="gp-muted">No details yet.</p>
         )}
@@ -787,8 +787,7 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today, onSelect }: Deta
               value={notesDraft}
               onChange={setNotesDraft}
               minRows={7}
-              showTemplateButton
-              placeholder="Write a brief — scope, deliverables, constraints, or vendor context…"
+              placeholder="Notes, deliverables, constraints, or vendor context…"
               ariaLabel={`Notes for ${r.name}`}
               autoFocus
             />

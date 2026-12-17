@@ -4800,6 +4800,33 @@ button.gp-req-raidlink.is-closed {
   line-height: 1.55 !important;
   padding: 10px 12px !important;
 }
+.gp-rte-editable {
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--gp-text);
+  overflow-y: auto;
+  max-height: 320px;
+  outline: none;
+  cursor: text;
+}
+.gp-rte-editable:empty::before {
+  content: attr(data-placeholder);
+  color: var(--gp-muted);
+  pointer-events: none;
+}
+.gp-rte-linkbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--gp-canvas);
+  border-bottom: 1px solid var(--gp-line-soft);
+}
+.gp-rte-linkbar > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .gp-rte-preview {
   padding: 10px 12px;
   font-size: 13px;
