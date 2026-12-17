@@ -4660,6 +4660,10 @@ button.gp-req-raidlink.is-closed {
 
 /* Rich text rendered brief (.gp-rich) */
 .gp-rich { font-size: 13px; line-height: 1.6; color: var(--gp-text); }
+.gp-sb-desc-rich { font-size: 12.5px; line-height: 1.45; color: var(--gp-muted); margin-top: 2px; max-height: 4.5em; overflow: hidden; }
+.gp-sb-desc-rich .gp-rich-h { margin: 0 0 2px; font-size: 12.5px; }
+.gp-sb-desc-rich p { margin: 0 0 2px; }
+.gp-sb-desc-rich ul, .gp-sb-desc-rich ol { margin: 2px 0; padding-left: 16px; }
 .gp-rich > :first-child { margin-top: 0; }
 .gp-rich > :last-child { margin-bottom: 0; }
 .gp-rich p { margin: 0 0 8px; }

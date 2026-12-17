@@ -92,11 +92,12 @@ function renderBlock(block: RichBlock, idx: number): ReactNode {
 }
 
 /** Read-only formatted view of Markdown-lite Notes / brief text. */
-export function RichTextView({ text, className }: { text: string; className?: string }) {
+export function RichTextView({ text, className, plain = false }: { text: string; className?: string; plain?: boolean }) {
   const blocks = parseRichText(text);
   if (!blocks.length) return null;
+  const base = plain ? "gp-rich" : "gp-notes gp-rich";
   return (
-    <div className={className ? `gp-notes gp-rich ${className}` : "gp-notes gp-rich"}>
+    <div className={className ? `${base} ${className}` : base}>
       {blocks.map(renderBlock)}
     </div>
   );
@@ -125,8 +126,11 @@ function serializeInline(node: Node): string {
     return inner ? `\n${inner}\n` : "\n";
   }
   const inner = Array.from(el.childNodes).map(serializeInline).join("");
-  if (tag === "strong" || tag === "b") return wrapDelim(inner, "**");
-  if (tag === "em" || tag === "i") return wrapDelim(inner, "*");
+  const fw = el.style?.fontWeight;
+  const isBoldSpan = tag === "span" && (fw === "bold" || fw === "bolder" || (Number(fw) >= 600));
+  const isItalicSpan = tag === "span" && el.style?.fontStyle === "italic";
+  if (tag === "strong" || tag === "b" || isBoldSpan) return wrapDelim(inner, "**");
+  if (tag === "em" || tag === "i" || isItalicSpan) return wrapDelim(inner, "*");
   if (tag === "code") return inner.trim() ? `\`${inner}\`` : inner;
   if (tag === "a") {
     const href = safeRichHref(el.getAttribute("href") ?? "");
@@ -223,6 +227,26 @@ export function RichTextEditor({
   const savedRangeRef = useRef<Range | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
+  const [activeFormats, setActiveFormats] = useState({ bold: false, italic: false, heading: false, ul: false, ol: false, quote: false });
+
+  const refreshActiveFormats = () => {
+    const el = editorRef.current;
+    const sel = window.getSelection();
+    if (!el || !sel || !sel.anchorNode || !el.contains(sel.anchorNode)) return;
+    const block = (document.queryCommandValue("formatBlock") || "").toLowerCase();
+    setActiveFormats({
+      bold: document.queryCommandState("bold"),
+      italic: document.queryCommandState("italic"),
+      ul: document.queryCommandState("insertUnorderedList"),
+      ol: document.queryCommandState("insertOrderedList"),
+      heading: block === "h4" || block === "h3" || block === "h2" || block === "h1",
+      quote: block === "blockquote"
+    });
+  };
+
+  useEffect(() => {
+    try { document.execCommand("styleWithCSS", false, "false"); } catch { /* ignore */ }
+  }, []);
 
   useEffect(() => {
     const el = editorRef.current;
@@ -249,7 +273,7 @@ export function RichTextEditor({
   const applyCmd = (kind: RichFormat) => {
     const el = editorRef.current;
     if (!el) return;
-    el.focus();
+    if (document.activeElement !== el) el.focus();
     if (kind === "link") {
       const sel = window.getSelection();
       if (sel && sel.rangeCount > 0 && el.contains(sel.anchorNode)) {
@@ -261,6 +285,7 @@ export function RichTextEditor({
       setLinkOpen(true);
       return;
     }
+    try { document.execCommand("styleWithCSS", false, "false"); } catch { /* ignore */ }
     switch (kind) {
       case "bold":
         document.execCommand("bold");
@@ -286,6 +311,7 @@ export function RichTextEditor({
       }
     }
     syncFromDom();
+    refreshActiveFormats();
   };
 
   const applyLink = () => {
@@ -331,10 +357,11 @@ export function RichTextEditor({
           <Tooltip content="Section heading" relationship="label">
             <Button
               size="small"
-              appearance="subtle"
+              appearance={activeFormats.heading ? "secondary" : "subtle"}
               type="button"
               className="gp-rte-btn gp-rte-hbtn"
               aria-label="Heading"
+              aria-pressed={activeFormats.heading}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => applyCmd("heading")}
             >
@@ -344,11 +371,12 @@ export function RichTextEditor({
           <Tooltip content="Bold (Ctrl+B)" relationship="label">
             <Button
               size="small"
-              appearance="subtle"
+              appearance={activeFormats.bold ? "secondary" : "subtle"}
               type="button"
               className="gp-rte-btn"
               icon={<TextBold16Regular />}
               aria-label="Bold"
+              aria-pressed={activeFormats.bold}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => applyCmd("bold")}
             />
@@ -356,11 +384,12 @@ export function RichTextEditor({
           <Tooltip content="Italic (Ctrl+I)" relationship="label">
             <Button
               size="small"
-              appearance="subtle"
+              appearance={activeFormats.italic ? "secondary" : "subtle"}
               type="button"
               className="gp-rte-btn"
               icon={<TextItalic16Regular />}
               aria-label="Italic"
+              aria-pressed={activeFormats.italic}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => applyCmd("italic")}
             />
@@ -369,11 +398,12 @@ export function RichTextEditor({
           <Tooltip content="Bulleted list" relationship="label">
             <Button
               size="small"
-              appearance="subtle"
+              appearance={activeFormats.ul ? "secondary" : "subtle"}
               type="button"
               className="gp-rte-btn"
               icon={<TextBulletList16Regular />}
               aria-label="Bulleted list"
+              aria-pressed={activeFormats.ul}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => applyCmd("ul")}
             />
@@ -381,11 +411,12 @@ export function RichTextEditor({
           <Tooltip content="Numbered list" relationship="label">
             <Button
               size="small"
-              appearance="subtle"
+              appearance={activeFormats.ol ? "secondary" : "subtle"}
               type="button"
               className="gp-rte-btn"
               icon={<TextNumberListLtr16Regular />}
               aria-label="Numbered list"
+              aria-pressed={activeFormats.ol}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => applyCmd("ol")}
             />
@@ -393,11 +424,12 @@ export function RichTextEditor({
           <Tooltip content="Callout / quote" relationship="label">
             <Button
               size="small"
-              appearance="subtle"
+              appearance={activeFormats.quote ? "secondary" : "subtle"}
               type="button"
               className="gp-rte-btn"
               icon={<TextQuote16Regular />}
               aria-label="Quote"
+              aria-pressed={activeFormats.quote}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => applyCmd("quote")}
             />
@@ -445,7 +477,9 @@ export function RichTextEditor({
         aria-label={ariaLabel}
         data-placeholder={placeholder}
         style={{ minHeight: `${minRows * 22 + 16}px` }}
-        onInput={syncFromDom}
+        onInput={() => { syncFromDom(); refreshActiveFormats(); }}
+        onKeyUp={refreshActiveFormats}
+        onMouseUp={refreshActiveFormats}
         onPaste={(e) => {
           const text = e.clipboardData?.getData("text/plain");
           if (text !== undefined) {
