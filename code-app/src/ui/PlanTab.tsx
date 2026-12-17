@@ -99,7 +99,7 @@ export function DeliverableStatusPill({
   const label = DELIVERABLE_STATUS_LABEL[status] ?? "Open";
   const tone = deliverableStatusTone(status);
   if (!canEdit) {
-    return <span className={`gp-del-pill is-${tone}`}>{label}</span>;
+    return <span className={`gp-req-cat gp-del-pill is-${tone}`}>{label}</span>;
   }
   return (
     <Menu
@@ -112,7 +112,7 @@ export function DeliverableStatusPill({
       <MenuTrigger disableButtonEnhancement>
         <button
           type="button"
-          className={`gp-del-pill is-${tone} is-interactive`}
+          className={`gp-req-cat gp-del-pill is-${tone} is-interactive`}
           aria-label={`${name} status: ${label}. Change status`}
         >
           <span>{label}</span>

@@ -387,6 +387,9 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
               const overdue = isOverdueRaid(r, today);
               const openDetail = () => ctx.open({ type: "raid", id: r.id });
               const typeName = RAID_TYPE_LABEL[r.type ?? 100000000];
+              const raidStatus = r.status ?? (open ? RaidStatus.Open : RaidStatus.Closed);
+              const raidStatusLabel = RAID_STATUS_LABEL[raidStatus] ?? "Open";
+              const raidStatusTone = raidStatus === RaidStatus.Closed ? "is-ok" : raidStatus === RaidStatus.InProgress ? "is-info" : "is-muted";
               const label = `${typeName}: ${r.name}${alert ? ", flagged" : ""}`;
               return (
                 <tr
@@ -401,7 +404,7 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
                     {r.details && <p className="gp-sb-desc">{r.details}</p>}
                     <div className="gp-td-sub gp-only-sm">
                       <span className="gp-muted">{typeName}</span>
-                      <span className="gp-muted">{RAID_STATUS_LABEL[r.status ?? (open ? RaidStatus.Open : RaidStatus.Closed)]}</span>
+                      <span className={`gp-req-cat ${raidStatusTone}`}>{raidStatusLabel}</span>
                       {open && r.priority === Priority.High && <span className="gp-req-cat is-bad">High</span>}
                       {r.assignee && <span className="gp-muted">{r.assignee}</span>}
                     </div>
@@ -409,7 +412,7 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
                   <td className="gp-col-md gp-muted">{typeName}</td>
                   <td className="gp-col-md">
                     <span className="gp-ledger-flags">
-                      <span className="gp-muted">{RAID_STATUS_LABEL[r.status ?? (open ? RaidStatus.Open : RaidStatus.Closed)]}</span>
+                      <span className={`gp-req-cat ${raidStatusTone}`}>{raidStatusLabel}</span>
                       {open && r.priority === Priority.High && <span className="gp-req-cat is-bad">High</span>}
                     </span>
                   </td>

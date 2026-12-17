@@ -1242,9 +1242,11 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
   color: var(--gp-muted); background: var(--gp-canvas);
   white-space: nowrap;
 }
+.gp-req-cat.is-muted { background: var(--gp-subtle); color: var(--gp-text2); box-shadow: inset 0 0 0 1px var(--gp-line); }
 .gp-req-cat.is-bad { background: var(--gp-bad-bg); color: var(--gp-bad); font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-bad) 24%, transparent); }
 .gp-req-cat.is-warn { background: var(--gp-warn-bg); color: var(--gp-warn-strong); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-warn-strong) 24%, transparent); }
 .gp-req-cat.is-info { background: var(--gp-brand-soft); color: var(--gp-brand); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-brand) 22%, transparent); }
+.gp-req-cat.is-review { background: #f0eafc; color: #4b2f94; box-shadow: inset 0 0 0 1px rgba(75, 47, 148, 0.22); }
 .gp-req-cat.is-ok { background: var(--gp-ok-bg); color: var(--gp-ok); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-ok) 22%, transparent); }
 .gp-req-cat.is-tone-blue { background: var(--gp-brand-soft); color: var(--gp-brand); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-brand) 22%, transparent); }
 .gp-req-cat.is-tone-teal { background: #e3f2f6; color: #155c74; box-shadow: inset 0 0 0 1px rgba(21, 92, 116, 0.22); }
@@ -4615,8 +4617,8 @@ button.gp-req-raidlink.is-closed {
     display: none;
   }
   .gp-del-pill {
-    padding: 1px 7px;
-    font-size: 11px;
+    padding: 0 5px;
+    font-size: 10.5px;
     line-height: 16px;
   }
 }
@@ -4787,58 +4789,24 @@ a.gp-wp-spo-link:focus-visible {
 }
 
 .gp-del-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 18px;
-  border: 1px solid transparent;
-  background: var(--gp-subtle);
-  color: var(--gp-text2);
-  white-space: nowrap;
+  gap: 3px;
+  border: 0;
+  font-family: inherit;
 }
 .gp-del-pill.is-interactive {
   cursor: pointer;
-  transition: background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+  transition: background-color 0.12s ease, box-shadow 0.12s ease;
 }
 .gp-del-pill.is-interactive:hover {
-  box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.04);
+  filter: brightness(0.96);
 }
 .gp-del-pill.is-interactive:focus-visible {
   outline: 2px solid var(--colorStrokeFocus2);
   outline-offset: 2px;
 }
-.gp-del-pill.is-muted {
-  background: var(--gp-subtle);
-  color: var(--gp-text2);
-  border-color: var(--gp-line);
-}
-.gp-del-pill.is-info {
-  background: var(--gp-brand-soft);
-  color: #0f548c;
-  border-color: #cfe4fa;
-}
-.gp-del-pill.is-review {
-  background: #f0eafc;
-  color: #4b2f94;
-  border-color: #d6c5f5;
-}
-.gp-del-pill.is-warn {
-  background: var(--gp-warn-bg);
-  color: var(--gp-warn-strong);
-  border-color: #eed484;
-}
-.gp-del-pill.is-ok {
-  background: var(--gp-ok-bg);
-  color: var(--gp-ok);
-  border-color: #b7dfc8;
-}
 .gp-del-pill-caret {
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
   opacity: 0.72;
 }
 .gp-del-dot {
