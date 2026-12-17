@@ -13,7 +13,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { FEATURES } from "../config/features.ts";
 import { tempId } from "../data/store.ts";
 import { BUDGET_LINE_LABEL, CommentTarget, PAYMENT_METHOD_LABEL, PaymentMethod } from "../domain/choices.ts";
-import { estimatesByCategory, estimatesByYear, fourLayerSummary, spendingFiscalYears } from "../domain/components.ts";
+import { estimatesByCategory, estimatesByYear, fourLayerSummary } from "../domain/components.ts";
 import { fiscalYearOf, fmtDay } from "../domain/dates.ts";
 import { projectFiscalXlsx, XLSX_MIME } from "../domain/exportXlsx.ts";
 import {
@@ -86,7 +86,7 @@ function UsedBar({ pct, over }: { pct?: number; over?: boolean }) {
 type BudgetSortKey = "item" | "owner" | "fy" | "status" | "forecast" | "committed" | "pending" | "variance" | "used";
 
 export function SpendingTab({
-  ctx, view, item, filter: propFilter, onFilter, year: propYear, onYear, onEdit
+  ctx, view, item, filter: propFilter, onFilter, year, onEdit
 }: {
   ctx: Ctx; view: ProjectView; /** A request to open (from a link). */ item?: string;
   filter?: SpendFilter; onFilter?(f: SpendFilter): void;
@@ -96,9 +96,6 @@ export function SpendingTab({
   onEdit(e: Expense | "new"): void; onLog?(x: LineEdit): void;
   canLogExpense?: boolean; onLogNew?(): void;
 }) {
-  const [localYear, setLocalYear] = useState<number>();
-  const year = onYear ? propYear : localYear;
-  const setYear = onYear ?? setLocalYear;
   const expenses = year === undefined ? view.expenses : view.expenses.filter((e) => requestYear(e, ctx.today) === year);
   const counts = spendCounts(expenses);
   const [localFilter, setLocalFilter] = useState<SpendFilter>("all");
@@ -129,10 +126,6 @@ export function SpendingTab({
   const plan = useMemo(
     () => fiscalPlanOf(view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today, workplanYears),
     [view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today, workplanYears]
-  );
-  const fyToggleYears = useMemo(
-    () => spendingFiscalYears(plan, ctx.data.gates, ctx.data.gateCriteria, view.project.id),
-    [plan, ctx.data.gates, ctx.data.gateCriteria, view.project.id]
   );
   const layers = useMemo(
     () => fourLayerSummary(view.project, ctx.data.gates, ctx.data.gateCriteria, view.expenses, ctx.data.expenseLines, plan, ctx.today, year),
@@ -365,27 +358,6 @@ export function SpendingTab({
       {/* 2. Toolbar */}
       <div className="gp-budget-toolbar">
         <div className="gp-budget-toolbar-left">
-          <div className="gp-fy-bar" role="group" aria-label="Fiscal year filter">
-            <button
-              type="button"
-              className={"gp-fy-pill" + (year === undefined ? " is-active" : "")}
-              aria-pressed={year === undefined}
-              onClick={() => setYear(undefined)}
-            >
-              All FYs
-            </button>
-            {fyToggleYears.map((fy) => (
-              <button
-                key={fy}
-                type="button"
-                className={"gp-fy-pill" + (year === fy ? " is-active" : "")}
-                aria-pressed={year === fy}
-                onClick={() => setYear(fy)}
-              >
-                {fiscalLabel(fy)}
-              </button>
-            ))}
-          </div>
           <div className="gp-seg" role="group" aria-label="Filter budget items">
             <button type="button" className="gp-seg-btn" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
               All <span className="gp-count">{counts.all}</span>
