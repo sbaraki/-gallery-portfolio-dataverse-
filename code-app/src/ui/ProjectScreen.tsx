@@ -18,7 +18,7 @@ import {
 import { type Programme } from "../domain/stageGate.ts";
 import { scrollBehavior } from "./keys.ts";
 import type { Expense, Gallery, Location, Project } from "../domain/types.ts";
-import { FindBox, ItemLink, Person, SaveErrorBar, ShowAll, useShowAll, UserAvatar } from "./bits.tsx";
+import { FindBox, ItemLink, KpiStrip, Person, SaveErrorBar, ShowAll, useShowAll, UserAvatar } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { inspectorOfRoute, type ProjectTab } from "./route.ts";
@@ -310,8 +310,23 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
     el.focus({ preventScroll: true });
   }, [spotted, shown]);
 
+  const overdueCount = useMemo(
+    () => view.raid.filter((r) => isOverdueRaid(r, today)).length,
+    [view.raid, today]
+  );
+  const closedCount = view.raid.length - view.counts.open;
+
   return (
-    <section className="gp-sb-section">
+    <section className="gp-sb-section gp-log-wrap">
+      <KpiStrip
+        ariaLabel="Log summary"
+        items={[
+          { label: "Open", value: view.counts.open },
+          { label: "Flagged", value: view.counts.alerts, tone: view.counts.alerts > 0 ? "bad" : undefined },
+          { label: "Overdue", value: overdueCount, tone: overdueCount > 0 ? "bad" : undefined },
+          { label: "Closed", value: closedCount }
+        ]}
+      />
       <div className="gp-tab-filters">
         <div className="gp-seg" role="group" aria-label="Filter log items">
           <button type="button" className="gp-seg-btn" aria-pressed={filter === "open"} onClick={() => onFilter("open")}>

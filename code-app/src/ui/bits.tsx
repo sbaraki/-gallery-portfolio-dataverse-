@@ -337,3 +337,38 @@ export function ItemLink({ ctx, target, label, className }: {
     </Tooltip>
   );
 }
+
+export interface KpiCard {
+  label: string;
+  value: string | number;
+  sub?: string;
+  pct?: number;
+  tone?: "ok" | "warn" | "bad";
+}
+
+/** Compact 4-up KPI summary strip shared across Budget, Scope, and Log. */
+export function KpiStrip({ items, ariaLabel }: { items: KpiCard[]; ariaLabel: string }) {
+  return (
+    <section className="gp-budget-kpis" aria-label={ariaLabel}>
+      {items.map((k) => {
+        const tone = k.tone ?? (k.pct !== undefined ? (k.pct > 100 ? "bad" : k.pct >= 85 ? "warn" : "ok") : undefined);
+        return (
+          <div key={k.label} className="gp-bkpi">
+            <div className="gp-bkpi-label">{k.label}</div>
+            <div className={"gp-bkpi-val gp-num" + (k.tone === "bad" ? " gp-cell-bad" : "")}>
+              <span>{k.value}</span>
+              {k.pct !== undefined && <span className="gp-bkpi-pct">{k.pct}%</span>}
+            </div>
+            {k.pct !== undefined ? (
+              <div className="gp-bkpi-bar" aria-hidden="true">
+                <span className={"gp-bkpi-bar-fill is-" + (tone ?? "ok")} style={{ width: `${Math.min(100, Math.max(0, k.pct))}%` }} />
+              </div>
+            ) : k.sub ? (
+              <div className={"gp-bkpi-sub" + (k.tone === "bad" ? " is-bad" : "")}>{k.sub}</div>
+            ) : null}
+          </div>
+        );
+      })}
+    </section>
+  );
+}

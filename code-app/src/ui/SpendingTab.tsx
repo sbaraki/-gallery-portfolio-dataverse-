@@ -30,7 +30,7 @@ import {
   forApprovalDraft, isPm, requesterOf, returnOf, sendEoEmail, viewApproval, type EoApprovalExtras
 } from "./approval.ts";
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
-import { ItemLink, approveImpact, money } from "./bits.tsx";
+import { ItemLink, KpiStrip, approveImpact, money } from "./bits.tsx";
 import { UpdatesSection } from "./UpdatesSection.tsx";
 import type { Ctx } from "./ctx.ts";
 import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
@@ -374,47 +374,34 @@ export function SpendingTab({
 
   return (
     <div className="gp-sb-spend gp-budget-sheet-wrap">
-      {/* 1. Top KPI Summary Strip (4 Compact Cards) */}
-      <section className="gp-budget-kpis" aria-label="Budget summary">
-        <div className="gp-bkpi">
-          <div className="gp-bkpi-label">Total Approved Budget</div>
-          <div className="gp-bkpi-val gp-num">{budgetCap !== undefined ? money(budgetCap) : "—"}</div>
-          <div className="gp-bkpi-sub">{year !== undefined ? fiscalLabel(year) : "All fiscal years"}</div>
-        </div>
-        <div className="gp-bkpi">
-          <div className="gp-bkpi-label">Category Forecast</div>
-          <div className="gp-bkpi-val gp-num">{grand.forecast > 0 ? money(grand.forecast) : "—"}</div>
-          <div className={"gp-bkpi-sub" + (budgetCap !== undefined && grand.forecast > budgetCap ? " is-bad" : "")}>
-            {budgetCap !== undefined && grand.forecast > budgetCap
-              ? `+${money(roundCents(grand.forecast - budgetCap))} over budget`
-              : "Allocations & scope estimates"}
-          </div>
-        </div>
-        <div className="gp-bkpi">
-          <div className="gp-bkpi-label">Total Committed</div>
-          <div className="gp-bkpi-val gp-num">
-            {money(layers.committed)}
-            {kpiBurnPct !== undefined && <span className="gp-bkpi-pct">{kpiBurnPct}%</span>}
-          </div>
-          {kpiBurnPct !== undefined ? (
-            <div className="gp-bkpi-bar" aria-hidden="true">
-              <span className={"gp-bkpi-bar-fill " + (kpiBurnPct > 100 ? "is-bad" : kpiBurnPct >= 85 ? "is-warn" : "is-ok")}
-                style={{ width: `${Math.min(100, Math.max(0, kpiBurnPct))}%` }} />
-            </div>
-          ) : (
-            <div className="gp-bkpi-sub">{layers.pending > 0 ? `+${money(layers.pending)} pending` : "No pending"}</div>
-          )}
-        </div>
-        <div className="gp-bkpi">
-          <div className="gp-bkpi-label">Remaining</div>
-          <div className={"gp-bkpi-val gp-num" + (kpiRemaining !== undefined && kpiRemaining < 0 ? " gp-cell-bad" : "")}>
-            {fmtSigned(kpiRemaining)}
-          </div>
-          <div className="gp-bkpi-sub">
-            {layers.pending > 0 ? `${money(layers.pending)} pending approval` : (kpiRemaining !== undefined && kpiRemaining < 0 ? "Over budget" : "Available to commit")}
-          </div>
-        </div>
-      </section>
+      <KpiStrip
+        ariaLabel="Budget summary"
+        items={[
+          {
+            label: "Approved Budget",
+            value: budgetCap !== undefined ? money(budgetCap) : "—",
+            sub: year !== undefined ? fiscalLabel(year) : undefined
+          },
+          {
+            label: "Forecast",
+            value: grand.forecast > 0 ? money(grand.forecast) : "—",
+            sub: budgetCap !== undefined && grand.forecast > budgetCap ? `+${money(roundCents(grand.forecast - budgetCap))} over` : undefined,
+            tone: budgetCap !== undefined && grand.forecast > budgetCap ? "bad" : undefined
+          },
+          {
+            label: "Committed",
+            value: money(layers.committed),
+            pct: kpiBurnPct,
+            sub: layers.pending > 0 ? `+${money(layers.pending)} pending` : undefined
+          },
+          {
+            label: "Remaining",
+            value: fmtSigned(kpiRemaining),
+            sub: layers.pending > 0 ? `${money(layers.pending)} pending` : undefined,
+            tone: kpiRemaining !== undefined && kpiRemaining < 0 ? "bad" : undefined
+          }
+        ]}
+      />
 
       {/* 2. Toolbar */}
       <div className="gp-budget-toolbar">
