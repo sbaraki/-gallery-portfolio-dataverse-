@@ -31,7 +31,7 @@ import { sortCriteria, type Outcome, type PhasePlan, type Programme } from "../d
 import { assignableNames } from "../domain/setup.ts";
 import type { AcceptanceCriterion, Gate, GateRequirement, Project, User } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
-import { FindBox, ItemLink, KpiStrip, money, Person, ShowAll, useShowAll } from "./bits.tsx";
+import { FindBox, ItemLink, money, Person, ShowAll, useShowAll } from "./bits.tsx";
 import { inspectorOfRoute } from "./route.ts";
 import { linkName, myName, safeHref } from "./Requirements.tsx";
 
@@ -362,29 +362,8 @@ export function PlanTab({
   const canAddItem = admin && projectGates.length > 0 && !!onNewItem;
   const defaultAddPhaseId = openGatedPhases[0]?.phase.id ?? phases[0]?.phase.id;
 
-  const scopeKpis = useMemo(() => {
-    let inProgress = 0;
-    let overdue = 0;
-    let subTotal = 0;
-    let subDone = 0;
-    for (const r of allRows) {
-      if (r.open && r.status !== DeliverableStatus.Open) inProgress++;
-      if (r.open && r.effectiveDue.date && r.effectiveDue.date < ctx.today) overdue++;
-      subTotal += r.subtasks.length;
-      subDone += r.subtasks.filter(isSubtaskDone).length;
-    }
-    const subPct = subTotal > 0 ? Math.round((subDone / subTotal) * 100) : undefined;
-    return [
-      { label: "Deliverables", value: allRows.length, sub: allRows.length > 0 ? `${allRows.filter((r) => !r.open).length} complete` : undefined },
-      { label: "In progress", value: inProgress },
-      { label: "Subtasks", value: subTotal > 0 ? `${subDone}/${subTotal}` : "—", pct: subPct },
-      { label: "Overdue", value: overdue, tone: overdue > 0 ? ("bad" as const) : undefined }
-    ];
-  }, [allRows, ctx.today]);
-
   return (
     <div className="gp-plan">
-      <KpiStrip ariaLabel="Scope summary" items={scopeKpis} />
       <section className="gp-sb-section" aria-label="Scope">
         <div className="gp-tab-filters">
           <div className="gp-seg" role="group" aria-label="Filter scope items">

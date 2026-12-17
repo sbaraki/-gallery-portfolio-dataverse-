@@ -103,9 +103,9 @@ async function main() {
     check((await projModal.getByRole("complementary", { name: "Project summary" }).count()) === 0,
       "Project Page omits the right-hand summary rail");
     await projModal.getByRole("tab", { name: /^Budget/ }).click();
-    check(await projModal.getByRole("region", { name: "Budget summary" }).isVisible(),
-      "Budget tab shows Budget summary");
-    check(await projModal.getByRole("region", { name: "Budget plan" }).isVisible(),
+    const budgetPlan = projModal.getByRole("region", { name: "Budget plan" });
+    await budgetPlan.waitFor({ state: "visible", timeout: 5000 });
+    check(await budgetPlan.isVisible(),
       "Budget tab shows unified Budget plan sheet");
     check(await projModal.getByRole("button", { name: "New item" }).isVisible(),
       "Budget tab shows New item without ERP New expense button");
@@ -287,7 +287,7 @@ async function main() {
     check(page.url().includes("work=1"), "?work=1 stays in the link");
     const flowModal = page.locator(".gp-project-page");
     await flowModal.waitFor({ state: "visible", timeout: 15000 });
-    check(await flowModal.getByRole("region", { name: "Budget summary" }).isVisible(), "budget deep link opens the project modal on its Budget tab");
+    check(await flowModal.getByRole("region", { name: "Budget plan" }).isVisible(), "budget deep link opens the project modal on its Budget tab");
     await page.keyboard.press("Escape");
     const flowWork = page.getByRole("dialog", { name: "My work" });
     await flowWork.waitFor({ state: "visible", timeout: 10000 });

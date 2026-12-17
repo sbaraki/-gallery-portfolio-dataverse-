@@ -30,7 +30,7 @@ import {
   forApprovalDraft, isPm, requesterOf, returnOf, sendEoEmail, viewApproval, type EoApprovalExtras
 } from "./approval.ts";
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
-import { ItemLink, KpiStrip, approveImpact, money } from "./bits.tsx";
+import { ItemLink, approveImpact, money } from "./bits.tsx";
 import { UpdatesSection } from "./UpdatesSection.tsx";
 import type { Ctx } from "./ctx.ts";
 import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
@@ -360,48 +360,8 @@ export function SpendingTab({
     });
   };
 
-  const budgetCap = layers.budget && layers.budget > 0 ? layers.budget : undefined;
-  const kpiRemaining = budgetCap !== undefined
-    ? roundCents(budgetCap - layers.committed)
-    : grand.forecast > 0
-      ? roundCents(grand.forecast - layers.committed)
-      : undefined;
-  const kpiBurnPct = budgetCap
-    ? Math.round((layers.committed / budgetCap) * 100)
-    : grand.forecast > 0
-      ? Math.round((layers.committed / grand.forecast) * 100)
-      : undefined;
-
   return (
     <div className="gp-sb-spend gp-budget-sheet-wrap">
-      <KpiStrip
-        ariaLabel="Budget summary"
-        items={[
-          {
-            label: "Approved Budget",
-            value: budgetCap !== undefined ? money(budgetCap) : "—",
-            sub: year !== undefined ? fiscalLabel(year) : undefined
-          },
-          {
-            label: "Forecast",
-            value: grand.forecast > 0 ? money(grand.forecast) : "—",
-            sub: budgetCap !== undefined && grand.forecast > budgetCap ? `+${money(roundCents(grand.forecast - budgetCap))} over` : undefined,
-            tone: budgetCap !== undefined && grand.forecast > budgetCap ? "bad" : undefined
-          },
-          {
-            label: "Committed",
-            value: money(layers.committed),
-            pct: kpiBurnPct,
-            sub: layers.pending > 0 ? `+${money(layers.pending)} pending` : undefined
-          },
-          {
-            label: "Remaining",
-            value: fmtSigned(kpiRemaining),
-            sub: layers.pending > 0 ? `${money(layers.pending)} pending` : undefined,
-            tone: kpiRemaining !== undefined && kpiRemaining < 0 ? "bad" : undefined
-          }
-        ]}
-      />
 
       {/* 2. Toolbar */}
       <div className="gp-budget-toolbar">
