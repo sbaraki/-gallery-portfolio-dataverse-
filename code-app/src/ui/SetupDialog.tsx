@@ -130,7 +130,7 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
                                     onClick={() => setConfirm({
                                       title: `Delete ${p.name}?`,
                                       action: "Delete project",
-                                      body: "Permanently deletes this project and all of its phases, gates, log items, and spending. Can't be undone.",
+                                      body: "Permanently deletes this project and all of its phases, gates, Scope items, subtasks, log items, updates, and spending. Can't be undone.",
                                       run: () => {
                                         const out = removeProject(p, data, true);
                                         if (out.ok) ctx.apply(`Deleted ${p.name}`, out, "customizer", { final: true });

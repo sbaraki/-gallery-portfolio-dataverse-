@@ -34,8 +34,9 @@ export function extractDiagnostics(d: { dropped?: number; missing?: Partial<Reco
 }
 
 interface Applied { label: string; patches: Patch[]; creates: { collection: Collection; record: Record<string, unknown> }[] }
-/** What undoing an applied change deletes: its created records, children first (they were created parent-first). */
-const createdOf = (a: Applied) => a.creates.map((c) => ({ collection: c.collection, id: String(c.record.id) })).reverse();
+/** What undoing an applied change deletes: its created records, children first (they were created parent-first).
+ *  Each carries its full record so a failed undo can put the row back under the same id. */
+const createdOf = (a: Applied) => a.creates.map((c) => ({ collection: c.collection, id: String(c.record.id), record: c.record })).reverse();
 
 /** Undo history is the user's safety net, so it survives a reload — sample mode only: the sample
  *  store's edits also live in this browser, so the inverse patches stay valid. Live Dataverse edits
@@ -94,6 +95,8 @@ function applyLocal(
 const forWrite = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v === undefined ? null : v]));
 
 type Ref = { collection: Collection; id: string };
+/** A removal with the row's full record captured before the delete, so a failed change can restore it. */
+type RemovalRow = Ref & { record?: Record<string, unknown> };
 
 /** Rows whose stamp moved since we read them (someone else's change), or that are gone (deleted). Rows we hold no
  *  stamp for (created this session and not yet re-read, or sample data) can't be checked and are skipped. */
@@ -241,7 +244,7 @@ export function useStore(adapter: DataAdapter) {
     }
   }, [adapter]);
 
-  const write = useCallback((label: string, patches: Patch[], creates: { collection: Collection; record: Record<string, unknown> }[], removes: { collection: Collection; id: string }[], onDone: (ok: boolean) => void, unchecked = false) => {
+  const write = useCallback((label: string, patches: Patch[], creates: { collection: Collection; record: Record<string, unknown> }[], removes: RemovalRow[], onDone: (ok: boolean) => void, unchecked = false) => {
     pending.current++;
     queue.current = queue.current.then(async () => {
       setSave({ kind: "saving" });
@@ -249,9 +252,10 @@ export function useStore(adapter: DataAdapter) {
        *  instead of leaving the live tables half-applied while the UI rolls back. */
       const updated: { collection: Collection; id: string; prev: Record<string, unknown> }[] = [];
       const created: { collection: Collection; id: string }[] = [];
+      const removedDone: RemovalRow[] = [];
       try {
         if (!unchecked) await checkFresh([...patches.map((p) => ({ collection: p.collection, id: real(p.id) })), ...removes.map((r) => ({ collection: r.collection, id: real(r.id) }))]);
-        for (const r of removes) await adapter.remove(r.collection, real(r.id));
+        for (const r of removes) { await adapter.remove(r.collection, real(r.id)); if (r.record) removedDone.push(r); }
         for (const p of patches) {
           await adapter.update(p.collection, real(p.id), forWrite(p.set as Record<string, unknown>));
           updated.push({ collection: p.collection, id: real(p.id), prev: p.prev as Record<string, unknown> });
@@ -280,6 +284,15 @@ export function useStore(adapter: DataAdapter) {
         try {
           for (const c of created.reverse()) await adapter.remove(c.collection, c.id);
           for (const u of updated.reverse()) await adapter.update(u.collection, u.id, forWrite(u.prev));
+          // Put back what this change deleted: removes ran children-first, so restore in reverse (parents
+          // first), each under its original id so every reference stays valid. A host that won't reuse the
+          // id fails the restore loudly and the reload below shows the truth.
+          for (const r of removedDone.reverse()) {
+            const record = remapForeignKeys(r.collection, { ...r.record! }, aliases.current);
+            await adapter.restore(r.collection, record);
+            // The re-created row carries a fresh stamp: forget ours so the next change isn't refused as a conflict.
+            delete versions.current[r.collection]?.[real(r.id)];
+          }
           if (updated.length) await restamp(updated, []);
         } catch { compFailed = true; }
         setSave({ kind: "error", message: (e as Error).message, conflict: e instanceof ConflictError });
@@ -300,8 +313,13 @@ export function useStore(adapter: DataAdapter) {
       collection: c.collection as Collection,
       record: remapForeignKeys(c.collection, { ...c.record }, aliases.current)
     }));
-    const removes: Removal[] = (change.removes ?? []).map((r) => ({ collection: r.collection, id: real(r.id) }));
-    const removedRows = removes.map((r) => ({ r, row: rowOf(d, r) })).filter((x) => x.row);
+    const removes: RemovalRow[] = (change.removes ?? []).map((r) => {
+      const id = real(r.id);
+      const row = rowOf(d, { collection: r.collection, id });
+      // Capture the full row now: by the time the queued write runs, the local copy is already gone.
+      return row ? { collection: r.collection, id, record: row } : { collection: r.collection, id };
+    });
+    const removedRows = removes.filter((r) => r.record).map((r) => ({ r, row: r.record! }));
     changes.current++;
     put(applyLocal(d, change.patches, creates, removes, real));
     const entry: Applied = { label, patches: change.patches, creates };

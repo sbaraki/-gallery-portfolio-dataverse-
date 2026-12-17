@@ -173,3 +173,38 @@ test("members can update deliverable status on assigned projects, but never conf
   const reqPatch = { patches: [{ collection: "gateCriteria" as const, id: "req1", set: { status: 1 }, prev: {} }], creates: [] };
   assert.ok(!mayApply("member", d, reqPatch, avery, "member"), "member still cannot mark formal gate requirement Met");
 });
+
+test("members touch only their project work: no approval workflow, authorship forging or re-parenting", async () => {
+  const { mayApply } = await import("../src/domain/access.ts");
+  const { normalizePortfolio } = await import("../src/domain/types.ts");
+  const { ExpenseStatus, CommentTarget } = await import("../src/domain/choices.ts");
+  const d = normalizePortfolio({
+    projects: data.projects, projectMembers: members,
+    gates: [{ id: "g1", name: "G", projectId: "p1" }],
+    gateCriteria: [{ id: "c1", name: "C", gateId: "g1", status: 0 }],
+    acceptanceCriteria: [{ id: "s1", name: "S", requirementId: "c1", sequence: 1, status: 0 }],
+    expenses: [
+      { id: "e1", name: "E", projectId: "p1", amount: 10, status: ExpenseStatus.Submitted, step: 1 },
+      { id: "e2", name: "R", projectId: "p1", amount: 10, status: ExpenseStatus.Returned, step: 0 }
+    ],
+    raidItems: [{ id: "r1", name: "R", projectId: "p1", type: 0, priority: 0, status: 0 }]
+  } as never);
+  const selfApprove = { patches: [{ collection: "expenses" as const, id: "e1", set: { status: ExpenseStatus.Approved, step: 2 }, prev: {} }], creates: [] };
+  const approveCreate = { patches: [], creates: [{ collection: "expenses" as const, record: { id: "n", projectId: "p1", name: "N", amount: 5, status: ExpenseStatus.Approved, step: 2 } }] };
+  const decisionFields = { patches: [{ collection: "expenses" as const, id: "e1", set: { decisionNote: "ok" }, prev: {} }], creates: [] };
+  const resubmit = { patches: [{ collection: "expenses" as const, id: "e2", set: { status: ExpenseStatus.Submitted, step: 1 }, prev: {} }], creates: [] };
+  const resubmitWrong = { patches: [{ collection: "expenses" as const, id: "e1", set: { status: ExpenseStatus.Submitted, step: 1 }, prev: {} }], creates: [] };
+  const legitCreate = { patches: [], creates: [{ collection: "expenses" as const, record: { id: "n", projectId: "p1", name: "N", amount: 5, status: ExpenseStatus.Submitted, step: 1, requestedById: "u-avery" } }] };
+  const forgeComment = { patches: [], creates: [{ collection: "comments" as const, record: { id: "cm", projectId: "p1", targetType: CommentTarget.Raid, targetId: "r1", body: "b", author: "Priya Raghavan", authorId: "u-priya" } }] };
+  const ownComment = { patches: [], creates: [{ collection: "comments" as const, record: { id: "cm", name: "b", projectId: "p1", targetType: CommentTarget.Raid, targetId: "r1", body: "b", author: "Avery Chen", authorId: "u-avery", createdOn: "2026-11-18T00:00:00Z" } }] };
+  const reparentSubtask = { patches: [{ collection: "acceptanceCriteria" as const, id: "s1", set: { requirementId: "c1" }, prev: {} }], creates: [] };
+  assert.ok(!mayApply("member", d, selfApprove, avery, "member"), "a member can't approve their own request");
+  assert.ok(!mayApply("member", d, approveCreate, avery, "member"), "nor create one pre-approved");
+  assert.ok(!mayApply("member", d, decisionFields, avery, "member"), "nor write decision fields");
+  assert.ok(mayApply("member", d, resubmit, avery, "member"), "resubmitting a Returned request is theirs");
+  assert.ok(!mayApply("member", d, resubmitWrong, avery, "member"), "a status change only ever leaves Returned");
+  assert.ok(mayApply("member", d, legitCreate, avery, "member"), "a Submitted step-1 request is fine");
+  assert.ok(!mayApply("member", d, forgeComment, avery, "member"), "authorship is the signed-in person's, not a typed-in name");
+  assert.ok(mayApply("member", d, ownComment, avery, "member"), "their own update is fine");
+  assert.ok(!mayApply("member", d, reparentSubtask, avery, "member"), "subtasks stay under their Scope item");
+});

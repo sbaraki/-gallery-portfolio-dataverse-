@@ -175,18 +175,21 @@ export function createSampleAdapter(seed: Portfolio = normalizePortfolio({ ...(s
     if (!COLLECTIONS.includes(c as never)) throw new Error("Unknown collection " + c);
     return (data as unknown as Record<string, Array<Record<string, unknown>>>)[c];
   };
+  /** The same write contract as Dataverse, so a malformed record fails here too instead of only in PROD.
+   *  The sample keeps the record's id (Dataverse issues its own); restore re-creates a deleted row under it. */
+  const create = async (c: string, record: Record<string, unknown>) => {
+    assertWritable(c, record);
+    const row = structuredClone(record);
+    // Dataverse stamps a request's created-on day (submittedOn); the sample does the same.
+    if (c === "expenses" && !row.submittedOn) row.submittedOn = new Date().toISOString().slice(0, 10);
+    list(c).push(row); save(); return { id: String(record.id) };
+  };
   return {
     kind: "sample",
     label: "Sample data",
     async load() { return structuredClone(data); },
-    async create(c, record) {
-      // The same write contract as Dataverse, so a malformed record fails here too instead of only in PROD.
-      assertWritable(c, record);
-      const row = structuredClone(record);
-      // Dataverse stamps a request's created-on day (submittedOn); the sample does the same.
-      if (c === "expenses" && !row.submittedOn) row.submittedOn = new Date().toISOString().slice(0, 10);
-      list(c).push(row); save(); return { id: String(record.id) };
-    },
+    async create(c, record) { return create(c, record); },
+    async restore(c, record) { return create(c, record); },
     async update(c, id, patch) {
       const row = list(c).find((r) => r.id === id);
       if (!row) throw new Error(`No ${c} record ${id}`);

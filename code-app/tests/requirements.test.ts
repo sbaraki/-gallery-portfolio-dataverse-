@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CriterionStatus, GateDecisionValue, GateStatus } from "../src/domain/choices.ts";
+import { CriterionStatus, CommentTarget, GateDecisionValue, GateStatus } from "../src/domain/choices.ts";
 import {
   formatLabel, formatSuccessCriteria, formatSuccessCriteriaItems, markRequirement, markRequirementIncomplete,
   parseLabel, parseSuccessCriteria, parseSuccessCriteriaItems, readRequirementSpec, reopenRequirement,
@@ -108,8 +108,16 @@ test("deleting a requirement or phase removes the requirement cleanly", () => {
   const rm = must(removeCriterion(g, r)).removes!;
   assert.deepEqual(rm.map((x) => x.id), [r.id]);
   const phase = { ...data.phases.find((p) => p.id === g.phaseId)!, status: undefined };
-  const ph = must(removePhase(phase, data)).removes!;
+  // A subtask under the requirement and an update logged on it go with the phase.
+  const withChildren = {
+    ...data,
+    acceptanceCriteria: [...data.acceptanceCriteria, { id: "sub-x", name: "S", requirementId: r.id, sequence: 1, status: 0 }],
+    comments: [...data.comments, { id: "cm-x", name: "u", body: "b", targetType: CommentTarget.Requirement, targetId: r.id, projectId: phase.projectId, createdOn: TODAY }]
+  };
+  const ph = must(removePhase(phase, withChildren)).removes!;
   assert.ok(ph.some((x) => x.id === r.id));
+  assert.ok(ph.some((x) => x.id === "sub-x"), "the subtask goes with its Scope item");
+  assert.ok(ph.some((x) => x.id === "cm-x"), "the logged update goes with it");
 });
 
 test("a pass with conditions: its open requirements stay workable until settled; the rest stays the record", () => {

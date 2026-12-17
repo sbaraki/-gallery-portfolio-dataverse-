@@ -13,7 +13,7 @@
  *   gate requirements, comments, private tasks).
  */
 import type { Outcome, Changes } from "./stageGate.ts";
-import { PROJECT_ROLE_LABEL, PROJECT_ROLE_ORDER } from "./choices.ts";
+import { ExpenseStatus, PROJECT_ROLE_LABEL, PROJECT_ROLE_ORDER } from "./choices.ts";
 import type { Portfolio, ProjectMember, User } from "./types.ts";
 
 export type Role = "customizer" | "admin" | "member";
@@ -118,10 +118,29 @@ const ADMIN_PATCH_FIELDS: Record<string, string[]> = {
 const MEMBER_WRITABLE_COLLECTIONS = new Set(["raidItems", "expenses", "expenseLines", "comments", "gateCriteria", "acceptanceCriteria", "milestones"]);
 const MEMBER_NO_CREATE_COLLECTIONS = new Set(["gateCriteria", "milestones"]);
 
-/** Collections a member may touch only on these fields: gate requirement rows (reference links and success criteria),
+/** Collections a member may touch only on these fields: gate requirement rows (reference links and notes),
  *  plus deliverable lifecycle status on Scope deliverable rows (`deliverableStatus !== undefined`). */
 const MEMBER_LINK_ONLY: Record<string, string[]> = { gateCriteria: ["documentUrl", "description"] };
 const MEMBER_DELIVERABLE_FIELDS = new Set(["documentUrl", "description", "deliverableStatus", "status", "reviewedOn", "reviewedBy"]);
+
+/** Fields a member may patch on their project's work rows — never approval-workflow fields, authorship,
+ *  or re-parenting links. gateCriteria is handled separately above (Scope status vs links/notes). */
+const MEMBER_PATCH_FIELDS: Record<string, string[]> = {
+  raidItems: ["name", "type", "priority", "status", "due", "details", "assignee", "waitingOnExternal", "criterionId"],
+  expenses: ["name", "amount", "paymentMethod", "sourceOfFunds", "justification", "assignee", "ownerId", "budgetLine", "vendor", "date", "fiscalYear", "criterionId"],
+  expenseLines: ["name", "amount", "date", "vendor", "reference", "notes", "assignee", "fiscalYear"],
+  comments: ["body"],
+  acceptanceCriteria: ["name", "status", "assignee", "due", "phaseId", "note", "documentUrl", "sequence"]
+};
+
+/** Fields a member may set when creating a row (id and the parent link come with every record). */
+const MEMBER_CREATE_FIELDS: Record<string, string[]> = {
+  raidItems: ["id", "projectId", ...MEMBER_PATCH_FIELDS.raidItems],
+  expenses: ["id", "projectId", "status", "step", "requestedById", "reference", ...MEMBER_PATCH_FIELDS.expenses],
+  expenseLines: ["id", "expenseId", ...MEMBER_PATCH_FIELDS.expenseLines],
+  comments: ["id", "name", "body", "targetType", "targetId", "projectId", "author", "authorId", "createdOn"],
+  acceptanceCriteria: ["id", "requirementId", ...MEMBER_PATCH_FIELDS.acceptanceCriteria]
+};
 
 /** May this person make this change? Customizer can do everything; Admin runs governance without touching
  *  setup or master schedule; Member works on assigned projects and never deletes shared tables. */
@@ -153,10 +172,34 @@ export function mayApply(role: Role, data: Portfolio, change: Pick<Changes, "pat
       if (!Object.keys(p.set).every((k) => allowed.has(k))) return false;
       continue;
     }
-    const fields = MEMBER_LINK_ONLY[p.collection];
+    if (p.collection === "expenses") {
+      // Money moves only as the requester's own words: the one status change a member may make is
+      // resubmitting a Returned request (back to Submitted, step 1). Approving one is the PM/EO's act.
+      const allowed = [...MEMBER_PATCH_FIELDS.expenses, "status", "step"];
+      if (!Object.keys(p.set).every((k) => allowed.includes(k))) return false;
+      if ("status" in p.set || "step" in p.set) {
+        const existing = data.expenses.find((e) => e.id === p.id);
+        if (!existing || existing.status !== ExpenseStatus.Returned || p.set.status !== ExpenseStatus.Submitted || p.set.step !== 1) return false;
+      }
+      continue;
+    }
+    const fields = MEMBER_PATCH_FIELDS[p.collection] ?? MEMBER_LINK_ONLY[p.collection];
     if (fields && !Object.keys(p.set).every((k) => fields.includes(k))) return false;
   }
-  if (change.creates.some((c) => !MEMBER_WRITABLE_COLLECTIONS.has(c.collection) || MEMBER_NO_CREATE_COLLECTIONS.has(c.collection))) return false;
+  for (const c of change.creates) {
+    if (!MEMBER_WRITABLE_COLLECTIONS.has(c.collection) || MEMBER_NO_CREATE_COLLECTIONS.has(c.collection)) return false;
+    const allowed = MEMBER_CREATE_FIELDS[c.collection];
+    if (allowed && !Object.keys(c.record).every((k) => allowed.includes(k))) return false;
+    if (c.collection === "expenses") {
+      // A member's request starts life Submitted at step 1 — never pre-approved.
+      if (c.record.status !== ExpenseStatus.Submitted || c.record.step !== 1) return false;
+    }
+    if (c.collection === "comments") {
+      // Authorship is the signed-in person's, not a typed-in name.
+      if (me.id && c.record.authorId !== undefined && !same(String(c.record.authorId), me.id)) return false;
+      if (me.name && c.record.author !== undefined && !same(String(c.record.author), me.name)) return false;
+    }
+  }
   const { projects, other } = projectsTouched(data, change);
   return !other && projects.size > 0 && [...projects].every((p) => canWorkOn(role, data, p, me));
 }

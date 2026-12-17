@@ -17,7 +17,7 @@
  * - Nothing is invented: a gate starts with the requirements and approver the planner gave (by hand or from a saved
  *   template, domain/templates.ts), and none when they gave none.
  */
-import { CriterionStatus, ExpenseStatus, GateStatus, KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
+import { CriterionStatus, CommentTarget, ExpenseStatus, GateStatus, KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
 import { addMonths, addWorkdays, fmtDay, isISODay, isWorkday, maxDay, nextWorkday, rollForward, workdaysBetween, type NonWorkingDays } from "./dates.ts";
 import { boundaryOf, byPhaseOrder, gateName, type Changes, type NewRecord, type Outcome, type Patch, type Removal } from "./stageGate.ts";
 import type { Gallery, Gate, GateCriterion, ISODay, KeyDate, Location, Phase, Portfolio, Project } from "./types.ts";
@@ -452,18 +452,27 @@ export function removeProject(project: Project, data: Portfolio, force = false):
   }
   const gates = data.gates.filter((g) => g.projectId === project.id);
   const gateIds = new Set(gates.map((g) => g.id));
+  const phases = data.phases.filter((p) => p.projectId === project.id);
+  const phaseIds = new Set(phases.map((p) => p.id));
   const expenses = data.expenses.filter((e) => e.projectId === project.id);
   const expIds = new Set(expenses.map((e) => e.id));
   const reqs = data.gateCriteria.filter((c) => gateIds.has(c.gateId));
+  const reqIds = new Set(reqs.map((c) => c.id));
   const removes: Removal[] = [
+    // Children before parents: subtasks of the removed Scope items (and phase-tagged ones) go first.
+    ...data.acceptanceCriteria
+      .filter((s) => (s.requirementId && reqIds.has(s.requirementId)) || (s.phaseId && phaseIds.has(s.phaseId)))
+      .map((s) => ({ collection: "acceptanceCriteria" as const, id: s.id })),
     ...reqs.map((c) => ({ collection: "gateCriteria" as const, id: c.id })),
     ...data.gateDecisions.filter((d) => gateIds.has(d.gateId)).map((d) => ({ collection: "gateDecisions" as const, id: d.id })),
     ...gates.map((g) => ({ collection: "gates" as const, id: g.id })),
-    ...data.phases.filter((p) => p.projectId === project.id).map((p) => ({ collection: "phases" as const, id: p.id })),
+    ...phases.map((p) => ({ collection: "phases" as const, id: p.id })),
     ...data.expenseLines.filter((l) => expIds.has(l.expenseId)).map((l) => ({ collection: "expenseLines" as const, id: l.id })),
     ...expenses.map((e) => ({ collection: "expenses" as const, id: e.id })),
     ...data.raidItems.filter((r) => r.projectId === project.id).map((r) => ({ collection: "raidItems" as const, id: r.id })),
     ...data.projectMembers.filter((m) => m.projectId === project.id).map((m) => ({ collection: "projectMembers" as const, id: m.id })),
+    // Logged updates belong to the project: they go with it, like removeExpense/removeRaid take theirs.
+    ...data.comments.filter((c) => c.projectId === project.id).map((c) => ({ collection: "comments" as const, id: c.id })),
     { collection: "projects", id: project.id }
   ];
   return ok([], [], [`${project.name} deleted.`], removes);
@@ -620,20 +629,27 @@ export function renamePhase(phase: Phase, name: string): Outcome {
   return ok([{ collection: "phases", id: phase.id, set: { name: n }, prev: { name: phase.name } }], [], [`Renamed to ${n}.`]);
 }
 
-/** Remove a phase (with its gate and criteria) that has no history: nothing started, nothing decided. */
-export function removePhase(phase: Phase, data: Pick<Portfolio, "gates" | "gateCriteria" | "gateDecisions">): Outcome {
+/** Remove a phase (with its gate, Scope items, subtasks and their updates) that has no history: nothing started, nothing decided. */
+export function removePhase(phase: Phase, data: Pick<Portfolio, "gates" | "gateCriteria" | "gateDecisions" | "acceptanceCriteria" | "comments">): Outcome {
   if (isStartedStatus(phase.status)) return no(`${phase.name} has started.`);
   const gate = data.gates.find((g) => g.phaseId === phase.id && g.projectId === phase.projectId);
   if (gate && (gate.status === GateStatus.Passed || gate.status === GateStatus.Failed || data.gateDecisions.some((d) => d.gateId === gate.id))) {
     return no(`${gateName(gate)} has a decision.`);
   }
-  const removes: Removal[] = [];
-  if (gate) {
-    const reqs = data.gateCriteria.filter((c) => c.gateId === gate.id);
-    removes.push(...reqs.map((c) => ({ collection: "gateCriteria" as const, id: c.id })));
-    removes.push({ collection: "gates", id: gate.id });
-  }
-  removes.push({ collection: "phases", id: phase.id });
+  const reqs = gate ? data.gateCriteria.filter((c) => c.gateId === gate.id) : [];
+  const reqIds = new Set(reqs.map((c) => c.id));
+  const removes: Removal[] = [
+    // Children first: subtasks of the removed Scope items and phase-tagged ones, then their logged updates.
+    ...data.acceptanceCriteria
+      .filter((s) => (s.requirementId && reqIds.has(s.requirementId)) || s.phaseId === phase.id)
+      .map((s) => ({ collection: "acceptanceCriteria" as const, id: s.id })),
+    ...data.comments
+      .filter((c) => (gate && c.targetType === CommentTarget.Gate && c.targetId === gate.id) || (c.targetType === CommentTarget.Requirement && reqIds.has(c.targetId)))
+      .map((c) => ({ collection: "comments" as const, id: c.id })),
+    ...reqs.map((c) => ({ collection: "gateCriteria" as const, id: c.id })),
+    ...(gate ? [{ collection: "gates" as const, id: gate.id }] : []),
+    { collection: "phases" as const, id: phase.id }
+  ];
   return ok([], [], [`${phase.name} removed${gate ? ` with ${gateName(gate)}` : ""}.`], removes);
 }
 

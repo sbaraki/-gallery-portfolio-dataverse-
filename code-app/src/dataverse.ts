@@ -58,6 +58,9 @@ export interface DataAdapter {
   create(collection: string, record: Record<string, unknown>): Promise<{ id: string } | null>;
   update(collection: string, id: string, patch: Record<string, unknown>): Promise<void>;
   remove(collection: string, id: string): Promise<void>;
+  /** Re-create a row a failed change deleted, under its ORIGINAL id so every reference to it stays valid.
+   *  Returns the id it was restored under, or throws (a host that won't reuse the id fails loudly, never silently). */
+  restore(collection: string, record: Record<string, unknown>): Promise<{ id: string }>;
   /** Current change stamps for some rows (live only); a row missing from the answer was deleted. */
   versions?(collection: Collection, ids: string[]): Promise<Record<string, string>>;
   /** A file column on one row (live only): save replaces it, read gives undefined when it is empty. */
@@ -250,8 +253,10 @@ export function assertWritable(collection: string, patch: Record<string, unknown
 }
 
 /** App record/patch -> Dataverse body. Cleared fields (null or "") are sent as null; unknown keys are dropped, and so
- *  are fields in `skip` (columns this environment doesn't have yet). */
-export function toDataverse(collection: string, patch: Record<string, unknown>, skip?: Set<string>): Record<string, unknown> {
+ *  are fields in `skip` (columns this environment doesn't have yet). A cleared LINK (null or "") nulls the FK column
+ *  on an update so the disassociation actually persists; on a create the link is simply left absent.
+ *  `creating` distinguishes the two: creates skip cleared links, updates clear them. */
+export function toDataverse(collection: string, patch: Record<string, unknown>, skip?: Set<string>, creating = false): Record<string, unknown> {
   const m = WRITE_MAP[collection];
   if (!m) throw new Error("Unknown collection " + collection);
   assertWritable(collection, patch);
@@ -264,8 +269,11 @@ export function toDataverse(collection: string, patch: Record<string, unknown>, 
         : (v === "" ? null : v);
     }
     else if (m.lookups && m.lookups[k]) {
-      if (v === null || v === "") continue;
       const [nav, set] = m.lookups[k];
+      if (v === null || v === "") {
+        if (!creating) body[lookupColumn(nav)] = null;
+        continue;
+      }
       body[nav + "@odata.bind"] = "/" + set + "(" + v + ")";
     }
   }
@@ -492,9 +500,26 @@ export function createDataverseAdapter(client: SdkClient, { timeoutMs = 90000, b
     async create(collection, record) {
       await ready();
       const m = WRITE_MAP[collection];
-      const res = await call(() => client.createRecordAsync(m.table, toDataverse(collection, record, missing[collection])), { what: "Creating the " + noun(collection), timeoutMs, write: true, sleep });
+      const res = await call(() => client.createRecordAsync(m.table, toDataverse(collection, record, missing[collection], true)), { what: "Creating the " + noun(collection), timeoutMs, write: true, sleep });
       const newId = (res as { data?: Record<string, unknown> })?.data && (((res as { data: Record<string, unknown> }).data[m.pk] ?? (res as { data: Record<string, unknown> }).data.id));
       return newId ? { id: String(newId).toLowerCase() } : null;
+    },
+    async restore(collection, record) {
+      await ready();
+      const m = WRITE_MAP[collection];
+      // Re-create under the original id so every reference to the row (children, links, flows) stays valid.
+      const body = toDataverse(collection, record, missing[collection], true);
+      body[m.pk] = record.id;
+      const res = await call(() => client.createRecordAsync(m.table, body), { what: "Restoring the " + noun(collection), timeoutMs, write: true, sleep });
+      const data = (res as { data?: Record<string, unknown> })?.data;
+      const got = String(data?.[m.pk] ?? data?.id ?? "").toLowerCase();
+      if (got !== String(record.id).toLowerCase()) {
+        // The host issued its own key: the row now exists under the wrong id. Remove the stray (best effort)
+        // and fail loudly, so the store reloads the truth instead of pretending the delete was undone.
+        if (got) { try { await call(() => client.deleteRecordAsync(m.table, got), { what: "Removing the mis-keyed " + noun(collection), timeoutMs, write: true, sleep }); } catch { /* best effort */ } }
+        throw new Error("Restoring the " + noun(collection) + " failed: the host would not reuse its record id");
+      }
+      return { id: got };
     },
     async update(collection, recordId, patch) {
       await ready();

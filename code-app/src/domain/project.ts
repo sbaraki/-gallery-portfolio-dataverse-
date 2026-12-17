@@ -161,7 +161,9 @@ export function budgetOf(budget: number | undefined, expenses: Expense[], comple
   return {
     budget: b, committed, inApproval, remaining: roundCents(b - committed), potential,
     spent, unspentCommitted: roundCents(committed - spent), pctCommitted,
-    pctInApproval: Math.min(100 - pctCommitted, pct(inApproval)), pctSpent: pct(spent), health
+    // Each share of the budget stands on its own: pending money stays visible even when commitments
+    // already fill (or overflow) the budget — the meter renders the two segments side by side.
+    pctInApproval: pct(inApproval), pctSpent: pct(spent), health
   };
 }
 

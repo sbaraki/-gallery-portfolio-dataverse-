@@ -616,12 +616,10 @@ export interface DecisionInput { decision: number; date: ISODay; by: string; rat
 /**
  * Record a decision on a gate: the gate's status and decision change and the decision trail gains an entry.
  * - Every decision needs a valid date; a pass always stamps the decision and its date, so a Passed gate always has both.
- * - Approved needs every criterion met or waived.
- * - Conditional go, Hold and Recycle need a rationale.
- * - A gate can't be decided while the gate before it is still undecided.
+ * - Conditional go, Hold and Recycle need a rationale; Approved takes an optional one.
+ * - Gates are independent management decisions: any gate can be decided in any order, whatever its Scope
+ *   items and subtasks say, and a decided gate can be updated — the trail keeps every entry.
  * - A decision can't be dated in the future.
- * - A passed gate can't be un-passed (held or sent back) while a later gate has been decided: that later decision was
- *   made on the strength of this one, so it is changed first.
  */
 export function recordDecision(plan: PhasePlan, programme: Programme, input: DecisionInput, newId: () => string): Outcome {
   const gate = plan.gate;

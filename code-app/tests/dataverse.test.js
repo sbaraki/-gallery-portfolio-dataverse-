@@ -239,8 +239,13 @@ test("a link that isn't a record id is refused before it reaches Dataverse (the 
   assert.throws(() => toDataverse("raidItems", { name: "R", projectId: "p1", criterionId: click }), /criterionId link isn't a record id/);
   assert.throws(() => toDataverse("raidItems", { name: "R", projectId: "p1", criterionId: "x) or (y" }), /isn't a record id/);
   assert.throws(() => toDataverse("raidItems", { name: { bad: 1 } }), /name field isn't a plain value/);
+  // A cleared link nulls the FK column on an update so the disassociation persists; a create leaves it absent.
   assert.deepEqual(toDataverse("raidItems", { name: "R", projectId: "p1", criterionId: null }),
-    { muse_name: "R", "muse_ProjectId@odata.bind": "/muse_projects(p1)" });
+    { muse_name: "R", "muse_ProjectId@odata.bind": "/muse_projects(p1)", _muse_criterionid_value: null });
+  assert.deepEqual(toDataverse("raidItems", { name: "R", projectId: "p1", criterionId: null }, undefined, true),
+    { muse_name: "R", "muse_ProjectId@odata.bind": "/muse_projects(p1)" }, "creating: a cleared link is simply absent");
+  assert.deepEqual(toDataverse("raidItems", { name: "R", projectId: "p1", criterionId: "" }),
+    { muse_name: "R", "muse_ProjectId@odata.bind": "/muse_projects(p1)", _muse_criterionid_value: null }, "an empty link clears too");
   const calls = [];
   const a = createDataverseAdapter({ async createRecordAsync(t, body) { calls.push(body); return { success: true, data: { muse_raiditemid: "R-1" } }; } });
   await assert.rejects(a.create("raidItems", { name: "R", projectId: "p1", criterionId: click }), /Creating the raid item failed: .*criterionId/);
@@ -266,6 +271,33 @@ test("adapter writes through the SDK client and reports failures readably", asyn
   assert.equal(ready, 4, "every call waits for the host first");
   const noId = createDataverseAdapter({ createRecordAsync: async () => ({ success: true, data: undefined }) });
   assert.equal(await noId.create("locations", { name: "L" }), null, "unknown id -> the app re-reads");
+});
+
+test("a cleared link reaches Dataverse as a nulled FK column, and restore re-creates under the original id", async () => {
+  const calls = [];
+  const client = {
+    async createRecordAsync(t, body) { calls.push(["create", t, body]); return { success: true, data: { muse_raiditemid: body.muse_raiditemid ?? "NEW-1" } }; },
+    async updateRecordAsync(t, id, body) { calls.push(["update", t, id, body]); return { success: true }; },
+    async deleteRecordAsync(t, id) { calls.push(["delete", t, id]); return { success: true }; }
+  };
+  const a = createDataverseAdapter(client);
+  // Unlinking a RAID item from its Scope item persists: the FK column goes out as null.
+  await a.update("raidItems", "r1", { criterionId: null });
+  assert.deepEqual(calls[0], ["update", "muse_raiditems", "r1", { _muse_criterionid_value: null }]);
+  // Restoring a deleted row re-creates it under its original id, references intact.
+  const restored = await a.restore("raidItems", { id: "R-9", name: "R", projectId: "p1", criterionId: "c1" });
+  assert.deepEqual(restored, { id: "r-9" });
+  assert.deepEqual(calls[1], ["create", "muse_raiditems", {
+    muse_name: "R", "muse_ProjectId@odata.bind": "/muse_projects(p1)",
+    "muse_CriterionId@odata.bind": "/muse_gatecriterions(c1)", muse_raiditemid: "R-9"
+  }]);
+  // A host that issues its own key fails loudly and removes the mis-keyed stray.
+  const stray = createDataverseAdapter({
+    async createRecordAsync(t, body) { return { success: true, data: { muse_raiditemid: "HOST-1" } }; },
+    async deleteRecordAsync(t, id) { calls.push(["delete", t, id]); return { success: true }; }
+  });
+  await assert.rejects(stray.restore("raidItems", { id: "R-9", name: "R" }), /would not reuse its record id/);
+  assert.deepEqual(calls[calls.length - 1], ["delete", "muse_raiditems", "host-1"], "the stray row is cleaned up");
 });
 
 test("retired schema stays retired: not in the model's relationships, not read or written by the app", () => {

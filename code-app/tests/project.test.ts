@@ -59,6 +59,12 @@ test("budget: committed, in approval, remaining and health", () => {
   assert.equal(budgetOf(0, []).health, "none");
   assert.equal(budgetOf(100, [{ id: "e", name: "e", projectId: "p", amount: 120, status: ExpenseStatus.Approved }]).health, "off");
   assert.equal(budgetOf(100, [{ id: "e", name: "e", projectId: "p", amount: 50, status: ExpenseStatus.Approved }]).health, "ok");
+  const full = budgetOf(100, [
+    { id: "e1", name: "A", projectId: "p", amount: 120, status: ExpenseStatus.Approved },
+    { id: "e2", name: "W", projectId: "p", amount: 50, status: ExpenseStatus.Submitted }
+  ]);
+  assert.equal(full.pctCommitted, 100);
+  assert.equal(full.pctInApproval, 50, "pending money stays visible when commitments fill the budget");
 });
 
 test("approval route: one admin decision per request, and approving logs it", () => {

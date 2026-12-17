@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CriterionStatus, GateStatus, KeyDateType, PhaseType, ProjectType, RecordStatus } from "../src/domain/choices.ts";
+import { CriterionStatus, CommentTarget, GateStatus, KeyDateType, PhaseType, ProjectType, RecordStatus } from "../src/domain/choices.ts";
 import { isWorkday, nextWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { indexPortfolio, planProject, type Changes, type Outcome } from "../src/domain/stageGate.ts";
 import {
@@ -149,6 +149,35 @@ test("remove project: only without history; children are listed before the paren
   assert.equal(after.phases.filter((p) => p.projectId === prj.id).length, 0);
   assert.equal(after.gates.length, data.gates.length);
   assert.equal(after.gateCriteria.length, data.gateCriteria.length);
+});
+
+test("deleting a project takes its subtasks and logged updates with it, children first", () => {
+  const rows = draftPlan({ types: defaultTypes(ProjectType.Traveller), today: TODAY }).map((r) => ({ ...r, requirements: ["Ready"] }));
+  const c = must(createProject({ name: "Cascade", galleryId: "gal-408", type: ProjectType.Traveller }, rows, data, newId));
+  const next = applyTo(data, c);
+  const prj = next.projects.find((p) => p.name === "Cascade")!;
+  const phase = next.phases.find((p) => p.projectId === prj.id)!;
+  const gate = next.gates.find((g) => g.projectId === prj.id)!;
+  const crit = next.gateCriteria.find((x) => x.gateId === gate.id)!;
+  next.acceptanceCriteria.push(
+    { id: "sub-1", name: "Sub", requirementId: crit.id, sequence: 1, status: 0 },
+    { id: "sub-2", name: "Tagged", requirementId: "elsewhere", phaseId: phase.id, sequence: 2, status: 0 }
+  );
+  next.comments.push(
+    { id: "cm-1", name: "u", body: "b", targetType: CommentTarget.Requirement, targetId: crit.id, projectId: prj.id, createdOn: TODAY },
+    { id: "cm-2", name: "u", body: "b", targetType: CommentTarget.Gate, targetId: "other-gate", projectId: "other-project", createdOn: TODAY }
+  );
+  const del = must(removeProject(prj, next, true));
+  const ids = del.removes!.map((r) => r.id);
+  assert.ok(ids.includes("sub-1") && ids.includes("sub-2"), "subtasks of the Scope items and of the phase go too");
+  assert.ok(ids.includes("cm-1") && !ids.includes("cm-2"), "the project's updates go; another project's stay");
+  const order = del.removes!.map((r) => r.collection);
+  assert.ok(order.indexOf("acceptanceCriteria") < order.indexOf("gateCriteria"), "subtasks before their Scope items");
+  assert.ok(order.indexOf("comments") < order.indexOf("projects"), "updates before the project");
+  assert.equal(order[order.length - 1], "projects");
+  const after = applyTo(next, del);
+  assert.ok(!after.acceptanceCriteria.some((s) => s.id === "sub-1" || s.id === "sub-2"));
+  assert.ok(!after.comments.some((x) => x.id === "cm-1") && after.comments.some((x) => x.id === "cm-2"));
 });
 
 test("add phase: missing type in canonical place with its gate; must fit; not before started work", () => {
