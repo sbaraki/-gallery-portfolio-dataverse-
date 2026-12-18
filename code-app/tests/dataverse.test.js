@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { DATA_SOURCES_INFO, QUERIES, WRITE_MAP, createDataverseAdapter, describeError, loadPortfolio, storedFileName, toDataverse, toPortfolio, withTimeout } from "../src/dataverse.ts";
+import { ADMIN_PROBE, DATA_SOURCES_INFO, QUERIES, WRITE_MAP, createDataverseAdapter, describeError, loadPortfolio, storedFileName, toDataverse, toPortfolio, withTimeout } from "../src/dataverse.ts";
 import { normalizePortfolio } from "../src/domain/types.ts";
 
 const read = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), "utf8"));
@@ -82,6 +82,15 @@ test("data sources match power.config.json databaseReferences", () => {
     ],
     "only the Outlook and Office 365 Users connectors are referenced"
   );
+});
+
+test("the role-probe table is registered as a data source", () => {
+  // The SDK resolves tables only from DATA_SOURCES_INFO (powerDataSourcesInfoProvider stores getClient's argument
+  // verbatim). Unregistered, probeRole's read throws DataSourceNotFound — not an access denial — sources.ts falls
+  // back to the member view, and every user gets a read-only app. Regression: ed725dd removed the probe from TABLES.
+  const ds = DATA_SOURCES_INFO[ADMIN_PROBE.set];
+  assert.ok(ds, ADMIN_PROBE.set + " missing from DATA_SOURCES_INFO");
+  assert.equal(ds.primaryKey, ADMIN_PROBE.entity + "id");
 });
 
 test("seed rows shaped like Dataverse map to the same portfolio as src/data/sample-portfolio.json", async () => {

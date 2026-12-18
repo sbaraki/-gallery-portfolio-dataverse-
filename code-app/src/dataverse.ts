@@ -231,7 +231,11 @@ export const WRITE_MAP = Object.fromEntries(Object.entries(TABLES).map(([k, t]) 
 export const DATA_SOURCES_INFO = Object.fromEntries([
   ...Object.values(TABLES).map((t) => [t.set, { tableId: "", version: "", primaryKey: pkOf(t), dataSourceType: "Dataverse", apis: {} }]),
   /** The environment's own user directory (M365), for assignee pickers and assigning people to projects. */
-  ["systemusers", { tableId: "", version: "", primaryKey: "systemuserid", dataSourceType: "Dataverse", apis: {} }]
+  ["systemusers", { tableId: "", version: "", primaryKey: "systemuserid", dataSourceType: "Dataverse", apis: {} }],
+  /** The role-probe table (ADMIN_PROBE), which is not in TABLES. The SDK resolves tables only from this registry:
+   *  unregistered, the probe read throws DataSourceNotFound — not an access denial — so every user silently falls
+   *  back to the member view (read-only unless assigned to a project). */
+  [ADMIN_PROBE.set, { tableId: "", version: "", primaryKey: ADMIN_PROBE.entity + "id", dataSourceType: "Dataverse", apis: {} }]
 ]) as Record<string, unknown>;
 
 /** The write contract both adapters hold: a column takes a plain value (text, number, true/false, or null to clear)
