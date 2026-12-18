@@ -14,7 +14,7 @@ const PORT = 3900 + (process.pid % 100);
 const BASE = `http://127.0.0.1:${PORT}`;
 const shots = process.env.GP_SMOKE_SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
-const shot = async (page, name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }); };
+const shot = async (page, name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png`, animations: "disabled" }); };
 
 const failures = [];
 const check = (ok, what) => {
@@ -94,14 +94,36 @@ async function main() {
     await addItemBtn.waitFor({ state: "visible", timeout: 5000 });
     check(await addItemBtn.isVisible(), "Project Page lands on Scope tab by default");
     check(await projModal.getByText("Central feature vitrines & plinths").isVisible(), "Scope shows deliverable items");
+
+    const overview = projModal.getByRole("region", { name: "Project overview" });
+    await overview.waitFor({ state: "visible", timeout: 5000 });
+    await shot(page, "overview-1440");
+    check(await overview.getByText("3 of 4 gates passed", { exact: true }).isVisible(), "Project overview keeps the existing gate-progress copy");
+    check(await overview.getByText("Public run", { exact: true }).isVisible(), "Project overview includes Public run in the vertical journey");
+    check((await projModal.locator(".gp-pm-track").count()) === 0, "Project Page removes the horizontal phase strip");
+    check((await projModal.getByText("Select any row or phase to inspect details").count()) === 0, "Project overview omits helper copy");
+    check((await projModal.getByText("Exhibition journey", { exact: true }).count()) === 0, "Project overview introduces no new section language");
+    const currentGateBtn = overview.getByRole("button", { name: /Implementation, Current gate/ });
+    await currentGateBtn.focus();
+    await page.keyboard.press("Enter");
+    const journeyGateSheet = projModal.locator(".gp-details-sheet");
+    await journeyGateSheet.waitFor({ state: "visible", timeout: 5000 });
+    check(/Opening readiness gate|Decisions/.test(await journeyGateSheet.innerText()), "Enter on a journey row opens the existing gate Details Sheet");
+    await page.keyboard.press("Escape");
+    await journeyGateSheet.waitFor({ state: "hidden", timeout: 5000 });
+    const returnedGateBtn = overview.getByRole("button", { name: /Implementation, Current gate/ });
+    await returnedGateBtn.waitFor({ state: "visible", timeout: 5000 });
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-journey-key") === "ph-408-4", undefined, { timeout: 5000 }).catch(() => {});
+    check(await returnedGateBtn.evaluate((el) => el === document.activeElement), "Escape returns focus to the same journey row");
+
     await projModal.locator(".gp-ledger-title-btn", { hasText: /Central feature vitrines/i }).click();
     const wpSheet = projModal.locator(".gp-details-sheet");
     await wpSheet.waitFor({ state: "visible", timeout: 5000 });
     check(await wpSheet.getByRole("heading", { name: /Subtasks/i }).isVisible(), "Scope deliverable opens in the shared Slide-Over Details Sheet with Subtasks");
     await wpSheet.getByRole("button", { name: "Close details" }).click();
     await wpSheet.waitFor({ state: "hidden", timeout: 5000 });
-    check((await projModal.getByRole("complementary", { name: "Project summary" }).count()) === 0,
-      "Project Page omits the right-hand summary rail");
+    check(await projModal.getByRole("region", { name: "Project overview" }).isVisible(),
+      "Closing Details Sheet restores the docked Project overview");
     await projModal.getByRole("tab", { name: /^Budget/ }).click();
     const budgetPlan = projModal.getByRole("region", { name: "Budget plan" });
     await budgetPlan.waitFor({ state: "visible", timeout: 5000 });
@@ -136,7 +158,7 @@ async function main() {
     await projModal.waitFor({ state: "hidden", timeout: 5000 });
     check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "clicking Exhibitions Roadmap title returns to the Gantt chart");
 
-    // 1b2. New project flow: only created in Settings (not in toolbar), lands on Plan (1 top Add phase button, simplified duration input), reopening returns to Plan cleanly.
+    // 1b2. New project flow: only created in Settings (not in toolbar), lands on Plan (1 Scope-toolbar Add phase button, simplified duration input), reopening returns to Plan cleanly.
     check((await page.getByRole("button", { name: "New project" }).count()) === 0, "toolbar hides New project button");
     await page.getByRole("button", { name: "Settings" }).click();
     const newProjSettings = page.getByRole("dialog", { name: "Settings" });
@@ -152,7 +174,8 @@ async function main() {
     const newProjModal = page.getByRole("region", { name: "Smoke test exhibition" });
     await newProjModal.waitFor({ state: "visible", timeout: 10000 });
     check(await newProjModal.getByText("No scope items yet.").isVisible(), "new project opens on Scope tab showing empty state");
-    check((await newProjModal.getByRole("button", { name: "Add phase" }).count()) === 1, "empty Plan shows only the top Add phase button");
+    check((await newProjModal.locator(".gp-tab-head-acts").getByRole("button", { name: "Add phase" }).count()) === 1, "empty Plan shows one Scope-toolbar Add phase button");
+    check((await newProjModal.getByRole("region", { name: "Project overview" }).getByRole("button", { name: "Add phase" }).count()) === 0, "Project overview omits Add phase");
     await newProjModal.getByRole("button", { name: "Add phase" }).click();
     const addPhaseDlg = newProjModal.getByRole("region", { name: "Add phase" });
     await addPhaseDlg.waitFor({ state: "visible", timeout: 10000 });
@@ -170,6 +193,45 @@ async function main() {
     check(await newProjModal.getByText("Idea development").first().isVisible(), "reopening a project from Roadmap lands on Plan with the new phase");
     await newProjModal.getByRole("button", { name: "Close", exact: true }).click();
     await newProjModal.waitFor({ state: "hidden", timeout: 5000 });
+
+    // 1b3. The same vertical journey opens in the narrow Details Sheet and returns focus on Escape.
+    await page.setViewportSize({ width: 900, height: 1000 });
+    await page.goto(`${BASE}/?project=prj-408&tab=plan`, { waitUntil: "networkidle" });
+    const narrowModal = page.locator(".gp-project-page");
+    await narrowModal.waitFor({ state: "visible", timeout: 15000 });
+    await narrowModal.getByRole("button", { name: "Project overview", exact: true }).click();
+    const narrowOverview = narrowModal.getByRole("region", { name: "Project overview" });
+    await narrowOverview.waitFor({ state: "visible", timeout: 5000 });
+    check(await narrowOverview.locator(".gp-journey-list").isVisible(), "narrow Project overview uses the same vertical journey");
+    check((await narrowModal.locator(".gp-pm-track").count()) === 0, "narrow Project overview has no horizontal fallback");
+    await shot(page, "narrow-overview-900");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, "narrow-overview-390");
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "narrow Project overview fits 390px without horizontal page overflow");
+    await narrowOverview.getByRole("button", { name: /Implementation, Current gate/ }).click();
+    const narrowRecord = narrowModal.locator(".gp-details-sheet");
+    await narrowRecord.waitFor({ state: "visible", timeout: 5000 });
+    await narrowRecord.getByText("Opening readiness gate", { exact: true }).waitFor({ state: "visible", timeout: 5000 });
+    check(/Opening readiness gate|Decisions/.test(await narrowRecord.innerText()), "narrow journey row opens the existing gate Details Sheet");
+    await page.keyboard.press("Escape");
+    await narrowOverview.waitFor({ state: "visible", timeout: 5000 });
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-journey-key") === "ph-408-4", undefined, { timeout: 5000 }).catch(() => {});
+    check(await narrowOverview.getByRole("button", { name: /Implementation, Current gate/ }).evaluate((el) => el === document.activeElement), "narrow Escape returns to the journey row");
+    await narrowOverview.getByRole("button", { name: /Team members/ }).click();
+    const narrowTeam = narrowModal.getByRole("region", { name: "Project team" });
+    await narrowTeam.waitFor({ state: "visible", timeout: 5000 });
+    await narrowTeam.getByRole("heading", { name: /^Team/ }).waitFor({ state: "visible", timeout: 5000 });
+    check(await narrowTeam.getByRole("heading", { name: /^Team/ }).isVisible(), "narrow Project overview opens Team");
+    await page.keyboard.press("Escape");
+    await narrowTeam.waitFor({ state: "hidden", timeout: 5000 });
+    await narrowOverview.waitFor({ state: "visible", timeout: 5000 });
+    check(await narrowOverview.isVisible(), "first Escape closes Team back to the narrow Project overview");
+    await page.keyboard.press("Escape");
+    await narrowOverview.waitFor({ state: "hidden", timeout: 5000 });
+    check(await narrowModal.isVisible(), "second Escape closes only the narrow overview");
+    await narrowModal.getByRole("button", { name: "Close", exact: true }).click();
+    await narrowModal.waitFor({ state: "hidden", timeout: 5000 });
+    await page.setViewportSize({ width: 1440, height: 900 });
 
     // 1c. Next gates agenda click opens Project Modal + Gate Details Sheet; Escape closes sheet then modal.
     await page.locator(".gp-agenda-item").first().click();
@@ -338,6 +400,7 @@ async function main() {
     const assignedModal = page.locator(".gp-project-page");
     await assignedModal.waitFor({ state: "visible", timeout: 15000 });
     check(await assignedModal.getByRole("button", { name: "New item" }).isVisible(), "member can add log item on an assigned project");
+    check((await assignedModal.getByRole("button", { name: "Add phase" }).count()) === 0, "member view hides Add phase");
 
     // Adding one actually saves: the button's click must not leak into the record (it once became the checklist link).
     const newTitle = `Smoke log item ${Date.now()}`;

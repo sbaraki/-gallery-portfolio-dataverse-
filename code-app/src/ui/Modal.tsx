@@ -353,13 +353,12 @@ function useMinWidth(px: number): boolean {
 
 /** Wide centered 2-column Project Modal with an optional in-modal Slide-Over Details Sheet (or compact read-only card). */
 export function ProjectModal({
-  title, subtitle, crumb, actions, strip, foot, onClose, sheet, defaultSheet, compact, ariaLabel, children
+  title, subtitle, crumb, actions, foot, onClose, sheet, defaultSheet, compact, ariaLabel, children
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   crumb?: ReactNode;
   actions?: ReactNode;
-  strip?: ReactNode;
   foot?: ReactNode;
   onClose(): void;
   sheet?: ReactNode;
@@ -436,7 +435,6 @@ export function ProjectModal({
                 </Tooltip>
               </div>
             </header>
-            {strip}
           </div>
           <div className="gp-pm-body">
             <div className="gp-pm-content" ref={contentRef}>{children}</div>
@@ -477,7 +475,6 @@ export function ProjectModal({
                 </Tooltip>
               </div>
             </header>
-            {strip}
           </div>
           <div className="gp-pm-body">
             <div className="gp-pm-content" ref={contentRef}>{children}</div>
@@ -523,6 +520,7 @@ export function DetailsSheet({
     const id = setTimeout(() => {
       const sheet = sheetRef.current;
       if (!sheet) return;
+      if (sheet.contains(document.activeElement) && document.activeElement !== sheet) return;
       if (docked) {
         const titleEl = sheet.querySelector<HTMLElement>(".gp-ds-title");
         (titleEl ?? sheet).focus({ preventScroll: true });

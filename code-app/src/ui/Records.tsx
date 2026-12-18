@@ -19,8 +19,7 @@ import { Details, detailsTitle, findPlan } from "./Details.tsx";
 import { ExpenseForm, ExpenseLineForm, RaidForm, WorkplanItemForm } from "./forms.tsx";
 import { AddPhaseForm, ProjectDetailsForm } from "./setupForms.tsx";
 import { DetailsSheet, DiscardDialog, hasAnyDrafts, ProjectModal } from "./Modal.tsx";
-import { PhaseTrack } from "./PhaseTrack.tsx";
-import { ProjectBody, ProjectMetaLine, ProjectOverviewCard, ProjectOverviewSidebar, TeamTab, type ProjectTabCounts } from "./ProjectScreen.tsx";
+import { ProjectBody, ProjectMetaLine, ProjectOverviewCard, ProjectOverviewContent, ProjectOverviewSidebar, ProjectOverviewStatusPill, TeamTab, type ProjectOverviewProps, type ProjectTabCounts } from "./ProjectScreen.tsx";
 import { type InspectorOpen, type Open, type ProjectTab } from "./route.ts";
 import { DecisionDialogs, RequestDetails, type LineEdit } from "./SpendingTab.tsx";
 
@@ -238,8 +237,12 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
   };
 
   const [managingTeam, setManagingTeam] = useState(false);
+  const [overviewOpen, setOverviewOpen] = useState(false);
+  const [journeyFocusKey, setJourneyFocusKey] = useState<string>();
   useEffect(() => {
     setManagingTeam(open.type === "project" && open.tab === "team");
+    setOverviewOpen(false);
+    setJourneyFocusKey(undefined);
   }, [open.type, open.id, projTabKey]);
 
   const foot = <><span>{saveText(ctx.save) || "All changes saved"}</span><UndoLink ctx={ctx} /></>;
@@ -307,6 +310,8 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 
     const selectTab = (next: ProjectTab) => {
       setManagingTeam(false);
+      setOverviewOpen(false);
+      setJourneyFocusKey(undefined);
       setSheetForm(undefined);
       if (open.type === "project" && next === activeTab && !open.inspect) return;
       guardNav(() => ctx.open({ type: "project", id: project.id, tab: next }));
@@ -324,8 +329,11 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       } else if (sheetForm) {
         setSheetForm(undefined);
         setRaidCriterionId(undefined);
-      } else {
+      } else if (managingTeam) {
         setManagingTeam(false);
+      } else if (overviewOpen) {
+        setOverviewOpen(false);
+        setJourneyFocusKey(undefined);
       }
     };
 
@@ -531,46 +539,49 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       waitingSpend: view.expenses.filter(isAwaiting).length
     };
 
-    const inspectedPhaseId = subInspect?.type === "phase"
-      ? subInspect.id
-      : subInspect?.type === "gate"
-        ? findPlan(programmes, (pl) => pl.gate?.id === subInspect.id)?.plan.phase.id
-        : undefined;
-
-    const phaseStrip = (
-      <PhaseTrack
-        programme={programme}
-        today={today}
-        selectedPhaseId={inspectedPhaseId}
-        onAddPhase={ctx.can("customizer") ? () => guardNav(() => { setManagingTeam(false); setSheetForm("new-phase"); }) : undefined}
-        onSelectPhase={(pl) => guardNav(() => {
-          setManagingTeam(false);
-          setSheetForm(undefined);
-          ctx.open(pl.gate ? { type: "gate", id: pl.gate.id } : { type: "phase", id: pl.phase.id });
-        })}
-      />
-    );
-
-    const defaultSheetNode = (
-      <ProjectOverviewSidebar
-        ctx={guardedCtx}
-        project={project}
-        programme={programme}
-        gallery={gallery}
-        site={site}
-        counts={tabCounts}
-        onOpenGate={(pl) => guardNav(() => {
-          setManagingTeam(false);
-          setSheetForm(undefined);
-          ctx.open(pl.gate ? { type: "gate", id: pl.gate.id } : { type: "phase", id: pl.phase.id });
-        })}
-        onSelectTab={selectTab}
-        onManageTeam={() => guardNav(() => {
-          setSheetForm(undefined);
-          setManagingTeam(true);
-        })}
-      />
-    );
+    const overviewProps: ProjectOverviewProps = {
+      ctx: guardedCtx,
+      project,
+      programme,
+      gallery,
+      site,
+      counts: tabCounts,
+      onOpenPhase: (pl) => guardNav(() => {
+        setJourneyFocusKey(pl.phase.id);
+        setManagingTeam(false);
+        setSheetForm(undefined);
+        ctx.open(pl.gate ? { type: "gate", id: pl.gate.id } : { type: "phase", id: pl.phase.id });
+      }),
+      onSelectTab: selectTab,
+      onManageTeam: () => guardNav(() => {
+        setJourneyFocusKey(undefined);
+        setSheetForm(undefined);
+        setManagingTeam(true);
+      }),
+      journeyFocusKey,
+      onJourneyFocused: () => setJourneyFocusKey(undefined)
+    };
+    const defaultSheetNode = <ProjectOverviewSidebar {...overviewProps} />;
+    if (overviewOpen && !sheetNode) {
+      sheetNode = (
+        <DetailsSheet
+          overlayCrumb={
+            <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={closeSheet}>
+              <ArrowLeft16Regular aria-hidden="true" /> {TAB_LABEL[activeTab]}
+            </button>
+          }
+          title="Project overview"
+          actions={<ProjectOverviewStatusPill project={project} />}
+          onClose={closeSheet}
+          recordKey={`project:${project.id}:sheet:overview`}
+          ariaLabel="Project overview"
+        >
+          <div className="gp-details">
+            <ProjectOverviewContent {...overviewProps} />
+          </div>
+        </DetailsSheet>
+      );
+    }
 
     return (
       <>
@@ -579,7 +590,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           subtitle={subtitle}
           crumb={crumb}
           actions={actions}
-          strip={phaseStrip}
           foot={foot}
           onClose={onClose}
           sheet={sheetNode}
@@ -593,8 +603,16 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
             item={open.type === "project" ? open.item : undefined}
             counts={tabCounts}
             onTabChange={selectTab}
+            onOpenOverview={() => guardNav(() => {
+              setSheetForm(undefined);
+              setManagingTeam(false);
+              setJourneyFocusKey(undefined);
+              setOverviewOpen(true);
+            })}
             onManageTeam={() => guardNav(() => {
               if (open.type === "project" && open.inspect) onBackToProject?.();
+              setOverviewOpen(false);
+              setJourneyFocusKey(undefined);
               setSheetForm(undefined);
               setManagingTeam(true);
             })}

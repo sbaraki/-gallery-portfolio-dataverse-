@@ -146,7 +146,7 @@ const UNASSIGNED_ROUTE_KEY = -1;
 export function PlanTab({
   ctx, project, programme, alerts,
   filter: propFilter, onFilter, search: propSearch, onSearch,
-  onNewItem
+  onAddPhase, onNewItem
 }: {
   ctx: Ctx; project: Project; programme: Programme; alerts?: ReactNode;
   filter?: WorkplanStatusFilter; onFilter?(f: WorkplanStatusFilter): void;
@@ -155,6 +155,7 @@ export function PlanTab({
 }) {
   const { data } = ctx;
   const admin = ctx.can("admin");
+  const canSchedule = ctx.can("customizer");
   const [localFilter, setLocalFilter] = useState<WorkplanStatusFilter>("all");
   const statusFilter = onFilter ? (propFilter ?? "all") : localFilter;
   const setStatusFilter = onFilter ?? setLocalFilter;
@@ -403,6 +404,11 @@ export function PlanTab({
                   </MenuList>
                 </MenuPopover>
               </Menu>
+            )}
+            {canSchedule && onAddPhase && (
+              <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={onAddPhase}>
+                Add phase
+              </Button>
             )}
             {canAddItem && (
               <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => onNewItem(defaultAddPhaseId)}>
