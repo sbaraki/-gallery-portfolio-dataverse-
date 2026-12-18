@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assignmentInspector, formatRoute, inspectorOfRoute, itemLink, parseRoute, projectOfRoute, resolveAppBase, routeFromParams, routeFromQuery, sanitizeRoute, viewLink, withoutInspector, withOpen } from "../src/ui/route.ts";
+import { assignmentInspector, canCopyLink, formatRoute, inspectorOfRoute, itemLink, parseRoute, projectOfRoute, resolveAppBase, routeFromParams, routeFromQuery, sanitizeRoute, viewLink, withoutInspector, withOpen } from "../src/ui/route.ts";
+
+test("route: copy-link buttons belong only on actionable records — scope, budget, and log items", () => {
+  assert.equal(canCopyLink("workplan"), true);
+  assert.equal(canCopyLink("request"), true);
+  assert.equal(canCopyLink("raid"), true);
+  assert.equal(canCopyLink("phase"), false, "a phase link lands on a schedule bar with nothing to act on");
+  assert.equal(canCopyLink("gate"), false);
+  assert.equal(canCopyLink("gallery"), false);
+});
 
 test("route: roadmap filters round-trip through the link, alongside a selection", () => {
   const r = { view: "roadmap" as const, filter: { site: "loc 1", gallery: "g/2" }, select: { type: "gate" as const, id: "gt-9" } };

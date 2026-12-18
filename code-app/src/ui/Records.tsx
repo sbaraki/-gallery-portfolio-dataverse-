@@ -20,7 +20,7 @@ import { ExpenseForm, ExpenseLineForm, RaidForm, WorkplanItemForm } from "./form
 import { AddPhaseForm, ProjectDetailsForm } from "./setupForms.tsx";
 import { DetailsSheet, DiscardDialog, hasAnyDrafts, ProjectModal } from "./Modal.tsx";
 import { ProjectBody, ProjectMetaLine, ProjectOverviewCard, ProjectOverviewContent, ProjectOverviewSidebar, ProjectOverviewStatusPill, TeamTab, type ProjectOverviewProps, type ProjectTabCounts } from "./ProjectScreen.tsx";
-import { type InspectorOpen, type Open, type ProjectTab } from "./route.ts";
+import { canCopyLink, type InspectorOpen, type Open, type ProjectTab } from "./route.ts";
 import { DecisionDialogs, RequestDetails, type LineEdit } from "./SpendingTab.tsx";
 
 export type RailRecord = Open;
@@ -292,7 +292,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
             title={project.name}
             subtitle={roSubtitle}
             crumb={roCrumb}
-            actions={<ItemLink ctx={ctx} target={{ type: "project", id: project.id }} label={project.name} />}
             onClose={onClose}
             ariaLabel={project.name}
           >
@@ -359,7 +358,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 
       const sheetActions = (
         <>
-          {subExists && <ItemLink ctx={ctx} target={subInspect} label={info.title} />}
+          {subExists && canCopyLink(subInspect.type) && <ItemLink ctx={ctx} target={subInspect} label={info.title} />}
           {stageFound && stageList.length > 1 && (
             <div className="gp-stage-stepper" role="group" aria-label="Switch phase">
               <Tooltip content={prevStage ? `Previous: ${prevStage.phase.name}` : "First phase"} relationship="label">
@@ -517,7 +516,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 
     const actions = (
       <>
-        <ItemLink ctx={ctx} target={{ type: "project", id: project.id, tab: activeTab }} label={project.name} />
         {canSchedule && (
           <Tooltip content="Edit project details" relationship="label">
             <Button appearance="subtle" size="small" icon={<Edit16Regular />} aria-label="Edit project"
@@ -665,7 +663,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
               {place.where && <div className="gp-modal-sub">{place.where}</div>}
             </div>
             <div className="gp-modal-tools">
-              {exists && activeSub && <ItemLink ctx={ctx} target={activeSub} label={info.title} />}
+              {exists && activeSub && canCopyLink(activeSub.type) && <ItemLink ctx={ctx} target={activeSub} label={info.title} />}
               <Tooltip content="Close (Esc)" relationship="label">
                 <Button appearance="subtle" icon={<Dismiss20Regular />} aria-label="Close" onClick={() => guardNav(onClose)} />
               </Tooltip>

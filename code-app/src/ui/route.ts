@@ -23,6 +23,12 @@ const TABS: ProjectTab[] = ["plan", "components", "raid", "spending", "team"];
 
 export type InspectorType = "gate" | "phase" | "gallery" | "request" | "raid" | "workplan";
 const INSPECTOR_TYPES: InspectorType[] = ["gate", "phase", "gallery", "request", "raid", "workplan"];
+
+/** Copy-link buttons belong only on records someone can act on — scope, budget, and log items —
+ *  not on schedule markers (phases, gates), galleries, or project headers. */
+export function canCopyLink(type: InspectorType): boolean {
+  return type === "workplan" || type === "request" || type === "raid";
+}
 export type InspectorOpen = { type: InspectorType; id: string; /** Optional child item to highlight (e.g. a checklist item inside a gate). */ item?: string };
 
 /** A record open over the active screen. A project opens in the docked Project Sidebar and may carry a
