@@ -3102,6 +3102,15 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   flex-direction: column;
   gap: 3px;
 }
+.gp-pm-title-btn {
+  all: unset;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  border-radius: var(--gp-radius-sm);
+}
+.gp-pm-title-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+.gp-pm-title-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 2px; }
 .gp-pm-sub {
   align-items: center;
 }
@@ -3148,11 +3157,13 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 }
 .gp-pm-tabs {
   flex: none;
+  box-sizing: border-box;
+  min-height: 47px;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px var(--gp-modal-x) 0;
+  padding: 0 var(--gp-modal-x);
   border-bottom: 1px solid var(--gp-line);
   background: var(--gp-canvas);
 }
@@ -3160,7 +3171,6 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-pm-overview-btn.fui-Button {
   display: none;
   flex: none;
-  margin-bottom: 4px;
   color: var(--gp-text2);
   font-size: 12px;
 }
@@ -3268,8 +3278,11 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 }
 .gp-ds-head {
   flex: none;
+  box-sizing: border-box;
+  min-height: 47px;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 4px;
   padding: 12px 20px;
   background: var(--gp-canvas);
@@ -4430,7 +4443,8 @@ button.gp-req-raidlink.is-closed {
   flex-direction: column;
   gap: 2px;
 }
-.gp-overview-nav button {
+.gp-overview-nav button,
+.gp-overview-nav a {
   all: unset;
   box-sizing: border-box;
   cursor: pointer;
@@ -4446,10 +4460,12 @@ button.gp-req-raidlink.is-closed {
   color: var(--gp-text);
   transition: background-color 120ms ease;
 }
-.gp-overview-nav button:hover {
+.gp-overview-nav button:hover,
+.gp-overview-nav a:hover {
   background: var(--gp-hover);
 }
-.gp-overview-nav button:focus-visible {
+.gp-overview-nav button:focus-visible,
+.gp-overview-nav a:focus-visible {
   outline: 2px solid var(--colorStrokeFocus2);
   outline-offset: -2px;
 }

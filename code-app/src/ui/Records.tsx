@@ -3,7 +3,7 @@
  *  - Slide-Over Details Sheet for inspecting/editing Gate, Phase, Spending request, RAID item, or Team
  *  - Compact centered Dialog for standalone Gallery records */
 import { Button, Dialog, DialogSurface, DialogTitle, Tooltip } from "@fluentui/react-components";
-import { ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Dismiss20Regular, Edit16Regular, Folder16Regular } from "@fluentui/react-icons";
+import { ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Dismiss20Regular, Edit16Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FEATURES } from "../config/features.ts";
 import { tempId } from "../data/store.ts";
@@ -512,12 +512,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     const actions = (
       <>
         <ItemLink ctx={ctx} target={{ type: "project", id: project.id, tab: activeTab }} label={project.name} />
-        {project.libraryUrl && (
-          <Tooltip content="Open SharePoint Online" relationship="label">
-            <Button as="a" appearance="subtle" size="small" href={project.libraryUrl} target="_blank" rel="noopener noreferrer"
-              icon={<Folder16Regular />} aria-label="Open SharePoint Online" />
-          </Tooltip>
-        )}
         {canSchedule && (
           <Tooltip content="Edit project details" relationship="label">
             <Button appearance="subtle" size="small" icon={<Edit16Regular />} aria-label="Edit project"
@@ -581,10 +575,22 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       );
     }
 
+    const openOverview = () => guardNav(() => {
+      if (open.type === "project" && open.inspect) onBackToProject?.();
+      setSheetForm(undefined);
+      setManagingTeam(false);
+      setJourneyFocusKey(undefined);
+      setOverviewOpen(!window.matchMedia("(min-width: 1280px)").matches);
+    });
+
     return (
       <>
         <ProjectModal
-          title={project.name}
+          title={
+            <button type="button" className="gp-pm-title-btn" onClick={openOverview}>
+              {project.name}
+            </button>
+          }
           subtitle={subtitle}
           crumb={crumb}
           actions={actions}
@@ -601,12 +607,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
             item={open.type === "project" ? open.item : undefined}
             counts={tabCounts}
             onTabChange={selectTab}
-            onOpenOverview={() => guardNav(() => {
-              setSheetForm(undefined);
-              setManagingTeam(false);
-              setJourneyFocusKey(undefined);
-              setOverviewOpen(true);
-            })}
+            onOpenOverview={openOverview}
             onAddPhase={() => guardNav(() => { setManagingTeam(false); setSheetForm("new-phase"); })}
             onNewWorkplan={(defaultPhaseId) => guardNav(() => { setManagingTeam(false); setSheetForm({ type: "new-workplan", defaultPhaseId }); })}
             onNewRaid={(criterionId) => guardNav(() => { setManagingTeam(false); setRaidCriterionId(typeof criterionId === "string" ? criterionId : undefined); setSheetForm("new-raid"); })}

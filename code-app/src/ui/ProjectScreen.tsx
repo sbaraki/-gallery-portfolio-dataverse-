@@ -2,7 +2,7 @@
  *  - Top tab bar: Plan | Spending | Log, plus a compact Team trigger (opens TeamTab in DetailsSheet).
  *  - Full-width workspace scroll area for each tab. */
 import { Button, Dropdown, Field, Menu, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
-import { Add16Regular, ChevronDown16Regular, ClipboardTask16Regular, Delete16Regular, Money16Regular, Note16Regular, Notepad16Regular, People16Regular } from "@fluentui/react-icons";
+import { Add16Regular, ChevronDown16Regular, ClipboardTask16Regular, Delete16Regular, Folder16Regular, Money16Regular, Note16Regular, Notepad16Regular, Open12Regular, People16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FEATURES } from "../config/features.ts";
 import { tempId } from "../data/store.ts";
@@ -163,6 +163,15 @@ export function ProjectOverviewContent({ ctx, project, programme, counts, onOpen
               </span>
             </button>
           </li>
+          {project.libraryUrl && (
+            <li>
+              <a href={project.libraryUrl} target="_blank" rel="noopener noreferrer">
+                <Folder16Regular className="gp-overview-nav-ic" aria-hidden="true" />
+                <span className="gp-overview-nav-label">Open SharePoint Online</span>
+                <Open12Regular className="gp-overview-nav-ic" aria-hidden="true" />
+              </a>
+            </li>
+          )}
         </ul>
       </section>
     </>

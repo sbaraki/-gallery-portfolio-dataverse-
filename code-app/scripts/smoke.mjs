@@ -105,6 +105,14 @@ async function main() {
     check((await projModal.getByText("Exhibition journey", { exact: true }).count()) === 0, "Project overview introduces no new section language");
     check((await overview.locator(".gp-meta-grid").count()) === 0, "Project overview omits redundant Type and Location details");
     check((await projModal.locator(".gp-pm-team-btn").count()) === 0, "Project tab bar omits redundant Team button");
+    check((await projModal.locator(".gp-pm-head").getByRole("link", { name: "Open SharePoint Online" }).count()) === 0, "Project header omits SharePoint button");
+    const alignedHeaders = await projModal.evaluate(() => {
+      const tabs = document.querySelector(".gp-pm-tabs");
+      const head = document.querySelector(".gp-overview-sheet .gp-ds-head");
+      if (!tabs || !head) return false;
+      return Math.abs(tabs.getBoundingClientRect().bottom - head.getBoundingClientRect().bottom) <= 1;
+    });
+    check(alignedHeaders, "Project tab bar and Project overview header align on their bottom border");
     const currentGateBtn = overview.getByRole("button", { name: /Implementation, Current gate/ });
     await currentGateBtn.focus();
     await page.keyboard.press("Enter");
@@ -139,8 +147,9 @@ async function main() {
     const teamSheet = projModal.getByRole("region", { name: "Project team" });
     await teamSheet.waitFor({ state: "visible", timeout: 5000 });
     check(await teamSheet.getByRole("heading", { name: /^Team/ }).isVisible(), "Team members row opens Team in the Slide-Over Details Sheet");
-    await teamSheet.getByRole("button", { name: "Close details" }).click();
+    await projModal.locator(".gp-pm-title-btn").click();
     await teamSheet.waitFor({ state: "hidden", timeout: 5000 });
+    check(await projModal.getByRole("region", { name: "Project overview" }).isVisible(), "Clicking the project title returns to Project overview in the sidebar");
     await projModal.getByRole("tab", { name: /^Scope/ }).click();
     await shot(page, "admin-project-modal-1440");
 
