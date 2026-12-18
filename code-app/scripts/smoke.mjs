@@ -103,6 +103,8 @@ async function main() {
     check((await projModal.locator(".gp-pm-track").count()) === 0, "Project Page removes the horizontal phase strip");
     check((await projModal.getByText("Select any row or phase to inspect details").count()) === 0, "Project overview omits helper copy");
     check((await projModal.getByText("Exhibition journey", { exact: true }).count()) === 0, "Project overview introduces no new section language");
+    check((await overview.locator(".gp-meta-grid").count()) === 0, "Project overview omits redundant Type and Location details");
+    check((await projModal.locator(".gp-pm-team-btn").count()) === 0, "Project tab bar omits redundant Team button");
     const currentGateBtn = overview.getByRole("button", { name: /Implementation, Current gate/ });
     await currentGateBtn.focus();
     await page.keyboard.press("Enter");
@@ -133,10 +135,10 @@ async function main() {
       "Budget tab shows New item without ERP New expense button");
     check((await projModal.getByRole("button", { name: "New expense" }).count()) === 0,
       "Budget tab hides ERP New expense button");
-    await projModal.getByRole("button", { name: /^Project team/ }).click();
+    await projModal.getByRole("region", { name: "Project overview" }).getByRole("button", { name: /Team members/ }).click();
     const teamSheet = projModal.getByRole("region", { name: "Project team" });
     await teamSheet.waitFor({ state: "visible", timeout: 5000 });
-    check(await teamSheet.getByRole("heading", { name: /^Team/ }).isVisible(), "Team button opens Team in the Slide-Over Details Sheet");
+    check(await teamSheet.getByRole("heading", { name: /^Team/ }).isVisible(), "Team members row opens Team in the Slide-Over Details Sheet");
     await teamSheet.getByRole("button", { name: "Close details" }).click();
     await teamSheet.waitFor({ state: "hidden", timeout: 5000 });
     await projModal.getByRole("tab", { name: /^Scope/ }).click();

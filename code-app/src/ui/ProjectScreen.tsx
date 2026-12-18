@@ -2,7 +2,7 @@
  *  - Top tab bar: Plan | Spending | Log, plus a compact Team trigger (opens TeamTab in DetailsSheet).
  *  - Full-width workspace scroll area for each tab. */
 import { Button, Dropdown, Field, Menu, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
-import { Add16Regular, ChevronDown16Regular, ClipboardTask16Regular, Delete16Regular, Money16Regular, Note16Regular, Notepad16Regular, People16Regular, Person16Regular } from "@fluentui/react-icons";
+import { Add16Regular, ChevronDown16Regular, ClipboardTask16Regular, Delete16Regular, Money16Regular, Note16Regular, Notepad16Regular, People16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FEATURES } from "../config/features.ts";
 import { tempId } from "../data/store.ts";
@@ -101,8 +101,6 @@ export interface ProjectOverviewProps {
   ctx: Ctx;
   project: Project;
   programme: Programme;
-  gallery?: Gallery;
-  site?: Location;
   counts: ProjectTabCounts;
   onOpenPhase(pl: Programme["phases"][number]): void;
   onSelectTab(tab: ProjectTab): void;
@@ -117,18 +115,11 @@ export function ProjectOverviewStatusPill({ project }: { project: Project }) {
   return <span className={"gp-pill " + statusTone}>{statusLabel}</span>;
 }
 
-export function ProjectOverviewContent({ ctx, project, programme, gallery, site, counts, onOpenPhase, onSelectTab, onManageTeam, journeyFocusKey, onJourneyFocused }: ProjectOverviewProps) {
+export function ProjectOverviewContent({ ctx, project, programme, counts, onOpenPhase, onSelectTab, onManageTeam, journeyFocusKey, onJourneyFocused }: ProjectOverviewProps) {
   const members = useMemo(() => teamOf(ctx.data, project.id), [ctx.data, project.id]);
-  const typeLabel = (project.type !== undefined ? PROJECT_TYPE_LABEL[project.type] : undefined) ?? "Exhibition";
-  const locationLabel = [site?.name, gallery?.name].filter(Boolean).join(" · ") || "—";
   return (
     <>
       <OverviewJourney programme={programme} today={ctx.today} onOpenPhase={onOpenPhase} focusKey={journeyFocusKey} onFocused={onJourneyFocused} />
-
-      <dl className="gp-meta-grid">
-        <div><dt>Type</dt><dd>{typeLabel}</dd></div>
-        <div><dt>Location</dt><dd>{locationLabel}</dd></div>
-      </dl>
 
       <section className="gp-sec">
         <h3>Workspace</h3>
@@ -246,7 +237,7 @@ export function ProjectTabRail({ tab, counts, onSelect }: {
 }
 
 /** Main 2-column body for the centered Project Modal. */
-export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabChange, onManageTeam, onOpenOverview, onAddPhase, onNewWorkplan, onNewRaid, onNewExpense, onNewLine, onEditExpense, onEditLine }: {
+export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabChange, onOpenOverview, onAddPhase, onNewWorkplan, onNewRaid, onNewExpense, onNewLine, onEditExpense, onEditLine }: {
   ctx: Ctx;
   project: Project;
   programme: Programme;
@@ -254,7 +245,6 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
   item?: string;
   counts: ProjectTabCounts;
   onTabChange(t: ProjectTab): void;
-  onManageTeam(): void;
   onOpenOverview(): void;
   onAddPhase?(): void;
   onNewWorkplan?(defaultPhaseId?: string): void;
@@ -275,7 +265,6 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
   const [spendSearch, setSpendSearch] = useState("");
   const [spendYear, setSpendYear] = useState<number>();
   const [spendExpanded, setSpendExpanded] = useState<Set<string>>(() => new Set());
-  const team = useMemo(() => teamOf(data, project.id), [data, project.id]);
   const activeTab: ProjectTab = (FEATURES.spending && tab === "spending") || tab === "raid" ? tab : "plan";
 
   useEffect(() => {
@@ -297,25 +286,6 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
           <div className="gp-pm-tab-actions">
             <Button size="small" appearance="subtle" className="gp-pm-overview-btn" aria-label="Project overview" onClick={onOpenOverview}>
               Overview
-            </Button>
-            <Button
-              size="small"
-              appearance="subtle"
-              className="gp-pm-team-btn"
-              aria-label={`Project team (${team.length})`}
-              onClick={onManageTeam}
-            >
-              {team.length > 0 ? (
-                <span className="gp-pm-team-stack" aria-hidden="true">
-                  {team.slice(0, 3).map((m) => (
-                    <UserAvatar key={m.id} name={m.name} users={ctx.users} size={16} />
-                  ))}
-                </span>
-              ) : (
-                <Person16Regular aria-hidden="true" />
-              )}
-              <span>Team</span>
-              <span className="gp-tabcount">{team.length}</span>
             </Button>
           </div>
         </div>

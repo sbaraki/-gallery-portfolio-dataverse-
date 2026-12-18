@@ -3168,21 +3168,6 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 @media (max-width: 1279px) {
   .gp-pm-overview-btn.fui-Button { display: inline-flex; }
 }
-@media (max-width: 640px) {
-  .gp-pm-tab-actions .gp-pm-team-btn { display: none; }
-}
-.gp-pm-team-btn.fui-Button {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--gp-text2);
-  font-size: 12px;
-  margin-bottom: 4px;
-}
-.gp-pm-team-btn.fui-Button:hover {
-  color: var(--gp-text);
-}
 .gp-pm-team-stack {
   display: inline-flex;
   align-items: center;

@@ -543,8 +543,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       ctx: guardedCtx,
       project,
       programme,
-      gallery,
-      site,
       counts: tabCounts,
       onOpenPhase: (pl) => guardNav(() => {
         setJourneyFocusKey(pl.phase.id);
@@ -608,13 +606,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
               setManagingTeam(false);
               setJourneyFocusKey(undefined);
               setOverviewOpen(true);
-            })}
-            onManageTeam={() => guardNav(() => {
-              if (open.type === "project" && open.inspect) onBackToProject?.();
-              setOverviewOpen(false);
-              setJourneyFocusKey(undefined);
-              setSheetForm(undefined);
-              setManagingTeam(true);
             })}
             onAddPhase={() => guardNav(() => { setManagingTeam(false); setSheetForm("new-phase"); })}
             onNewWorkplan={(defaultPhaseId) => guardNav(() => { setManagingTeam(false); setSheetForm({ type: "new-workplan", defaultPhaseId }); })}
