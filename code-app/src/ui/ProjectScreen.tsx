@@ -2,7 +2,7 @@
  *  - Top tab bar: Plan | Spending | Log, plus a compact Team trigger (opens TeamTab in DetailsSheet).
  *  - Full-width workspace scroll area for each tab. */
 import { Button, Dropdown, Field, Menu, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
-import { Add16Regular, ChevronDown16Regular, ClipboardTask16Regular, Delete16Regular, Folder16Regular, Money16Regular, Note16Regular, Notepad16Regular, Open12Regular, People16Regular } from "@fluentui/react-icons";
+import { Add16Regular, ChevronDown16Regular, Delete16Regular, Folder16Regular, Note16Regular, Open12Regular, People16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FEATURES } from "../config/features.ts";
 import { tempId } from "../data/store.ts";
@@ -115,7 +115,7 @@ export function ProjectOverviewStatusPill({ project }: { project: Project }) {
   return <span className={"gp-pill " + statusTone}>{statusLabel}</span>;
 }
 
-export function ProjectOverviewContent({ ctx, project, programme, counts, onOpenPhase, onSelectTab, onManageTeam, journeyFocusKey, onJourneyFocused }: ProjectOverviewProps) {
+export function ProjectOverviewContent({ ctx, project, programme, onOpenPhase, onManageTeam, journeyFocusKey, onJourneyFocused }: ProjectOverviewProps) {
   const members = useMemo(() => teamOf(ctx.data, project.id), [ctx.data, project.id]);
   return (
     <>
@@ -124,29 +124,6 @@ export function ProjectOverviewContent({ ctx, project, programme, counts, onOpen
       <section className="gp-sec">
         <h3>Workspace</h3>
         <ul className="gp-overview-nav">
-          <li>
-            <button type="button" onClick={() => onSelectTab("plan")}>
-              <ClipboardTask16Regular className="gp-overview-nav-ic" aria-hidden="true" />
-              <span className="gp-overview-nav-label">Open scope</span>
-              <span className="gp-tabcount">{counts.openScope}</span>
-            </button>
-          </li>
-          <li>
-            <button type="button" onClick={() => onSelectTab("raid")}>
-              <Notepad16Regular className="gp-overview-nav-ic" aria-hidden="true" />
-              <span className="gp-overview-nav-label">Open log items</span>
-              <span className={"gp-tabcount" + (counts.raidAlerts > 0 ? " is-bad" : "")}>{counts.openRaid}</span>
-            </button>
-          </li>
-          {FEATURES.spending && (
-            <li>
-              <button type="button" onClick={() => onSelectTab("spending")}>
-                <Money16Regular className="gp-overview-nav-ic" aria-hidden="true" />
-                <span className="gp-overview-nav-label">Budget items</span>
-                <span className={"gp-tabcount" + (counts.waitingSpend > 0 ? " is-due" : "")}>{counts.spending}</span>
-              </button>
-            </li>
-          )}
           <li>
             <button type="button" onClick={onManageTeam}>
               <People16Regular className="gp-overview-nav-ic" aria-hidden="true" />
@@ -246,7 +223,7 @@ export function ProjectTabRail({ tab, counts, onSelect }: {
 }
 
 /** Main 2-column body for the centered Project Modal. */
-export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabChange, onOpenOverview, onAddPhase, onNewWorkplan, onNewRaid, onNewExpense, onNewLine, onEditExpense, onEditLine }: {
+export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabChange, overviewOpen, onToggleOverview, onAddPhase, onNewWorkplan, onNewRaid, onNewExpense, onNewLine, onEditExpense, onEditLine }: {
   ctx: Ctx;
   project: Project;
   programme: Programme;
@@ -254,7 +231,8 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
   item?: string;
   counts: ProjectTabCounts;
   onTabChange(t: ProjectTab): void;
-  onOpenOverview(): void;
+  overviewOpen: boolean;
+  onToggleOverview(): void;
   onAddPhase?(): void;
   onNewWorkplan?(defaultPhaseId?: string): void;
   onNewRaid(criterionId?: string): void;
@@ -293,7 +271,14 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
         <div className="gp-pm-tabs">
           <ProjectTabRail tab={activeTab} counts={counts} onSelect={onTabChange} />
           <div className="gp-pm-tab-actions">
-            <Button size="small" appearance="subtle" className="gp-pm-overview-btn" aria-label="Project overview" onClick={onOpenOverview}>
+            <Button
+              size="small"
+              appearance="subtle"
+              className="gp-pm-overview-btn"
+              aria-label="Project overview"
+              aria-pressed={overviewOpen}
+              onClick={onToggleOverview}
+            >
               Overview
             </Button>
           </div>

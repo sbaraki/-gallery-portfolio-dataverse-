@@ -492,7 +492,7 @@ export function ProjectModal({
 
 /** In-workspace Details Sheet: docked side-by-side on wide screens (>=1280px), or slide-over overlay on narrow screens & inside modals. */
 export function DetailsSheet({
-  crumb, overlayCrumb, title, subtitle, actions, onClose, recordKey, ariaLabel = "Details", children
+  crumb, overlayCrumb, title, subtitle, actions, onClose, closeLabel = "Close details", recordKey, ariaLabel = "Details", children
 }: {
   crumb?: ReactNode;
   overlayCrumb?: ReactNode;
@@ -500,17 +500,16 @@ export function DetailsSheet({
   subtitle?: ReactNode;
   actions?: ReactNode;
   onClose(): void;
+  closeLabel?: string;
   recordKey?: string;
   ariaLabel?: string;
   children: ReactNode;
 }) {
   const mode = useContext(SheetModeContext);
   const docked = mode === "docked";
-  const effectiveCrumb = docked
-    ? crumb
-    : (overlayCrumb && crumb
-        ? <>{overlayCrumb}<span className="gp-crumb-sep" aria-hidden="true">›</span>{crumb}</>
-        : (overlayCrumb ?? crumb));
+  const effectiveCrumb = overlayCrumb && crumb
+    ? <>{overlayCrumb}<span className="gp-crumb-sep" aria-hidden="true">›</span>{crumb}</>
+    : (overlayCrumb ?? crumb);
   const sheetRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null);
@@ -588,8 +587,8 @@ export function DetailsSheet({
               <div className="gp-inspector-crumb">{effectiveCrumb}</div>
               <div className="gp-modal-tools">
                 {actions}
-                <Tooltip content="Close details (Esc)" relationship="label">
-                  <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close details" onClick={close} />
+                <Tooltip content={`${closeLabel} (Esc)`} relationship="label">
+                  <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label={closeLabel} onClick={close} />
                 </Tooltip>
               </div>
             </div>

@@ -238,6 +238,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 
   const [managingTeam, setManagingTeam] = useState(false);
   const [overviewOpen, setOverviewOpen] = useState(false);
+  const [overviewCollapsed, setOverviewCollapsed] = useState(false);
   const [journeyFocusKey, setJourneyFocusKey] = useState<string>();
   useEffect(() => {
     setManagingTeam(open.type === "project" && open.tab === "team");
@@ -345,7 +346,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 
       const backCrumb = (
         <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={closeSheet}>
-          <ArrowLeft16Regular aria-hidden="true" /> {TAB_LABEL[activeTab]}
+          <ArrowLeft16Regular aria-hidden="true" /> Project overview
         </button>
       );
       const sheetCrumb = stageFound
@@ -380,6 +381,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           subtitle={subExists ? info.subtitle : undefined}
           actions={sheetActions}
           onClose={closeSheet}
+          closeLabel="Back to Project overview"
           recordKey={`project:${project.id}:sheet:${subInspect.type}:${subInspect.id}`}
           ariaLabel={subExists ? info.title : "Record details"}
         >
@@ -406,11 +408,12 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         <DetailsSheet
           overlayCrumb={
             <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={closeSheet}>
-              <ArrowLeft16Regular aria-hidden="true" /> {TAB_LABEL[activeTab]}
+              <ArrowLeft16Regular aria-hidden="true" /> Project overview
             </button>
           }
           title={formTitle}
           onClose={closeSheet}
+          closeLabel="Back to Project overview"
           recordKey={`project:${project.id}:sheet:${formKey}`}
           ariaLabel={formTitle}
         >
@@ -479,11 +482,12 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         <DetailsSheet
           overlayCrumb={
             <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={closeSheet}>
-              <ArrowLeft16Regular aria-hidden="true" /> {TAB_LABEL[activeTab]}
+              <ArrowLeft16Regular aria-hidden="true" /> Project overview
             </button>
           }
           title="Project team"
           onClose={closeSheet}
+          closeLabel="Back to Project overview"
           recordKey={`project:${project.id}:sheet:team`}
           ariaLabel="Project team"
         >
@@ -553,7 +557,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       journeyFocusKey,
       onJourneyFocused: () => setJourneyFocusKey(undefined)
     };
-    const defaultSheetNode = <ProjectOverviewSidebar {...overviewProps} />;
+    const defaultSheetNode = overviewCollapsed ? undefined : <ProjectOverviewSidebar {...overviewProps} />;
     if (overviewOpen && !sheetNode) {
       sheetNode = (
         <DetailsSheet
@@ -580,6 +584,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       setSheetForm(undefined);
       setManagingTeam(false);
       setJourneyFocusKey(undefined);
+      setOverviewCollapsed(false);
       setOverviewOpen(!window.matchMedia("(min-width: 1280px)").matches);
     });
 
@@ -607,7 +612,26 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
             item={open.type === "project" ? open.item : undefined}
             counts={tabCounts}
             onTabChange={selectTab}
-            onOpenOverview={openOverview}
+            overviewOpen={!overviewCollapsed}
+            onToggleOverview={() => guardNav(() => {
+              const isWide = window.matchMedia("(min-width: 1280px)").matches;
+              if (isWide) {
+                if (sheetNode) {
+                  if (open.type === "project" && open.inspect) onBackToProject?.();
+                  setSheetForm(undefined);
+                  setManagingTeam(false);
+                  setJourneyFocusKey(undefined);
+                  setOverviewCollapsed(false);
+                } else {
+                  setOverviewCollapsed((v) => !v);
+                }
+              } else {
+                setSheetForm(undefined);
+                setManagingTeam(false);
+                setJourneyFocusKey(undefined);
+                setOverviewOpen(true);
+              }
+            })}
             onAddPhase={() => guardNav(() => { setManagingTeam(false); setSheetForm("new-phase"); })}
             onNewWorkplan={(defaultPhaseId) => guardNav(() => { setManagingTeam(false); setSheetForm({ type: "new-workplan", defaultPhaseId }); })}
             onNewRaid={(criterionId) => guardNav(() => { setManagingTeam(false); setRaidCriterionId(typeof criterionId === "string" ? criterionId : undefined); setSheetForm("new-raid"); })}
