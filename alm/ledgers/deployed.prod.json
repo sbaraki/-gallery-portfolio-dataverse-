@@ -1659,6 +1659,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.1.25.0 True",
       "notes": ""
+    },
+    {
+      "date": "2026-12-18",
+      "solution": "dataversepmo",
+      "version": "1.1.26.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "904d683",
+      "package": "alm/out/dataversepmo_1_1_26_0_managed.zip",
+      "sha256": "d1570dcf01e8449b0b7701c525e94bd5d6fc97b8cea1ee210e3da8c50c15c156",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.1.26.0 True",
+      "notes": "My Work sidebar layout, DetailsSheet overflow, and mobile drawer fixes"
     }
   ]
 }
