@@ -3,7 +3,7 @@ import {
   Button, Dropdown, Option, Popover, PopoverSurface, PopoverTrigger, Spinner, Switch, Tooltip
 } from "@fluentui/react-components";
 import {
-  ArrowUndo16Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, Options16Regular
+  ArrowUndo16Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, DocumentPdf16Regular, Options16Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { myProjectIds } from "../domain/access.ts";
@@ -372,8 +372,9 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                 </details>
                 <div className="gp-viewpop-sec gp-viewpop-actions">
                   <Button
-                    appearance="subtle"
+                    appearance="secondary"
                     size="small"
+                    icon={<DocumentPdf16Regular />}
                     disabled={model.shown === 0}
                     onClick={() => { setViewOpen(false); setExportOpen(true); }}
                   >

@@ -1885,7 +1885,7 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 
 .gp-viewpop-legend .gp-legend { gap: 10px 16px; }
 .gp-viewpop-actions { padding-top: 10px; border-top: 1px solid var(--gp-line-soft); }
-.gp-viewpop-actions .fui-Button { justify-content: flex-start; width: 100%; }
+.gp-viewpop-actions .fui-Button { width: 100%; }
 
 /* Live Drag Cascade Preview Chip & Projected Run Overrun. */
 .gp-dragchip {
