@@ -153,42 +153,46 @@ export function MyWorkSidebar({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
     const dueLabel = item.dueLabel ?? item.status;
     return (
       <li key={item.key} className={"gp-mywork-item" + (item.overdue || item.stale ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
-        {item.checkoff && canToggleSub && (
-          <div className="gp-mywork-check">
-            <Checkbox
-              checked={checked}
-              aria-label={`Mark ${item.name} ${checked ? "open" : "complete"}`}
-              onChange={() => toggleSubtaskItem(item.checkoff!.subtaskId)}
-            />
+        <div className="gp-mywork-item-main">
+          {item.checkoff && canToggleSub && (
+            <div className="gp-mywork-check">
+              <Checkbox
+                checked={checked}
+                aria-label={`Mark ${item.name} ${checked ? "open" : "complete"}`}
+                onChange={() => toggleSubtaskItem(item.checkoff!.subtaskId)}
+              />
+            </div>
+          )}
+          <button type="button" className={"gp-mywork-row" + (item.checkoff && canToggleSub ? " has-check" : "")} onClick={() => setSheet({ kind: "inspect", item: insp })}>
+            <div className="gp-mywork-row-top">
+              <span className={"gp-mywork-name" + (checked ? " is-done" : "")}>{item.name}</span>
+              {item.amount !== undefined && <span className="gp-ad-itemamt">{money(item.amount)}</span>}
+            </div>
+            <div className="gp-ad-checkmeta">
+              <span className="gp-req-cat">{item.kindLabel}</span>
+              {item.waitLabel ? (
+                <span className={item.stale ? "gp-req-due is-late" : "gp-muted"}>{item.waitLabel}</span>
+              ) : dueLabel ? (
+                <span className={"gp-req-due" + (item.overdue ? " is-late" : dueLabel === "today" ? " gp-mywork-due is-soon" : "")}>
+                  {dueLabel}
+                </span>
+              ) : null}
+              {item.overBudget && <span className="gp-req-cat is-bad">Over budget</span>}
+              <span>{item.project}</span>
+              {item.partOf && <span>{item.partOf}</span>}
+            </div>
+          </button>
+        </div>
+        {(item.action || canCopyLink(insp.type)) && (
+          <div className={"gp-mywork-item-foot" + (item.checkoff && canToggleSub ? " has-check" : "")}>
+            {item.action ? (
+              <Button size="small" appearance="primary" onClick={() => openDecide(item)}>
+                {item.action.label}
+              </Button>
+            ) : <span />}
+            {canCopyLink(insp.type) && <ItemLink className="gp-item-link-row" ctx={ctx} target={insp} label={item.name} />}
           </div>
         )}
-        <button type="button" className={"gp-mywork-row" + (item.checkoff && canToggleSub ? " has-check" : "")} onClick={() => setSheet({ kind: "inspect", item: insp })}>
-          <div className="gp-mywork-row-top">
-            <span className={"gp-mywork-name" + (checked ? " is-done" : "")}>{item.name}</span>
-            {item.amount !== undefined && <span className="gp-ad-itemamt">{money(item.amount)}</span>}
-          </div>
-          <div className="gp-ad-checkmeta">
-            <span className="gp-req-cat">{item.kindLabel}</span>
-            {item.waitLabel ? (
-              <span className={item.stale ? "gp-req-due is-late" : "gp-muted"}>{item.waitLabel}</span>
-            ) : dueLabel ? (
-              <span className={"gp-req-due" + (item.overdue ? " is-late" : dueLabel === "today" ? " gp-mywork-due is-soon" : "")}>
-                {dueLabel}
-              </span>
-            ) : null}
-            {item.overBudget && <span className="gp-req-cat is-bad">Over budget</span>}
-            <span>{item.project}</span>
-            {item.partOf && <span>{item.partOf}</span>}
-          </div>
-        </button>
-        {item.action && (
-          <div className="gp-mywork-qacts gp-mywork-stream-acts">
-            <Button size="small" appearance="primary" onClick={() => openDecide(item)}>
-              {item.action.label}
-            </Button>
-          </div>
-        )}
-        {canCopyLink(insp.type) && <ItemLink className="gp-item-link-row" ctx={ctx} target={insp} label={item.name} />}
       </li>
     );
   };
@@ -334,16 +338,16 @@ export function MyWorkSidebar({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
     <>
       {dock ? (
         <aside className="gp-rail gp-mywork" aria-label="My work">
-          {head}
+          {!sheet && head}
           {stage}
           <SaveErrorBar ctx={ctx} />
           {foot}
         </aside>
       ) : (
-        <OverlayDrawer open position="end" className="gp-mywork-overlay" aria-label="My work"
+        <OverlayDrawer open position="end" size="full" className="gp-mywork-overlay" aria-label="My work"
           onOpenChange={(_, d) => { if (!d.open) closeRail(); }}>
           <div className="gp-mywork-drawer">
-            {head}
+            {!sheet && head}
             {stage}
             <SaveErrorBar ctx={ctx} />
             {foot}

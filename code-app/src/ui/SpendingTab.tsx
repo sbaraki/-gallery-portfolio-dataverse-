@@ -1003,7 +1003,7 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onSelect }: {
   const decided = st === "approved" || st === "returned";
   const stripTone = st === "approved" ? "is-passed" : st === "returned" ? "is-hold" : st === "witheo" ? "is-due-soon" : "is-current";
   const timingText = st === "witheo"
-    ? (days !== undefined ? `Waiting ${days}d` : "Pending")
+    ? (days !== undefined ? `Waiting ${days}d` : undefined)
     : st === "approved" && e.decisionDate
       ? fmtDay(e.decisionDate, true)
       : st === "returned" && e.decisionDate
