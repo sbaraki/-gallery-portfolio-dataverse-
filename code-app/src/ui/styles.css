@@ -3114,8 +3114,8 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   border-radius: 9px;
   font-size: 11px;
   font-weight: 600;
-  background: var(--gp-run-soft);
-  color: var(--gp-run-strong);
+  background: var(--gp-run);
+  color: var(--gp-on-solid);
 }
 
 .gp-pm-body {
