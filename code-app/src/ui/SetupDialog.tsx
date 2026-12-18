@@ -1,4 +1,4 @@
-/** Settings admin dialog: opened from the header gear — Sites & galleries, Key dates, and the
+/** Settings admin dialog: opened from the header gear — Sites & galleries, Key dates, Project archive, and the
  *  EO/PM email + notification settings the intake flow reads from muse_setting. A centred wide dialog on the
  *  design system's dialog ladder (`.gp-dialog.gp-dialog-wide`, 760px); Archive / Data health / System info
  *  lived on the retired Portfolio/Settings screens and are cut. */
@@ -7,12 +7,12 @@ import {
   Add16Regular, Add20Regular, Checkmark16Regular,
   Delete16Regular, Dismiss16Regular, Dismiss20Regular, Edit16Regular
 } from "@fluentui/react-icons";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useCallback, useMemo, useState } from "react";
 import { FEATURES } from "../config/features.ts";
 import { KEY_DATE_TYPE_LABEL, KeyDateType, keyDateKind } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { isFinished } from "../domain/list.ts";
-import { removeGallery, removeKeyDate, removeLocation, removeProject, restoreProject, saveGallery, saveKeyDate } from "../domain/setup.ts";
+import { keyDateImpact, removeGallery, removeKeyDate, removeLocation, removeProject, restoreProject, saveGallery, saveKeyDate } from "../domain/setup.ts";
 import { tempId } from "../data/store.ts";
 import type { Gallery, KeyDate, Location } from "../domain/types.ts";
 import { keyDateClass, SaveErrorBar } from "./bits.tsx";
@@ -32,7 +32,7 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
   const [tab, setTab] = useState<SettingsTab>("places");
   const [loc, setLoc] = useState<Location | "new">();
   const [confirm, setConfirm] = useState<Confirm>();
-  const [leaving, setLeaving] = useState(false);
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const archivedProjects = useMemo(
     () => data.projects.filter(isFinished).sort((a, b) => a.name.localeCompare(b.name)),
     [data.projects]
@@ -43,8 +43,12 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
   const pastKeyDates = keyDates.filter(isPast).reverse();
   const upcomingKeyDates = keyDates.filter((k) => !isPast(k));
 
-  // The shared draft guard: unsaved typing in any section asks before the dialog closes.
-  const close = () => (hasAnyDrafts() ? setLeaving(true) : onClose());
+  // The shared draft guard: unsaved typing in any section asks before the dialog closes or the tab changes.
+  const guard = useCallback((go: () => void) => {
+    if (hasAnyDrafts()) setLeaving(() => go);
+    else go();
+  }, []);
+  const close = () => guard(onClose);
 
   const askRemove = (title: string, out: ReturnType<typeof removeGallery>, label: string) => {
     if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
@@ -68,11 +72,11 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
         <div className="gp-settings-tabs">
           <div className="gp-settings-tabrow">
             <TabList className="gp-page-tabs" selectedValue={tab} aria-label="Settings sections"
-              onTabSelect={(_, d) => setTab(d.value as SettingsTab)}>
+              onTabSelect={(_, d) => guard(() => setTab(d.value as SettingsTab))}>
               <Tab value="places">Sites &amp; galleries</Tab>
               <Tab value="keydates">Key dates</Tab>
               <Tab value="archive">Project archive</Tab>
-              <Tab value="email">Configuration</Tab>
+              <Tab value="email">Notifications</Tab>
             </TabList>
           </div>
         </div>
@@ -115,7 +119,7 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
                       return (
                         <li key={p.id} className="gp-tpl-item">
                           <div className="gp-tpl-row">
-                            <div className="gp-tpl-toggle" style={{ cursor: "default" }}>
+                            <div className="gp-tpl-toggle">
                               <span className="gp-tpl-name">{p.name}</span>
                               {meta && <span className="gp-tpl-desc">{meta}</span>}
                             </div>
@@ -150,11 +154,16 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
 
             {tab === "email" && (
               <div className="gp-config-stack">
-                <section className="gp-panel gp-panel-flush" aria-label="Configuration">
+                <section className="gp-panel gp-panel-flush" aria-label="Notifications">
                   <div className="gp-cfg-rows">
                     {FEATURES.emailAutomation && <SpendingSettings ctx={ctx} />}
                     <NotificationSettings ctx={ctx} />
                   </div>
+                  {!FEATURES.emailAutomation && (
+                    <p className="gp-muted gp-small" style={{ padding: "10px 16px", margin: 0, borderTop: "1px solid var(--gp-line-soft)" }}>
+                      Email routing (approval recipients, notification toggle) appears here when email automation is enabled.
+                    </p>
+                  )}
                 </section>
               </div>
             )}
@@ -164,7 +173,7 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
         </DialogBody>
       </DialogSurface>
     </Dialog>
-    {leaving && <DiscardDialog onDiscard={onClose} onKeep={() => setLeaving(false)} />}
+    {leaving && <DiscardDialog onDiscard={() => { const go = leaving; setLeaving(null); go(); }} onKeep={() => setLeaving(null)} />}
     </>
   );
 }
@@ -222,7 +231,7 @@ function SitesGalleriesSheet({ ctx, admin, onNewSite, onEditSite, onDeleteSite, 
     return (
       <section className="gp-panel gp-empty-panel">
         <p className="gp-muted">No sites yet.</p>
-        {admin && <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={onNewSite}>Add site</Button>}
+        {admin && <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={onNewSite}>New site</Button>}
       </section>
     );
   }
@@ -312,7 +321,7 @@ function SitesGalleriesSheet({ ctx, admin, onNewSite, onEditSite, onDeleteSite, 
                                 </span>
                               </td>
                             </tr>
-                            {err && <tr className="gp-sheet-errrow"><td colSpan={4}>{err}</td></tr>}
+                            {err && <tr className="gp-sheet-errrow"><td colSpan={4} role="alert">{err}</td></tr>}
                           </Fragment>
                         );
                       }
@@ -368,7 +377,7 @@ function SitesGalleriesSheet({ ctx, admin, onNewSite, onEditSite, onDeleteSite, 
                             </span>
                           </td>
                         </tr>
-                        {err && <tr className="gp-sheet-errrow"><td colSpan={4}>{err}</td></tr>}
+                        {err && <tr className="gp-sheet-errrow"><td colSpan={4} role="alert">{err}</td></tr>}
                       </>
                     )}
                     {admin && !addingHere && (
@@ -405,7 +414,29 @@ function KeyDatesSheet({ ctx, admin, upcoming, past, when, onWhen, onRemove }: {
   const [focusCol, setFocusCol] = useState<"name" | "start" | "end">("name");
   const [err, setErr] = useState<string>();
   const [savedId, setSavedId] = useState<string>();
-  useInPlaceDraft(!!edit);
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  // Draft semantics match the sites sheet: only actual changes register, not an untouched open row.
+  const kdDirty = !!edit && (edit.item
+    ? edit.name !== edit.item.name
+      || edit.type !== (keyDateKind(edit.item.type) ?? KeyDateType.Holiday)
+      || edit.start !== (edit.item.start ?? "")
+      || edit.end !== (edit.item.end ?? "")
+    : !!(edit.name.trim() || edit.start || edit.end));
+  useInPlaceDraft(kdDirty);
+
+  // Show what this non-working day would push before saving — the same "consequences before commitment"
+  // the phase editor honours with its "Also moves" note.
+  const impacts = useMemo(
+    () => (edit ? keyDateImpact(ctx.data, edit, ctx.today) : []),
+    [edit, ctx.data, ctx.today]
+  );
+
+  // Switching Upcoming/Past with unsaved typing asks first, same as switching tabs or closing.
+  const guardSegment = (w: "upcoming" | "past") => {
+    const go = () => { setEdit(undefined); setErr(undefined); onWhen(w); };
+    if (hasAnyDrafts()) setLeaving(() => go);
+    else go();
+  };
 
   const openEdit = (k?: KeyDate, col: "name" | "start" | "end" = "name") => {
     setFocusCol(col);
@@ -448,7 +479,7 @@ function KeyDatesSheet({ ctx, admin, upcoming, past, when, onWhen, onRemove }: {
         </td>
         <td className="gp-col-kd-type">
           <Dropdown size="small" className="gp-sheet-cellselect" aria-label="Type"
-            value={KEY_DATE_TYPE_LABEL[d.type] ?? "Key date"} selectedOptions={[String(d.type)]}
+            value={KEY_DATE_TYPE_LABEL[d.type] ?? "Special event"} selectedOptions={[String(d.type)]}
             onOptionSelect={(_, x) => x.optionValue && setEdit({ ...d, type: Number(x.optionValue) })}>
             {Object.entries(KEY_DATE_TYPE_LABEL).map(([v, l]) => <Option key={v} value={v}>{l}</Option>)}
           </Dropdown>
@@ -468,7 +499,19 @@ function KeyDatesSheet({ ctx, admin, upcoming, past, when, onWhen, onRemove }: {
           </span>
         </td>
       </tr>
-      {err && <tr className="gp-sheet-errrow"><td colSpan={5}>{err}</td></tr>}
+      {impacts.length > 0 && (
+        <tr className="gp-sheet-impactrow">
+          <td colSpan={5}>
+            <span className="gp-sheet-impact-label">Also moves:</span>
+            {impacts.map((im, i) => (
+              <span key={i} className="gp-sheet-impact-item">
+                {im.projectName} · {im.phaseName} {im.field === "gate" ? "gate" : im.field} {fmtDay(im.from, true)} → {fmtDay(im.to, true)}
+              </span>
+            ))}
+          </td>
+        </tr>
+      )}
+      {err && <tr className="gp-sheet-errrow"><td colSpan={5} role="alert">{err}</td></tr>}
     </>
   );
 
@@ -476,10 +519,10 @@ function KeyDatesSheet({ ctx, admin, upcoming, past, when, onWhen, onRemove }: {
     <>
       <div className="gp-port-toolbar">
         <div className="gp-seg" role="group" aria-label="Key dates filter">
-          <button type="button" className="gp-seg-btn" aria-pressed={when === "upcoming"} onClick={() => { setEdit(undefined); onWhen("upcoming"); }}>
+          <button type="button" className="gp-seg-btn" aria-pressed={when === "upcoming"} onClick={() => guardSegment("upcoming")}>
             Upcoming <span className="gp-count">{upcoming.length}</span>
           </button>
-          <button type="button" className="gp-seg-btn" aria-pressed={when === "past"} onClick={() => { setEdit(undefined); onWhen("past"); }}>
+          <button type="button" className="gp-seg-btn" aria-pressed={when === "past"} onClick={() => guardSegment("past")}>
             Past <span className="gp-count">{past.length}</span>
           </button>
         </div>
@@ -513,7 +556,7 @@ function KeyDatesSheet({ ctx, admin, upcoming, past, when, onWhen, onRemove }: {
                       ) : <span className="gp-sc-strong">{k.name}</span>}
                     </td>
                     <td className="gp-col-kd-type">
-                      <span className={"gp-kd-chip " + keyDateClass(k.type)}>{KEY_DATE_TYPE_LABEL[keyDateKind(k.type) ?? 0] ?? "Key date"}</span>
+                      <span className={"gp-kd-chip " + keyDateClass(k.type)}>{KEY_DATE_TYPE_LABEL[keyDateKind(k.type) ?? 0] ?? "Special event"}</span>
                     </td>
                     <td className="gp-col-kd-date">
                       {admin ? (
@@ -551,6 +594,7 @@ function KeyDatesSheet({ ctx, admin, upcoming, past, when, onWhen, onRemove }: {
           </table>
         </div>
       </div>
+      {leaving && <DiscardDialog onDiscard={() => { const go = leaving; setLeaving(null); go(); }} onKeep={() => setLeaving(null)} />}
     </>
   );
 }

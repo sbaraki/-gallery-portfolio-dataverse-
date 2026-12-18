@@ -1,4 +1,4 @@
-/** Settings dialog → Email & notifications → spending approval recipients:
+/** Settings dialog → Notifications → spending approval recipients:
  *  Expenditure Officer (EO) and intake notice recipient (read by the intake flow from muse_setting). */
 import { Button, Combobox, Field, Input, Option } from "@fluentui/react-components";
 import { useEffect, useMemo, useState } from "react";

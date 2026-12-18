@@ -17,11 +17,12 @@
  * - Dates of an existing phase change through the reschedule rule (stageGate.ts), which pushes later phases.
  * - Nothing is invented: a new gate starts with no Scope items; they are added on the Plan tab (domain/components.ts).
  */
-import { CommentTarget, ExpenseStatus, GateStatus, KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
-import { addMonths, addWorkdays, fmtDay, isISODay, isWorkday, maxDay, nextWorkday, type NonWorkingDays } from "./dates.ts";
-import { boundaryOf, byPhaseOrder, gateName, type Changes, type NewRecord, type Outcome, type Patch, type Removal } from "./stageGate.ts";
+import { CommentTarget, ExpenseStatus, GateStatus, KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RecordStatus, isNonWorkingKeyDate, isStartedStatus } from "./choices.ts";
+import { addMonths, addWorkdays, buildNonWorkingSet, fmtDay, isISODay, isWorkday, maxDay, nextWorkday, type NonWorkingDays } from "./dates.ts";
+import { boundaryOf, byPhaseOrder, gateName, indexPortfolio, planProject, type Changes, type NewRecord, type Outcome, type Patch, type Removal } from "./stageGate.ts";
 import type { Gallery, Gate, ISODay, KeyDate, Location, Phase, Portfolio, Project } from "./types.ts";
 import { checkCode, cleanCode } from "./project.ts";
+import { isFinished } from "./list.ts";
 
 /* ------------------------------------------------------------ assignments */
 
@@ -544,6 +545,76 @@ export function saveKeyDate(kd: KeyDate | undefined, input: { name: string; type
 
 export function removeKeyDate(kd: KeyDate): Outcome {
   return ok([], [], [`${kd.name} deleted.`], [{ collection: "keyDates", id: kd.id }]);
+}
+
+/* ------------------------------------------------- key-date schedule impact */
+
+/** One schedule consequence of adding or changing a non-working day: a phase or gate whose forecast moves. */
+export interface KeyDateImpact {
+  projectName: string;
+  phaseName: string;
+  /** What moves: the phase's forecast start, its forecast end, or its gate's forecast date. */
+  field: "start" | "end" | "gate";
+  from: ISODay;
+  to: ISODay;
+}
+
+/**
+ * What a non-working day key date would do to active projects' forecasts, shown before saving.
+ * Runs the stage-gate forecast twice — once with the current key dates, once with the draft applied —
+ * and reports every phase start, phase end, and gate date that moves. Special events don't touch the
+ * working-day calendar, so they return no impact. Pure; the UI renders the list as an "Also moves" note.
+ */
+export function keyDateImpact(
+  data: Pick<Portfolio, "projects" | "phases" | "gates" | "gateCriteria" | "gateDecisions" | "keyDates"> & Partial<Pick<Portfolio, "milestones">>,
+  draft: { item?: KeyDate; type: number; start: string; end: string },
+  today: ISODay
+): KeyDateImpact[] {
+  // Only non-working days shift schedules; a special event is a mark on the calendar, not a closure.
+  if (!isNonWorkingKeyDate({ type: draft.type }) || !isISODay(draft.start)) return [];
+
+  const end = isISODay(draft.end) && draft.end >= draft.start ? draft.end : draft.start;
+  const draftKeyDate: KeyDate = {
+    id: draft.item?.id ?? "__draft__",
+    name: draft.item?.name ?? "",
+    type: draft.type,
+    start: draft.start,
+    end: end !== draft.start ? end : undefined
+  };
+
+  // What-if key dates: the draft replaces the row being edited, or appends when new.
+  const whatIfKeyDates = draft.item
+    ? data.keyDates.map((k) => (k.id === draft.item!.id ? draftKeyDate : k))
+    : [...data.keyDates, draftKeyDate];
+
+  const current = buildNonWorkingSet(data.keyDates);
+  const whatIf = buildNonWorkingSet(whatIfKeyDates);
+  // No change to the working-day calendar means no schedule impact.
+  if (current.size === whatIf.size && [...current].every((d) => whatIf.has(d))) return [];
+
+  const ix = indexPortfolio(data);
+  const impacts: KeyDateImpact[] = [];
+
+  for (const project of data.projects) {
+    if (isFinished(project)) continue;
+    const before = planProject(project, ix, today, current);
+    const after = planProject(project, ix, today, whatIf);
+    for (let i = 0; i < before.phases.length; i++) {
+      const b = before.phases[i];
+      const a = after.phases[i];
+      if (!a) continue;
+      if (b.forecastStart && a.forecastStart && b.forecastStart !== a.forecastStart) {
+        impacts.push({ projectName: project.name, phaseName: b.phase.name, field: "start", from: b.forecastStart, to: a.forecastStart });
+      }
+      if (b.forecastEnd && a.forecastEnd && b.forecastEnd !== a.forecastEnd) {
+        impacts.push({ projectName: project.name, phaseName: b.phase.name, field: "end", from: b.forecastEnd, to: a.forecastEnd });
+      }
+      if (b.gateForecast && a.gateForecast && b.gateForecast !== a.gateForecast) {
+        impacts.push({ projectName: project.name, phaseName: b.phase.name, field: "gate", from: b.gateForecast, to: a.gateForecast });
+      }
+    }
+  }
+  return impacts;
 }
 
 function diff<T extends { id: string }>(collection: Patch["collection"], row: T, next: Partial<T>, label: string): Outcome {

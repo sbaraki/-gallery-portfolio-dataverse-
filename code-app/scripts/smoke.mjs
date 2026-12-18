@@ -309,10 +309,10 @@ async function main() {
     const settingsDlg = page.getByRole("dialog", { name: "Settings" });
     await settingsDlg.waitFor({ state: "visible", timeout: 10000 });
     check(await page.locator('.gp-tl[role="grid"]').isVisible(), "Roadmap stays live behind the Settings dialog");
-    for (const tab of ["Sites & galleries", "Key dates", "Project archive", "Configuration"]) {
+    for (const tab of ["Sites & galleries", "Key dates", "Project archive", "Notifications"]) {
       check(await settingsDlg.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `Settings dialog: ${tab} tab`);
     }
-    await settingsDlg.getByRole("tab", { name: /^Configuration/ }).click();
+    await settingsDlg.getByRole("tab", { name: /^Notifications/ }).click();
     check(await settingsDlg.getByText("App link", { exact: false }).first().isVisible().catch(() => false), "Settings dialog: App link renders");
     check((await settingsDlg.getByText("Expenditure Officer", { exact: false }).count()) === 0, "Settings dialog: Spending EO setting hidden while parked");
     check((await settingsDlg.getByText("Email notifications", { exact: false }).count()) === 0, "Settings dialog: Email notifications toggle hidden while parked");

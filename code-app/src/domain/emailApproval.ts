@@ -32,7 +32,7 @@ export const SETTING = {
 export const settingOf = (settings: Setting[], key: string) => settings.find((s) => s.name === key)?.value?.trim() || undefined;
 
 /** Automatic in-app email notifications (assignment notices & spending decision emails) are OFF by default
- *  until a Customizer explicitly turns them on in Settings -> Configuration. */
+ *  until a Customizer explicitly turns them on in Settings -> Notifications. */
 export const emailNotificationsEnabled = (settings: Setting[]): boolean =>
   settingOf(settings, SETTING.emailEnabled) === "true";
 

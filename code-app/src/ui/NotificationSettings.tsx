@@ -1,4 +1,4 @@
-/** Settings → Configuration → Email notifications toggle (Customizer-only, off by default) & App link. */
+/** Settings → Notifications → Email notifications toggle (Customizer-only, off by default) & App link. */
 import { Button, Field, Input, Switch } from "@fluentui/react-components";
 import { useEffect, useState } from "react";
 import { FEATURES } from "../config/features.ts";
@@ -53,6 +53,9 @@ export function NotificationSettings({ ctx }: { ctx: Ctx }) {
       <div className="gp-cfg-row">
         <div className="gp-cfg-info">
           <div className="gp-cfg-label">App link</div>
+          <div className="gp-muted gp-small">
+            Used in notification emails to link back to this app. Paste the URL the app opens at.
+          </div>
         </div>
         <div className="gp-cfg-control">
           {!customizer ? (

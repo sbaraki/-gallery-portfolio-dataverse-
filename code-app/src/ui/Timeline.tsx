@@ -521,7 +521,7 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
               </div>
             ))}
             {model.keyDates.map((m) => {
-              const label = `${m.keyDate.name} · ${KEY_DATE_TYPE_LABEL[keyDateKind(m.keyDate.type) ?? 0] ?? "Key date"} · ${m.end > m.start ? fmtRange(m.start, m.end) : fmtDay(m.start)}`;
+              const label = `${m.keyDate.name} · ${KEY_DATE_TYPE_LABEL[keyDateKind(m.keyDate.type) ?? 0] ?? "Special event"} · ${m.end > m.start ? fmtRange(m.start, m.end) : fmtDay(m.start)}`;
               // Focusable and labelled, not hover-only: the keyboard reaches what the pointer is told.
               return (
                 <Tooltip key={m.keyDate.id} content={label} relationship="inaccessible" positioning="below">

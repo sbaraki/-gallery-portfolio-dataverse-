@@ -30,9 +30,9 @@ export const PHASE_ORDER: number[] = [
 ];
 
 /** The two user-facing key-date categories. Closure (100000000) and Other (100000003) are retired, not renumbered:
- *  Closure reads as Non-working day (100000001) and Other reads as Key date (100000002). */
+ *  Closure reads as Non-working day (100000001) and Other reads as Special event (100000002). */
 export const KEY_DATE_TYPE_LABEL: Record<number, string> = {
-  [KeyDateType.Holiday]: "Non-working day", [KeyDateType.SpecialEvent]: "Key date"
+  [KeyDateType.Holiday]: "Non-working day", [KeyDateType.SpecialEvent]: "Special event"
 };
 export const keyDateKind = (type: number | undefined): number | undefined => {
   if (type === undefined) return undefined;

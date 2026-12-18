@@ -26,7 +26,7 @@ export function LegendContent() {
       ]} />
       <LegendGroup label="Key dates" items={[
         [<i className="gp-key-kd is-holiday" />, "Non-working day"],
-        [<i className="gp-key-kd is-event" />, "Key date"]
+        [<i className="gp-key-kd is-event" />, "Special event"]
       ]} />
     </div>
   );

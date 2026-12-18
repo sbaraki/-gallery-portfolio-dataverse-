@@ -68,7 +68,7 @@ test("every value has a label the app can show", () => {
 });
 
 test("retired values stay readable, and the app's narrower working sets stay inside the model", () => {
-  // The key-date kinds offered normalize Closure -> Non-working day (100000001) and Other -> Key date (100000002).
+  // The key-date kinds offered normalize Closure -> Non-working day (100000001) and Other -> Special event (100000002).
   assert.deepEqual(Object.keys(KEY_DATE_TYPE_LABEL).map(Number).sort(), [100000001, 100000002]);
   assert.equal(keyDateKind(KeyDateType.Closure), KeyDateType.Holiday);
   assert.equal(keyDateKind(KeyDateType.Holiday), KeyDateType.Holiday);

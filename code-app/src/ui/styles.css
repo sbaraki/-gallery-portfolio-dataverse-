@@ -938,14 +938,15 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 .gp-dialog.gp-settings-dialog .gp-sheet-setup, .gp-dialog.gp-settings-dialog .gp-sheet-kd { min-width: 0; }
 .gp-dialog.gp-settings-dialog .gp-config-stack { max-width: none; }
 .gp-dialog.gp-settings-dialog .gp-cfg-row { grid-template-columns: minmax(160px, 200px) minmax(0, 1fr); gap: 8px 16px; }
+/* The settings dialog is low-density with ample row width: row actions stay visible at rest rather than
+   materializing under the cursor on hover. Dense spreadsheets keep the hover-reveal. */
+.gp-dialog.gp-settings-dialog .gp-team-hoveract,
+.gp-dialog.gp-settings-dialog .gp-tpl-acts { opacity: 1; }
 
 /* Gate settings close the plan group: who decides, then whether gates start with the standard criteria. */
 
 .gp-btn-danger.fui-Button { background: var(--gp-bad); color: var(--gp-on-solid); border-color: transparent; }
 .gp-btn-danger.fui-Button:hover { background: var(--gp-bad); color: var(--gp-on-solid); filter: brightness(.92); }
-
-/* Site colours from the museum palette: 24px targets, the chosen one ringed in ink. Gold is 2:1 on white, so every
-   swatch carries a hairline edge. */
 
 /* ----------------------------------------------------------- setup: plan */
 .gp-plan-warn { margin: 10px 12px 0; }
@@ -1785,40 +1786,14 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 .gp-tpl-list { list-style: none; margin: 0; padding: 0; }
 .gp-tpl-item { border-bottom: 1px solid var(--gp-line-soft); }
 .gp-tpl-item:last-child { border-bottom: 0; }
-.gp-tpl-item.is-expanded { background: var(--gp-canvas); }
 .gp-tpl-row { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 10px; min-height: 44px; box-sizing: border-box; transition: background-color 120ms; }
-.gp-tpl-item:not(.is-expanded) .gp-tpl-row:hover { background: var(--gp-hover); }
-.gp-tpl-toggle {
-  all: unset; box-sizing: border-box; cursor: pointer; flex: 1; min-width: 0;
-  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 4px 6px; border-radius: 6px;
-}
-.gp-tpl-toggle:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -1px; }
-.gp-tpl-chev { display: inline-flex; align-items: center; align-self: center; color: var(--gp-muted); flex: none; }
+.gp-tpl-row:hover { background: var(--gp-hover); }
+.gp-tpl-toggle { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 4px 6px; }
 .gp-tpl-name { font-size: 14px; font-weight: 600; color: var(--gp-text); }
-.gp-tpl-toggle:hover .gp-tpl-name { color: var(--gp-brand); }
 .gp-tpl-desc { font-size: 12.5px; color: var(--gp-muted); font-variant-numeric: tabular-nums; }
 .gp-tpl-acts { display: inline-flex; align-items: center; gap: 4px; flex: none; opacity: 0; transition: opacity 120ms; }
 .gp-tpl-row:hover .gp-tpl-acts, .gp-tpl-row:focus-within .gp-tpl-acts { opacity: 1; }
 @media (pointer: coarse) { .gp-tpl-acts { opacity: 1; } }
-.gp-tpl-phases {
-  list-style: none; margin: 0; padding: 8px 16px 14px 40px;
-  border-top: 1px solid var(--gp-line-soft); display: flex; flex-direction: column; gap: 10px;
-}
-.gp-tpl-phase { display: flex; flex-direction: column; gap: 4px; }
-.gp-tpl-phasehead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.gp-tpl-step {
-  width: 20px; height: 20px; border-radius: 999px; flex: none;
-  display: inline-flex; align-items: center; justify-content: center;
-  font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
-  background: var(--gp-subtle); color: var(--gp-text2);
-}
-.gp-tpl-phasename { font-size: 13px; font-weight: 600; color: var(--gp-text); }
-.gp-tpl-phasemeta { font-size: 12px; color: var(--gp-muted); font-variant-numeric: tabular-nums; }
-.gp-tpl-reqs {
-  list-style: none; margin: 0 0 0 28px; padding: 0 0 0 10px;
-  border-left: 2px solid var(--gp-line-soft); display: flex; flex-direction: column; gap: 3px;
-}
-.gp-tpl-reqs li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--gp-text2); }
 
 /* Fluent 2 sort icon alignment + razor-sharp numeric header alignment across every table. */
 
@@ -2655,14 +2630,14 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   padding: 7px 12px; margin-bottom: 8px;
   background: var(--gp-surface); border: 1px solid var(--gp-line-soft); border-radius: 6px;
-  box-shadow: var(--gp-shadow-card); font-size: 12.5px; color: var(--gp-text2); font-variant-numeric: tabular-nums;
+  font-size: 12.5px; color: var(--gp-text2); font-variant-numeric: tabular-nums;
 }
 .gp-sheet-summary-metrics { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-/* Full-width 1px hairline spreadsheet frame */
+/* Full-width 1px hairline spreadsheet frame — hairlines, not shadows, per the design system. */
 .gp-sheet-frame {
   background: var(--gp-surface); border: 1px solid var(--gp-line-soft); border-radius: var(--gp-radius-lg);
-  overflow: hidden; box-shadow: var(--gp-shadow-card);
+  overflow: hidden;
 }
 .gp-sheet-scroll { overflow-x: auto; max-height: calc(100vh - 250px); }
 .gp-sheet-table {
@@ -2745,6 +2720,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   border: 1px solid var(--gp-line); background: var(--gp-surface); color: var(--gp-text2);
 }
 .gp-cell-btn:hover { background: var(--gp-hover); color: var(--gp-text); }
+.gp-cell-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 .gp-cell-btn.is-ok { background: var(--gp-brand); border-color: var(--gp-brand); color: var(--gp-on-solid); }
 .gp-cell-btn.is-ok:hover { background: var(--colorBrandBackgroundHover, #115ea3); border-color: var(--colorBrandBackgroundHover, #115ea3); color: var(--gp-on-solid); }
 
@@ -2754,6 +2730,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   color: var(--gp-text2); cursor: pointer; padding: 0;
 }
 .gp-icon-link:hover { background: var(--gp-subtle); color: var(--gp-brand); }
+.gp-icon-link:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 
 .gp-spend-addrow { background: color-mix(in srgb, var(--gp-canvas) 82%, var(--gp-surface)); }
 
@@ -2764,12 +2741,14 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   transition: background-color 120ms;
 }
 .gp-inline-addbtn:hover { background: var(--gp-brand-soft); color: var(--gp-brand); }
+.gp-inline-addbtn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 
 .gp-addrow-btn {
   display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent;
   color: var(--gp-brand); font-size: 12px; font-weight: 500; cursor: pointer; padding: 2px 6px; margin-left: -6px; border-radius: 4px;
 }
 .gp-addrow-btn:hover { background: var(--gp-brand-soft); color: var(--gp-brand); }
+.gp-addrow-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 
 .gp-sheet-row.is-row-editing { background: color-mix(in srgb, var(--gp-brand) 4%, var(--gp-surface)); }
 .gp-sheet-row.is-row-editing td { padding-top: 3px; padding-bottom: 3px; }
@@ -2778,7 +2757,19 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 
 .gp-sheet-cellselect.fui-Dropdown { width: 100%; min-width: 0; height: 26px; min-height: 26px; }
 .gp-sheet-cellselect.fui-Dropdown .fui-Dropdown__button { min-height: 24px; padding: 0 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gp-sheet-errrow td { padding-top: 2px; padding-bottom: 4px; border-bottom: 1px solid var(--gp-line-soft); }
+.gp-sheet-errrow td {
+  padding-top: 2px; padding-bottom: 4px; border-bottom: 1px solid var(--gp-line-soft);
+  color: var(--gp-bad); font-size: 12px; font-weight: 500; line-height: 16px;
+}
+.gp-sheet-errrow td::before { content: "! "; font-weight: 700; }
+
+/* Schedule impact preview: what a non-working day pushes before it is saved. */
+.gp-sheet-impactrow td {
+  padding-top: 2px; padding-bottom: 4px; border-bottom: 1px solid var(--gp-line-soft);
+  font-size: 12px; line-height: 16px; color: var(--gp-text2);
+}
+.gp-sheet-impact-label { font-weight: 600; color: var(--gp-warn-strong); margin-right: 6px; }
+.gp-sheet-impact-item { display: inline-block; margin-right: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* Portfolio Team spreadsheet (By project & By person) */
 

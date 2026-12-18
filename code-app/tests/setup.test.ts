@@ -6,7 +6,7 @@ import { CommentTarget, GateStatus, KeyDateType, PhaseType, ProjectType, RecordS
 import { nextWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { indexPortfolio, planProject, type Changes, type Outcome } from "../src/domain/stageGate.ts";
 import {
-  addPhase, subPhaseOf, assignableNames, createProject, durationEnd, removeGallery,
+  addPhase, subPhaseOf, assignableNames, createProject, durationEnd, keyDateImpact, removeGallery,
   clearBaseline, hasBaseline, removeKeyDate, removeLocation, removePhase, removeProject, saveGallery, saveKeyDate, saveGateDetails, saveLocation, saveProjectDetails, setBaseline, parseLibraryUrl
 } from "../src/domain/setup.ts";
 import { addDeliverable, assignDeliverable } from "../src/domain/components.ts";
@@ -310,6 +310,39 @@ test("key dates: a named day or span of a known kind; a one-day span is a day", 
   assert.deepEqual(shortened.patches[0].prev, { end: kd.end });
   assert.equal(must(saveKeyDate(kd, { ...kd }, newId)).patches.length, 0);
   assert.deepEqual(must(removeKeyDate(kd)).removes, [{ collection: "keyDates", id: kd.id }]);
+});
+
+test("key date impact: a non-working day previews the forecasts it moves; special events and already-non-working days move nothing", () => {
+  // A special event is a calendar mark, not a closure: it never touches the working-day set.
+  assert.deepEqual(keyDateImpact(data, { type: KeyDateType.SpecialEvent, start: "2027-01-15", end: "" }, TODAY), []);
+
+  // A non-working day on a weekend changes nothing: the day is already non-working.
+  assert.deepEqual(keyDateImpact(data, { type: KeyDateType.Holiday, start: "2027-01-16", end: "" }, TODAY), []);
+
+  // A weekday closure on a planned forecast start pushes that start to the next working day.
+  // The Study gallery rotation project has its Implementation forecast start on 2026-11-19.
+  const startImpact = keyDateImpact(data, { type: KeyDateType.Holiday, start: "2026-11-19", end: "" }, TODAY);
+  assert.ok(startImpact.length > 0, "a closure on a forecast start moves it");
+  assert.ok(startImpact.some((i) => i.projectName === "Study gallery rotation" && i.field === "start"),
+    "the affected project and field are named");
+
+  // A weekday closure in the cascade window pushes forecast ends and gate dates.
+  const cascadeImpact = keyDateImpact(data, { type: KeyDateType.Holiday, start: "2027-01-28", end: "" }, TODAY);
+  assert.ok(cascadeImpact.length > 0, "a closure in the cascade window moves forecasts");
+  assert.ok(cascadeImpact.some((i) => i.field === "gate"), "gate forecasts are reported");
+
+  // A closure far outside every active phase window moves nothing.
+  assert.deepEqual(keyDateImpact(data, { type: KeyDateType.Holiday, start: "2030-06-03", end: "" }, TODAY), []);
+
+  // Editing an existing key date reports the delta between current and what-if calendars.
+  const rem = data.keyDates.find((k) => k.name === "Remembrance Day")!;
+  const moved = keyDateImpact(data, { item: rem, type: KeyDateType.Holiday, start: "2026-11-14", end: "" }, TODAY);
+  assert.ok(moved.length > 0, "moving an existing closure reports the forecast delta");
+  // Every impact names a real project and phase from the portfolio.
+  for (const i of moved) {
+    assert.ok(data.projects.some((p) => p.name === i.projectName), `project "${i.projectName}" exists`);
+    assert.ok(i.from !== i.to, "from and to differ");
+  }
 });
 
 test("gates are named in full: new gates say Gate N, and short labels read from storage become Gate N", async () => {
