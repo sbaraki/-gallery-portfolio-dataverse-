@@ -105,7 +105,7 @@ async function main() {
     check((await projModal.getByText("Exhibition journey", { exact: true }).count()) === 0, "Project overview introduces no new section language");
     check((await overview.locator(".gp-meta-grid").count()) === 0, "Project overview omits redundant Type and Location details");
     check((await projModal.locator(".gp-pm-team-btn").count()) === 0, "Project tab bar omits redundant Team button");
-    check((await projModal.locator(".gp-pm-head").getByRole("link", { name: "Open SharePoint Online" }).count()) === 0, "Project header omits SharePoint button");
+    check((await projModal.locator(".gp-pm-head").getByRole("link", { name: "Open SPO Document Library" }).count()) === 0, "Project header omits SharePoint button");
     const alignedHeaders = await projModal.evaluate(() => {
       const tabs = document.querySelector(".gp-pm-tabs");
       const head = document.querySelector(".gp-overview-sheet .gp-ds-head");

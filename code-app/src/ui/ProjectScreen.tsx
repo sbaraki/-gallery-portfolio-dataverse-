@@ -144,7 +144,7 @@ export function ProjectOverviewContent({ ctx, project, programme, onOpenPhase, o
             <li>
               <a href={project.libraryUrl} target="_blank" rel="noopener noreferrer">
                 <Folder16Regular className="gp-overview-nav-ic" aria-hidden="true" />
-                <span className="gp-overview-nav-label">Open SharePoint Online</span>
+                <span className="gp-overview-nav-label">Open SPO Document Library</span>
                 <Open12Regular className="gp-overview-nav-ic" aria-hidden="true" />
               </a>
             </li>
