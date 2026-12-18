@@ -119,6 +119,9 @@ Check "Environment audit log on (isauditenabled)" {
 }
 foreach ($t in $model.tables) {
   $logicalName = $t.schemaName   # NB: not $name — Check's $Name parameter would shadow it (case-insensitive)
+  # model.json may deliberately leave a table unaudited ("audit": false — presence pings, private personal
+  # tasks); ensure-security.ps1 enforces that same flag, so this check must respect it too.
+  if ($t.audit -eq $false) { Write-Host "SKIP  Audit on: $logicalName  (model.json audit: false)" -ForegroundColor DarkGray; continue }
   Check "Audit on: $logicalName" {
     $r = ApiGet "$API/EntityDefinitions(LogicalName='$logicalName')" | ConvertFrom-Json
     if (-not $r.IsAuditEnabled.Value) { throw "IsAuditEnabled is not true — run .\\scripts\\ensure-security.ps1" }
