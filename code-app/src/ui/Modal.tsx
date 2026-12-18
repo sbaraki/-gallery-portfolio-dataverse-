@@ -582,7 +582,7 @@ export function DetailsSheet({
       {!docked && <div className="gp-details-scrim" onClick={close} aria-hidden="true" />}
       <section ref={sheetRef} className={"gp-details-sheet" + (docked ? " is-docked" : "")} role="region" tabIndex={-1} aria-label={ariaLabel}>
         <header className="gp-ds-head">
-          {effectiveCrumb && (
+          {effectiveCrumb ? (
             <div className="gp-inspector-bar">
               <div className="gp-inspector-crumb">{effectiveCrumb}</div>
               <div className="gp-modal-tools">
@@ -592,25 +592,30 @@ export function DetailsSheet({
                 </Tooltip>
               </div>
             </div>
-          )}
-          {(title || subtitle || !effectiveCrumb) && (
+          ) : (
             <div className="gp-ds-hero">
               <div className="gp-ds-hero-row">
                 {title && <h3 className="gp-ds-title" tabIndex={-1}>{title}</h3>}
-                {!effectiveCrumb && (
-                  <div className="gp-modal-tools">
-                    {actions}
-                    <Tooltip content="Close details (Esc)" relationship="label">
-                      <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close details" onClick={close} />
-                    </Tooltip>
-                  </div>
-                )}
+                <div className="gp-modal-tools">
+                  {actions}
+                  <Tooltip content={`${closeLabel} (Esc)`} relationship="label">
+                    <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label={closeLabel} onClick={close} />
+                  </Tooltip>
+                </div>
               </div>
               {subtitle && <p className="gp-inspector-meta">{subtitle}</p>}
             </div>
           )}
         </header>
-        <div className="gp-ds-body" ref={bodyRef}>{children}</div>
+        <div className="gp-ds-body" ref={bodyRef}>
+          {effectiveCrumb && (title || subtitle) && (
+            <div className="gp-ds-hero gp-ds-hero-body">
+              {title && <h3 className="gp-ds-title" tabIndex={-1}>{title}</h3>}
+              {subtitle && <p className="gp-inspector-meta">{subtitle}</p>}
+            </div>
+          )}
+          {children}
+        </div>
       </section>
       {leaving && <DiscardDialog onDiscard={onClose} onKeep={() => setLeaving(false)} />}
     </>

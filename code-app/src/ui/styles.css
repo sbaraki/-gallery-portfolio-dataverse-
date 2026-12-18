@@ -3276,14 +3276,18 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-ds-head {
   flex: none;
   box-sizing: border-box;
+  height: 47px;
   min-height: 47px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 4px;
-  padding: 12px 20px;
+  padding: 0 20px;
   background: var(--gp-canvas);
   border-bottom: 1px solid var(--gp-line);
+}
+.gp-ds-hero-body {
+  margin-bottom: 12px;
 }
 .gp-ds-hero {
   display: flex;
