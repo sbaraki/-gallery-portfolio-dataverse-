@@ -239,6 +239,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
   const [managingTeam, setManagingTeam] = useState(false);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [overviewCollapsed, setOverviewCollapsed] = useState(false);
+  const [sheetOrigin, setSheetOrigin] = useState<"overview" | "tab">("tab");
   const [journeyFocusKey, setJourneyFocusKey] = useState<string>();
   useEffect(() => {
     setManagingTeam(open.type === "project" && open.tab === "team");
@@ -344,9 +345,10 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       const info = detailsTitle(subInspect, data, programmes);
       const { stageFound, stageList, stageIdx, prevStage, nextStage, openStage } = stageMeta(subInspect);
 
+      const backLabel = sheetOrigin === "overview" ? "Project overview" : TAB_LABEL[activeTab];
       const backCrumb = (
         <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={closeSheet}>
-          <ArrowLeft16Regular aria-hidden="true" /> Project overview
+          <ArrowLeft16Regular aria-hidden="true" /> {backLabel}
         </button>
       );
       const sheetCrumb = stageFound
@@ -381,7 +383,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           subtitle={subExists ? info.subtitle : undefined}
           actions={sheetActions}
           onClose={closeSheet}
-          closeLabel="Back to Project overview"
+          closeLabel={`Back to ${backLabel}`}
           recordKey={`project:${project.id}:sheet:${subInspect.type}:${subInspect.id}`}
           ariaLabel={subExists ? info.title : "Record details"}
         >
@@ -408,12 +410,12 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         <DetailsSheet
           overlayCrumb={
             <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={closeSheet}>
-              <ArrowLeft16Regular aria-hidden="true" /> Project overview
+              <ArrowLeft16Regular aria-hidden="true" /> {sheetOrigin === "overview" ? "Project overview" : TAB_LABEL[activeTab]}
             </button>
           }
           title={formTitle}
           onClose={closeSheet}
-          closeLabel="Back to Project overview"
+          closeLabel={`Back to ${sheetOrigin === "overview" ? "Project overview" : TAB_LABEL[activeTab]}`}
           recordKey={`project:${project.id}:sheet:${formKey}`}
           ariaLabel={formTitle}
         >
@@ -482,12 +484,12 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         <DetailsSheet
           overlayCrumb={
             <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={closeSheet}>
-              <ArrowLeft16Regular aria-hidden="true" /> Project overview
+              <ArrowLeft16Regular aria-hidden="true" /> {sheetOrigin === "overview" ? "Project overview" : TAB_LABEL[activeTab]}
             </button>
           }
           title="Project team"
           onClose={closeSheet}
-          closeLabel="Back to Project overview"
+          closeLabel={`Back to ${sheetOrigin === "overview" ? "Project overview" : TAB_LABEL[activeTab]}`}
           recordKey={`project:${project.id}:sheet:team`}
           ariaLabel="Project team"
         >
@@ -543,6 +545,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       programme,
       counts: tabCounts,
       onOpenPhase: (pl) => guardNav(() => {
+        setSheetOrigin("overview");
         setJourneyFocusKey(pl.phase.id);
         setManagingTeam(false);
         setSheetForm(undefined);
@@ -550,6 +553,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       }),
       onSelectTab: selectTab,
       onManageTeam: () => guardNav(() => {
+        setSheetOrigin("overview");
         setJourneyFocusKey(undefined);
         setSheetForm(undefined);
         setManagingTeam(true);
@@ -612,7 +616,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
             item={open.type === "project" ? open.item : undefined}
             counts={tabCounts}
             onTabChange={selectTab}
-            overviewOpen={!overviewCollapsed}
+            overviewOpen={!overviewCollapsed && !sheetNode}
             onToggleOverview={() => guardNav(() => {
               const isWide = window.matchMedia("(min-width: 1280px)").matches;
               if (isWide) {
@@ -632,13 +636,13 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
                 setOverviewOpen(true);
               }
             })}
-            onAddPhase={() => guardNav(() => { setManagingTeam(false); setSheetForm("new-phase"); })}
-            onNewWorkplan={(defaultPhaseId) => guardNav(() => { setManagingTeam(false); setSheetForm({ type: "new-workplan", defaultPhaseId }); })}
-            onNewRaid={(criterionId) => guardNav(() => { setManagingTeam(false); setRaidCriterionId(typeof criterionId === "string" ? criterionId : undefined); setSheetForm("new-raid"); })}
-            onNewExpense={() => guardNav(() => { setManagingTeam(false); setSheetForm("new-expense"); })}
-            onNewLine={() => guardNav(() => { setManagingTeam(false); setSheetForm("new-line"); })}
-            onEditExpense={(expense) => guardNav(() => { setManagingTeam(false); setSheetForm({ type: "edit-expense", expense }); })}
-            onEditLine={(edit) => guardNav(() => { setManagingTeam(false); setSheetForm({ type: "edit-line", expense: edit.expense, line: edit.line }); })}
+            onAddPhase={() => guardNav(() => { setSheetOrigin("tab"); setManagingTeam(false); setSheetForm("new-phase"); })}
+            onNewWorkplan={(defaultPhaseId) => guardNav(() => { setSheetOrigin("tab"); setManagingTeam(false); setSheetForm({ type: "new-workplan", defaultPhaseId }); })}
+            onNewRaid={(criterionId) => guardNav(() => { setSheetOrigin("tab"); setManagingTeam(false); setRaidCriterionId(typeof criterionId === "string" ? criterionId : undefined); setSheetForm("new-raid"); })}
+            onNewExpense={() => guardNav(() => { setSheetOrigin("tab"); setManagingTeam(false); setSheetForm("new-expense"); })}
+            onNewLine={() => guardNav(() => { setSheetOrigin("tab"); setManagingTeam(false); setSheetForm("new-line"); })}
+            onEditExpense={(expense) => guardNav(() => { setSheetOrigin("tab"); setManagingTeam(false); setSheetForm({ type: "edit-expense", expense }); })}
+            onEditLine={(edit) => guardNav(() => { setSheetOrigin("tab"); setManagingTeam(false); setSheetForm({ type: "edit-line", expense: edit.expense, line: edit.line }); })}
           />
         </ProjectModal>
         {discardDialog}

@@ -130,7 +130,7 @@ async function main() {
     const wpSheet = projModal.locator(".gp-details-sheet");
     await wpSheet.waitFor({ state: "visible", timeout: 5000 });
     check(await wpSheet.getByRole("heading", { name: /Subtasks/i }).isVisible(), "Scope deliverable opens in the shared Slide-Over Details Sheet with Subtasks");
-    await wpSheet.getByRole("button", { name: "Back to Project overview" }).click();
+    await wpSheet.getByRole("button", { name: /^Back to / }).click();
     await wpSheet.waitFor({ state: "hidden", timeout: 5000 });
     check(await projModal.getByRole("region", { name: "Project overview" }).isVisible(),
       "Closing Details Sheet restores the docked Project overview");
@@ -161,7 +161,7 @@ async function main() {
     const raidSheet = projModal.locator(".gp-details-sheet");
     await raidSheet.waitFor({ state: "visible", timeout: 10000 });
     check(await raidSheet.isVisible(), "RAID record opens in the Slide-Over Details Sheet inside the Project Modal");
-    await raidSheet.getByRole("button", { name: "Back to Project overview" }).click();
+    await raidSheet.getByRole("button", { name: /^Back to / }).click();
     await raidSheet.waitFor({ state: "hidden", timeout: 5000 });
     check(await projModal.isVisible(), "Closing Details Sheet leaves the 2-column Project Modal open");
 

@@ -3276,7 +3276,6 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-ds-head {
   flex: none;
   box-sizing: border-box;
-  height: 47px;
   min-height: 47px;
   display: flex;
   flex-direction: column;
@@ -3285,6 +3284,9 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   padding: 0 20px;
   background: var(--gp-canvas);
   border-bottom: 1px solid var(--gp-line);
+}
+.gp-ds-head:has(.gp-inspector-bar) {
+  height: 47px;
 }
 .gp-ds-hero-body {
   margin-bottom: 12px;
