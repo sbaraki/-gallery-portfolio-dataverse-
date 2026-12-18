@@ -22,7 +22,7 @@ import { SetupDialog } from "./SetupDialog.tsx";
 import { NewProjectForm } from "./setupForms.tsx";
 import { routeFromParams, sanitizeRoute, useRoute, withoutInspector, withOpen, type Open, type Route } from "./route.ts";
 import { notifyAssignees } from "./notify.ts";
-import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
+import { isFiltered } from "../domain/roadmap.ts";
 import { useSharedFilter } from "./Filters.tsx";
 
 /** Docked right-side inspector and My Work rail host; the Roadmap stays live beside the rail. */
@@ -100,7 +100,7 @@ export function App({ source }: { source: Source }) {
   const [pendingRoute, setPendingRoute] = useState<Route>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editingDates, setEditingDates] = useState(false);
-  // Centered modals for projects, sub-records, and Assigned to Me; the Roadmap stays full-width behind them.
+  // Record overlays (project workspace, inspectors) cover the body; the My Work rail docks beside the Roadmap.
   const railRecord: RailRecord | undefined = route.select;
   const [fromMyWork, setFromMyWork] = useState(false);
   const routeWork = !!route.work;
@@ -299,12 +299,6 @@ export function App({ source }: { source: Source }) {
     if (!res.ok && res.message) toast(`Couldn't refresh: ${res.message}`, "warning");
   }, [store, toast]);
 
-  const shownProjectIds = useMemo(() => {
-    if (!store.data) return undefined;
-    const list = isFiltered(filter) ? filterPortfolio(store.data, filter, { me: effectiveMe, today }).projects : store.data.projects;
-    return new Set(list.map((p) => p.id));
-  }, [store.data, filter, effectiveMe, today]);
-
   const openSettings = useCallback(() => { if (role === "customizer") setSettingsOpen(true); }, [role]);
   const effectiveUser = canPreview && previewMode === "viewer" ? effectiveMe.name : user;
   const ctx: Ctx | undefined = useMemo(() => store.data && {
@@ -461,8 +455,13 @@ export function App({ source }: { source: Source }) {
       {header}
       <Toaster toasterId={toasterId} position="bottom-end" />
       <main className="gp-body">
-        <RoadmapScreen ctx={ctx} route={route} active
-          railOpen={!!overlayRecord} workOpen={workOpen} onToggleWork={toggleWork} editingDates={editingDates} />
+        <div className="gp-body-row">
+          <RoadmapScreen ctx={ctx} route={route} active
+            railOpen={!!overlayRecord} workOpen={workOpen} onToggleWork={toggleWork} editingDates={editingDates} />
+          {workOpen && !overlayRecord && (
+            <MyWorkSidebar ctx={ctx} onClose={() => toggleWork(false)} />
+          )}
+        </div>
         {overlayRecord && (
           <ErrorBoundary scope="modal" resetKey={`${overlayRecord.type}:${overlayRecord.id}`} recoverLabel="Back to Roadmap"
             onRecover={closeModal}>
@@ -472,9 +471,6 @@ export function App({ source }: { source: Source }) {
           </ErrorBoundary>
         )}
       </main>
-      {workOpen && !overlayRecord && (
-        <MyWorkSidebar ctx={ctx} projectIds={shownProjectIds} onClose={() => toggleWork(false)} />
-      )}
       {creating && (
         <NewProjectForm ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
           onCreated={(id) => { setCreating(undefined); if (id) open({ type: "project", id: store.resolveId(id), tab: "plan" }); }} />

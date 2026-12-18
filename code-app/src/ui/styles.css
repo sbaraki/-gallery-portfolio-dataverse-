@@ -5535,3 +5535,13 @@ a.gp-wp-spo-link:focus-visible {
   width: 96px;
   flex: 0 0 96px;
 }
+
+/* My work rail: the "Waiting On Me" stream (docs/my-work-stream/README.md) — docked beside the Roadmap on wide
+   screens, a full-screen sheet on narrow. Reuses the gp-rail / gp-mywork primitives. */
+.gp-body-row { flex: 1; min-height: 0; display: flex; }
+.gp-body-row > * { min-width: 0; }
+.gp-mywork-title:focus { outline: none; }
+.gp-mywork-body { padding: 0; }
+.gp-mywork-stream-acts { min-width: 0; padding: 8px 12px 8px 0; align-items: center; }
+.gp-mywork-overlay.fui-OverlayDrawer { width: 100vw; max-width: 100vw; }
+.gp-mywork-drawer { display: flex; flex-direction: column; height: 100%; min-height: 0; }

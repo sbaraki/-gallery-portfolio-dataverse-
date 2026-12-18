@@ -22,7 +22,7 @@ import { scrollBehavior } from "./keys.ts";
 import { inspectorOfRoute, type Route } from "./route.ts";
 import { Filters, useWide } from "./Filters.tsx";
 import { LegendContent } from "./Legend.tsx";
-import { useAdminQueue, useMyAssignments } from "./MyWorkSidebar.tsx";
+import { useMyStream } from "./MyWorkSidebar.tsx";
 import { Timeline, type DragPreview, type Selection, type TimelineEdit } from "./Timeline.tsx";
 
 export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggleWork, editingDates = false }: {
@@ -48,7 +48,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const wide = useWide();
   const canEdit = ctx.can("customizer");
   const toggleWork = onToggleWork;
-  const myWork = useMyAssignments(ctx);
+  const myStream = useMyStream(ctx);
   // Key dates (holidays, events) on the chart: shown unless the viewer hides them, remembered per browser.
   const [showKeyDates, setShowKeyDates] = useState(initialKeyDates);
   const toggleKeyDates = () => setShowKeyDates((s) => { rememberKeyDates(!s); return !s; });
@@ -161,8 +161,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
     const shown = new Set(filterPortfolio(data, filter, { me: ctx.me, today }).projects.map((p) => p.id));
     return model.programmes.filter((p) => shown.has(p.project.id));
   }, [model, filter, data, ctx.me, today]);
-  const shownProjectIds = useMemo(() => new Set(shownProgrammes.map((p) => p.project.id)), [shownProgrammes]);
-  const adminQueue = useAdminQueue(ctx, shownProjectIds);
   const agenda = useMemo(
     () => decisionsDue(assignedProjectIds ? shownProgrammes.filter((p) => assignedProjectIds.has(p.project.id)) : shownProgrammes),
     [shownProgrammes, assignedProjectIds]
@@ -292,7 +290,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
 
 
   const workPressed = workOpen && !railOpen;
-  const workCount = myWork.counts.todo + adminQueue.total;
+  const workCount = myStream.badge.total;
 
   /* Dedicated Roadmap command bar: Filters on the left; view controls, admin actions, and My Work on the right. */
   const tools = (
@@ -384,7 +382,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
               </PopoverSurface>
             </Popover>
           </div>
-          {/* My work modal trigger: anchored at the far right. */}
+          {/* My work rail trigger: anchored at the far right. */}
           <div className="gp-toolgroup" role="group" aria-label="My work">
             <Tooltip
               content={workPressed ? "Close My work" : "My work"}
@@ -392,7 +390,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
               <Button appearance="subtle" size="small" className="gp-work-toggle" icon={<ClipboardTaskListLtrRegular fontSize={16} />}
                 aria-pressed={workPressed} onClick={() => toggleWork(!workPressed)}>
                 My work{workCount > 0 && (
-                  <span className={"gp-toolcount" + (myWork.counts.overdue > 0 || adminQueue.raids.length > 0 ? " is-bad" : "")}>
+                  <span className={"gp-toolcount" + (myStream.badge.overdue > 0 ? " is-bad" : "")}>
                     {workCount}
                   </span>
                 )}

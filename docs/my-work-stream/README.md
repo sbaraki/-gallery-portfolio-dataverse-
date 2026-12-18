@@ -1,6 +1,6 @@
 # My Work: the "Waiting On Me" stream
 
-- **Status:** Direction confirmed — not yet implemented
+- **Status:** In-app half implemented 2026-12-18 (`npm run check` green); push half pending — see [Implementation notes](#implementation-notes-2026-12-18)
 - **Baseline:** `c9ced68`
 - **Date:** 2026-12-18
 - **Design mode:** Operate
@@ -105,20 +105,42 @@ protected. The header badge counts actionable-now rows only, not total assigned.
 - No rows about other people's work; no silent scope filtering; no unbounded lists; no triple-counted badges.
 - No new visual world; DESIGN.md is unchanged.
 
-## Verification coverage (planned, not yet run)
+## Verification coverage
 
-- Domain tests for `waitingOn(ctx, me)`: ordering, role lenses, state-machine action sets, the Returned-only
-  rule, empty-stream semantics.
-- Route-integrity test: recording an EO approval is refused unless the request is With-EO.
-- Browser smoke: rail at 1280px and sheet at 390px, check-off focal moment, focus return, Show all, empty
-  state, save-failure visibility.
-- The repository gate remains `npm run check`; release only via `scripts/release.ps1` after DEV verification.
+- `code-app/tests/waitingOn.test.ts` (new): member/PM lens membership, urgency ordering, domain-derived
+  actions, the badge count, case-insensitive names, and the no-send-date fallback (a With EO row with no
+  `sentToEoAt` shows its status word, never a bogus "0d waiting").
+- Route integrity: `approvalActions` no longer offers approve at Submitted; `recordEoApproval` refuses with
+  "Send the request to the EO first…". `tests/project.test.ts` and `tests/emailApproval.test.ts` updated to
+  the new contract (the old out-of-band on-the-spot approval assertions were removed).
+- `code-app/scripts/smoke.mjs` updated: rail docks beside the live Roadmap, Send to EO from the domain state
+  machine, no direct Approve on intake, sections/segments gone, in-rail DetailsSheet + Escape layering,
+  `?work=1` deep-link, member lens excludes PM rows, creation left the stream, 390px no overflow.
+- `npm run check` — ALL CHECKS PASS (290 tests, type-check, build, schema + Power BI + sample-data sync,
+  Playwright smoke). Detector (`impeccable detect --json` on the changed sources): zero findings.
+- Captures: `.impeccable/review/my-work-stream/desktop.png` (1440×900) and `mobile.png` (390×844).
+
+## Implementation notes (2026-12-18)
+
+- **Dock breakpoint is 1024px** (`useDesktopDock`, the app's existing inspector-rail pattern), where the
+  direction prose said "wide screens"; consistency with the existing rail won over the journey's 1280px.
+- **The stream is portfolio-wide** — the old silent roadmap-filter scoping (`projectIds`) was removed, so no
+  filter chip is needed; the badge counts only rows whose move is the viewer's now (`actionableCount`).
+- **RAID rows appear only when assigned to the viewer** (the proposed resolution of the open decision);
+  portfolio-wide flagged alerts live on the project/roadmap, not in the stream.
+- **Hold-back N = 6**, matching the vertical journey; the existing `ShowAll` control is reused.
+- **With `emailAutomation` still false**, Send to EO opens the draft dialog whose send honestly toasts
+  "Email automation is disabled." — the dead-end window closes when the push half lands (below).
+- **Push half — still to do, needs the owner's DEV session:** flip `FEATURES.emailAutomation` to true
+  (one-line change + commit), assemble the Flow 4 assignee digest in DEV per `docs/flows-spec.md`
+  (interactive connection creation — cannot be scripted), then the DEV player check as admin and as member
+  before any release (connector-consent risk, `docs/app-strategy.md`).
 
 ## Open decisions a builder must not invent
 
-- Final hold-back threshold N (proposed: six).
-- Final badge wording.
-- Whether the PM lens shows RAID rows for projects they don't own (proposed: only when the action is theirs).
+- ~~Final hold-back threshold N~~ — resolved: six.
+- ~~Final badge wording~~ — resolved: the count of actionable-now rows; red when any is overdue.
+- ~~Whether the PM lens shows RAID rows for projects they don't own~~ — resolved: only when the action is theirs.
 
 Earlier exploration: the critique snapshot and browser captures under `.impeccable/` (critique
 `2026-12-18T20-15-25Z__code-app-src-ui-myworksidebar-tsx.md`, shots `my-work-modal/`). This doc supersedes

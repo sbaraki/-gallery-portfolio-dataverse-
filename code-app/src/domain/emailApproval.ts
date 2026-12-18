@@ -223,7 +223,7 @@ export function edmontonDay(iso: string): ISODay {
  *  attached approval email is saved on the request as the record. Who recorded it is kept for audit. */
 export function recordEoApproval(e: Expense, budget: Budget, d: EoDecision): Outcome {
   const action = approvalActions(e).find((a) => a.key === "approve");
-  if (!action) return { ok: false, reason: "Only a waiting request can be recorded as approved." };
+  if (!action) return { ok: false, reason: "Send the request to the EO first — only a request with the EO can be recorded as approved." };
   const out = applyApproval(e, { ...action, key: "approve" }, budget, {
     today: d.approvedDate?.trim() || edmontonDay(d.now), by: d.eo?.name ?? "EO", byId: d.eo?.id, at: d.now,
     budgetReference: d.budgetReference, note: d.note

@@ -257,19 +257,22 @@ async function main() {
     await page.keyboard.press("Escape");
     await gateModal.waitFor({ state: "hidden", timeout: 5000 });
 
-    // 1d. Admin My work starts closed, opens as a centered modal (Portfolio work).
+    // 1d. Admin My work starts closed, opens as a docked rail beside the Roadmap (the Waiting On Me stream).
     const myWorkBtn = page.getByRole("button", { name: /^My work/i });
     check((await myWorkBtn.getAttribute("aria-pressed")) === "false", "My work starts closed for admin");
     await myWorkBtn.click();
-    const myWorkPanel = page.getByRole("dialog", { name: "My work" });
+    const myWorkPanel = page.getByRole("complementary", { name: "My work" });
     await myWorkPanel.waitFor({ state: "visible", timeout: 10000 });
-    const hasReview = await myWorkPanel.getByRole("region", { name: "Needs review" }).isVisible();
-    const hasWithEo = await myWorkPanel.getByRole("region", { name: "Pending" }).isVisible();
-    check(hasReview || hasWithEo, "My work shows Needs review / Pending section for PM");
-    check(await myWorkPanel.getByRole("region", { name: "Flagged items" }).isVisible(), "My work shows Flagged items section for PM");
+    check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "the Roadmap stays live beside the docked My work rail");
+    check((await myWorkPanel.locator(".gp-mywork-item").count()) > 0, "My work rail shows the Waiting On Me stream for the PM");
+    check(await myWorkPanel.getByRole("button", { name: "Send to EO" }).first().isVisible(), "PM intake rows offer Send to EO, from the domain state machine");
+    check((await myWorkPanel.getByRole("button", { name: "Approve", exact: true }).count()) === 0, "no direct Approve on intake rows — the route cannot be shortcut");
+    check((await myWorkPanel.getByRole("region", { name: "Needs review" }).count()) === 0
+      && (await myWorkPanel.getByRole("region", { name: "Flagged items" }).count()) === 0, "the six sections are gone — one stream");
+    check((await myWorkPanel.locator(".gp-seg-btn").count()) === 0, "My work has no filter segments");
     check((await myWorkPanel.getByRole("tab").count()) === 0, "My work has no tab bar");
-    // Clicking an item opens it in an in-modal DetailsSheet without leaving My work.
-    await myWorkPanel.getByRole("region", { name: "Flagged items" }).locator(".gp-mywork-row").first().click();
+    // Clicking a row opens it in the in-rail DetailsSheet without leaving My work.
+    await myWorkPanel.locator(".gp-mywork-row").first().click();
     const workSheet = myWorkPanel.locator(".gp-details-sheet");
     await workSheet.waitFor({ state: "visible", timeout: 5000 });
     check((await page.locator(".gp-project-page").count()) === 0, "clicking an item in My work keeps you in My work (no Project Page)");
@@ -363,13 +366,13 @@ async function main() {
     await flowModal.waitFor({ state: "visible", timeout: 15000 });
     check(await flowModal.getByRole("region", { name: "Budget plan" }).isVisible(), "budget deep link opens the project modal on its Budget tab");
     await page.keyboard.press("Escape");
-    const flowWork = page.getByRole("dialog", { name: "My work" });
+    const flowWork = page.getByRole("complementary", { name: "My work" });
     await flowWork.waitFor({ state: "visible", timeout: 10000 });
-    check(await flowWork.isVisible(), "with the modal closed, ?work=1 shows My work");
+    check(await flowWork.isVisible(), "with the project page closed, ?work=1 shows the My work rail");
     await page.keyboard.press("Escape");
     await flowWork.waitFor({ state: "hidden", timeout: 5000 });
 
-    // 5. Member 10-minute loop (?role=member): Roadmap full-width by default, My hub opens as a centered modal with flat list + quick actions.
+    // 5. Member 10-minute loop (?role=member): Roadmap full-width by default, My work opens as a docked rail with the flat stream.
     await page.goto(`${BASE}/?role=member#/`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     check((await page.locator("header [role=tab]").count()) === 0, "member view has no nav tabs (Roadmap only)");
@@ -378,14 +381,15 @@ async function main() {
       "member view hides Settings gear icon");
     const memberWorkBtn = page.getByRole("button", { name: /^My work/i });
     check((await memberWorkBtn.getAttribute("aria-pressed")) === "false",
-      "My work modal starts closed by default for members");
+      "My work rail starts closed by default for members");
     await memberWorkBtn.click();
-    const memberWork = page.getByRole("dialog", { name: "My work" });
+    const memberWork = page.getByRole("complementary", { name: "My work" });
     await memberWork.waitFor({ state: "visible", timeout: 10000 });
-    check((await memberWork.getByRole("tab").count()) === 0, "member My work drops the 3-tab wall in favour of a flat list");
-    check(await memberWork.getByRole("button", { name: "New budget item" }).isVisible(), "member My work offers direct New budget item action");
-    check((await memberWork.getByRole("button", { name: "Expense" }).count()) === 0, "member My work omits duplicate Expense action");
-    check((await memberWork.getByRole("button", { name: "Log risk/issue" }).count()) === 0, "member My work omits Log risk/issue action");
+    check((await memberWork.getByRole("tab").count()) === 0, "member My work is one flat stream, no tab wall");
+    check((await memberWork.getByRole("button", { name: "New budget item" }).count()) === 0, "creation left the stream — New budget item lives in project context");
+    check((await memberWork.getByRole("button", { name: "Send to EO" }).count()) === 0, "members never see the PM decision rows");
+    check((await memberWork.locator(".gp-mywork-item").count()) > 0
+      || await memberWork.getByText("You're all caught up.").isVisible(), "member stream shows their waiting rows or the caught-up empty state");
     await shot(page, "member-roadmap-mywork-1440");
     await page.keyboard.press("Escape");
     await memberWork.waitFor({ state: "hidden", timeout: 5000 });

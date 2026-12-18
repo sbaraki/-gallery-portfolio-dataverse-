@@ -669,16 +669,16 @@ export interface ApprovalAction { key: "approve" | "return" | "resubmit" | "draf
 
 const RETURN: ApprovalAction = { key: "return", label: "Return", set: { status: ExpenseStatus.Returned, step: 0 } };
 
-/** What the PM can do with a request, and the change each makes.
- *  Submitted (new intake) → Send to EO (sends or drafts the standard "FOR APPROVAL" email; domain/emailApproval.ts).
- *  With EO → Approve, once the EO's emailed approval arrives (optionally attaching it).
- *  Either way a waiting request can be returned to its requester. A returned request can be reopened (back to
- *  Submitted). A Submitted request can also be approved directly when the EO already approved out-of-band. */
+/** What the PM can do with a request, and the change each makes — the route's state machine
+ *  (docs/my-work-stream/README.md, decision 5): actions come from the domain, never from feature flags.
+ *  Submitted (new intake) → Send to EO (sends or drafts the standard "FOR APPROVAL" email; domain/emailApproval.ts)
+ *  or Return. With EO → Approve, once the EO's emailed approval arrives (optionally attaching it), or Return.
+ *  A returned request can be reopened (back to Submitted). Recording an approval is only possible once the
+ *  request is With EO — the route cannot be shortcut from intake. */
 export function approvalActions(e: Expense): ApprovalAction[] {
   const stage = stageOf(e);
   if (stage === "submitted") return [
     { key: "draft", label: "Send to EO", set: { status: ExpenseStatus.InReview, step: 1 } },
-    { key: "approve", label: "Approve", set: { status: ExpenseStatus.Approved, step: 2 } },
     RETURN
   ];
   if (stage === "witheo") return [

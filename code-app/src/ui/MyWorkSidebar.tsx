@@ -1,101 +1,66 @@
-/** My work centered modal: self-contained daily workspace with an in-modal DetailsSheet.
- *  - Portfolio work — PM queue (Needs review, Pending, Flagged items) + personal Assigned to me (with 1-click workplan check-offs).
- *  - Clicking any item or quick action opens it in a slide-over DetailsSheet inside this modal — never kicking you into a Project Modal. */
-import {
-  Button, Checkbox, Dialog, DialogBody, DialogSurface, DialogTitle, Tooltip
-} from "@fluentui/react-components";
-import {
-  Add16Regular, ArrowLeft16Regular, ArrowRight12Regular, Dismiss20Regular
-} from "@fluentui/react-icons";
+/** My work rail: the "Waiting On Me" stream (docs/my-work-stream/README.md) — one urgency-ordered list of what
+ *  waits on the viewer, docked beside the Roadmap on wide screens and a full-screen sheet on narrow. Role is a
+ *  lens over the same stream: the PM lens adds the spending decision rows, the member lens is their assignments.
+ *  The stream holds only what waits on the viewer — work waiting on an approver and finished work stay out.
+ *  Clicking a row or its one primary action opens the in-rail DetailsSheet — never a Project Modal. Row actions
+ *  come from the domain state machine (domain/waitingOn.ts), never from feature flags. */
+import { Button, Checkbox, OverlayDrawer, Tooltip } from "@fluentui/react-components";
+import { ArrowLeft16Regular, ArrowRight12Regular, Dismiss20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FEATURES } from "../config/features.ts";
 import { myProjectIds } from "../domain/access.ts";
-import {
-  assignmentCounts, assignments, dueText, filterAssignments, type Assignment
-} from "../domain/assignments.ts";
-import { Priority, RAID_TYPE_LABEL } from "../domain/choices.ts";
+import type { AssignmentTarget } from "../domain/assignments.ts";
 import { isSubtaskDone, toggleSubtask } from "../domain/components.ts";
 import { buildNonWorkingSet, fmtDay } from "../domain/dates.ts";
-import { isStale, waitingDays } from "../domain/emailApproval.ts";
-import {
-  isAwaiting, isOverdueRaid, isRaidAlert, nextReference, projectView, stageOf
-} from "../domain/project.ts";
+import { projectView } from "../domain/project.ts";
 import { indexPortfolio, planProject } from "../domain/stageGate.ts";
-import type { Expense, RaidItem } from "../domain/types.ts";
+import type { Expense } from "../domain/types.ts";
+import { actionableCount, waitingOn, type StreamItem } from "../domain/waitingOn.ts";
 import { isPm } from "./approval.ts";
-import { ItemLink, money, Person, UndoLink } from "./bits.tsx";
+import { ItemLink, money, SaveErrorBar, ShowAll, UndoLink, useShowAll } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { detailsTitle } from "./Details.tsx";
-import { ExpenseForm } from "./forms.tsx";
-import { DetailsSheet, DiscardDialog, hasAnyDrafts } from "./Modal.tsx";
+import { DetailsSheet, DiscardDialog, hasAnyDrafts, useDesktopDock } from "./Modal.tsx";
 import { RecordInspectorBody, recordExists, recordPlace } from "./Records.tsx";
 import { myName } from "./Requirements.tsx";
-import { assignmentInspector, type InspectorOpen } from "./route.ts";
-import { DecisionDialogs, category } from "./SpendingTab.tsx";
+import { assignmentInspector, canCopyLink, type InspectorOpen } from "./route.ts";
+import { DecisionDialogs } from "./SpendingTab.tsx";
 
-function matchesInspector(a: Assignment, insp?: InspectorOpen): boolean {
+function matchesInspector(target: AssignmentTarget, insp?: InspectorOpen): boolean {
   if (!insp) return false;
-  const target = assignmentInspector(a.target);
-  return target.type === insp.type && target.id === insp.id;
+  const t = assignmentInspector(target);
+  return t.type === insp.type && t.id === insp.id;
 }
 
-export function useMyAssignments(ctx: Ctx) {
+/** The viewer's stream plus the header badge count (only rows whose move is theirs now). */
+export function useMyStream(ctx: Ctx) {
   const me = myName(ctx);
+  const pm = isPm(ctx);
   return useMemo(() => {
-    if (!me) return { me: undefined, all: [] as Assignment[], counts: { todo: 0, overdue: 0, review: 0, done: 0 } };
+    if (!me) return { me: undefined, items: [] as StreamItem[], badge: { total: 0, overdue: 0 } };
     const ix = indexPortfolio(ctx.data);
     const nw = buildNonWorkingSet(ctx.data.keyDates);
-    const list = assignments(ctx.data, ctx.data.projects.map((p) => planProject(p, ix, ctx.today, nw)), ctx.today, { includeSpending: FEATURES.spending });
-    const all = filterAssignments(list, { status: "all", owner: { kind: "person", name: me } });
-    return { me, all, counts: assignmentCounts(all) };
-  }, [ctx.data, ctx.today, me]);
-}
-
-/** Pending spending requests (To triage / Waiting on EO) and RAID alerts — visible ONLY to the PM. */
-export function useAdminQueue(ctx: Ctx, projectIds?: Set<string>) {
-  const pm = isPm(ctx);
-  const { data, today } = ctx;
-  return useMemo(() => {
-    if (!pm) return { triage: [] as Expense[], withEo: [] as Expense[], approvals: [] as Expense[], raids: [] as RaidItem[], total: 0 };
-    const awaiting = FEATURES.spending
-      ? data.expenses.filter((e) => isAwaiting(e) && (!projectIds || projectIds.has(e.projectId)))
-      : [];
-    const triage = awaiting
-      .filter((e) => stageOf(e) === "submitted")
-      .sort((a, b) => (a.submittedOn ?? "9999").localeCompare(b.submittedOn ?? "9999") || a.name.localeCompare(b.name));
-    const withEo = awaiting
-      .filter((e) => stageOf(e) === "witheo")
-      .sort((a, b) => {
-        const sa = isStale(a, today) ? 0 : 1;
-        const sb = isStale(b, today) ? 0 : 1;
-        return sa - sb || (a.sentToEoAt ?? a.submittedOn ?? "9999").localeCompare(b.sentToEoAt ?? b.submittedOn ?? "9999") || a.name.localeCompare(b.name);
-      });
-    const approvals = [...triage, ...withEo];
-    const raids = data.raidItems
-      .filter((r) => isRaidAlert(r, today) && (!projectIds || projectIds.has(r.projectId)))
-      .sort((a, b) => {
-        const oa = isOverdueRaid(a, today) ? 0 : 1;
-        const ob = isOverdueRaid(b, today) ? 0 : 1;
-        return oa - ob || (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.name.localeCompare(b.name);
-      });
-    return { triage, withEo, approvals, raids, total: approvals.length + raids.length };
-  }, [pm, data.expenses, data.raidItems, projectIds, today]);
+    const programmes = ctx.data.projects.map((p) => planProject(p, ix, ctx.today, nw));
+    const items = waitingOn(ctx.data, programmes, ctx.today, me, { includeSpending: FEATURES.spending, pm });
+    return { me, items, badge: actionableCount(items) };
+  }, [ctx.data, ctx.today, me, pm]);
 }
 
 type WorkSheet =
   | { kind: "inspect"; item: InspectorOpen }
-  | { kind: "decide"; expense: Expense; action: "draft" | "approve" | "return" }
-  | { kind: "new-spend" };
+  | { kind: "decide"; expense: Expense; action: "draft" | "approve" | "return" };
 
-export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectIds?: Set<string>; onClose(): void }) {
+/** Rows past this many hold back behind the existing Show all control (the vertical journey's pattern). */
+const HOLD_BACK = 6;
+
+export function MyWorkSidebar({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
   const { data, today } = ctx;
   const isAdmin = ctx.can("admin");
-  const { me, all } = useMyAssignments(ctx);
-  const queue = useAdminQueue(ctx, projectIds);
+  const { me, items } = useMyStream(ctx);
+  const dock = useDesktopDock();
 
   const [sheet, setSheet] = useState<WorkSheet>();
   const [leaving, setLeaving] = useState<() => void>();
-  const [section, setSection] = useState<"all" | "approvals" | "flagged" | "assigned">("all");
 
   const headRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -105,7 +70,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
       if (headRef.current?.inert) return;
       const active = document.activeElement as HTMLElement | null;
       if (active && listRef.current?.contains(active)) return;
-      headRef.current?.querySelector<HTMLElement>(".gp-modal-title")?.focus({ preventScroll: true });
+      headRef.current?.querySelector<HTMLElement>(".gp-mywork-title")?.focus({ preventScroll: true });
     }, 50);
     return () => clearTimeout(id);
   }, []);
@@ -115,14 +80,26 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     else go();
   }, []);
 
-  const closeModal = useCallback(() => {
-    guardNav(onClose);
-  }, [guardNav, onClose]);
+  const closeRail = useCallback(() => guardNav(onClose), [guardNav, onClose]);
+  const closeSheet = useCallback(() => setSheet(undefined), []);
 
-  const closeSheet = useCallback(() => {
-    setSheet(undefined);
-  }, []);
+  // Escape closes the docked rail when no sheet or dialog is open (the sheet handles its own Escape first).
+  useEffect(() => {
+    if (!dock) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || sheet) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t.isContentEditable
+        || t.closest("[role=dialog], [role=alertdialog], [role=listbox], [role=menu]"))) return;
+      if (document.querySelector("[role=dialog], [role=alertdialog]")) return;
+      e.preventDefault();
+      closeRail();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dock, sheet, closeRail]);
 
+  // The rail's regions go inert behind an open sheet, like the modal's did.
   useEffect(() => {
     const inert = !!sheet;
     if (headRef.current) headRef.current.inert = inert;
@@ -133,27 +110,15 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
   const ix = useMemo(() => indexPortfolio(data), [data]);
   const nonWorking = useMemo(() => buildNonWorkingSet(data.keyDates), [data.keyDates]);
   const programmes = useMemo(() => data.projects.map((p) => planProject(p, ix, today, nonWorking)), [data, ix, today, nonWorking]);
-
   const projectById = useMemo(() => new Map(data.projects.map((p) => [p.id, p])), [data.projects]);
   const subtaskById = useMemo(() => new Map(data.acceptanceCriteria.map((s) => [s.id, s])), [data.acceptanceCriteria]);
-
   const assignedProjects = useMemo(() => {
     const ids = myProjectIds(data, ctx.me);
     return data.projects.filter((p) => ids.has(p.id));
   }, [data, ctx.me]);
 
-  const todoRows = useMemo(() => filterAssignments(all, { status: "todo", owner: { kind: "all" } }), [all]);
-  const waitingRows = useMemo(() => filterAssignments(all, { status: "review", owner: { kind: "all" } }), [all]);
-  const doneRows = useMemo(() => filterAssignments(all, { status: "done", owner: { kind: "all" } }), [all]);
-
-  const remainingFor = (pid: string) => {
-    const pr = projectById.get(pid);
-    if (!pr) return 0;
-    const v = projectView(data, pr, today);
-    return v.budget.remaining - v.budget.inApproval;
-  };
-
-  const activeInsp = sheet?.kind === "inspect" ? sheet.item : undefined;
+  const [showAll, setShowAll] = useShowAll(items);
+  const shown = showAll ? items : items.slice(0, HOLD_BACK);
 
   const toggleSubtaskItem = (subId: string) => {
     const sub = subtaskById.get(subId);
@@ -171,252 +136,64 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     });
   }, [ctx, guardNav]);
 
-  const headerControls = FEATURES.spending && !isAdmin && assignedProjects.length > 0 ? (
-    <div className="gp-mywork-quick" role="group" aria-label="Quick actions">
-      <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setSheet({ kind: "new-spend" })}>
-        New budget item
-      </Button>
-    </div>
-  ) : undefined;
+  const openDecide = (item: StreamItem) => {
+    if (!item.action) return;
+    const expense = data.expenses.find((e) => e.id === item.action!.expenseId);
+    if (expense) setSheet({ kind: "decide", expense, action: item.action.key });
+  };
 
-  const renderAssignment = (a: Assignment) => {
-    const isSelected = matchesInspector(a, activeInsp);
-    const due = a.when ?? (a.due ? dueText(a.due, today) : undefined);
-    const dueSoon = !a.overdue && a.due && due === "today";
-    const dueLabel = a.overdue && a.due ? `${fmtDay(a.due, true)} · late` : due;
-    const subId = a.kind === "scope" && a.key.startsWith("sub:") ? a.key.slice(4) : undefined;
-    const sub = subId ? subtaskById.get(subId) : undefined;
-    const subDone = sub ? isSubtaskDone(sub) : false;
-    const canToggleSub = !!(sub && (isAdmin || ctx.can("member", a.projectId)));
+  const activeInsp = sheet?.kind === "inspect" ? sheet.item : undefined;
 
-    const showCheck = !!(subId && canToggleSub);
-    const isChecked = subDone;
-
+  const renderItem = (item: StreamItem) => {
+    const insp = assignmentInspector(item.target);
+    const isSelected = matchesInspector(item.target, activeInsp);
+    const sub = item.checkoff ? subtaskById.get(item.checkoff.subtaskId) : undefined;
+    const canToggleSub = !!(sub && (isAdmin || ctx.can("member", item.projectId)));
+    const checked = sub ? isSubtaskDone(sub) : false;
+    const dueLabel = item.dueLabel ?? item.status;
     return (
-      <li key={a.key} className={"gp-mywork-item" + (a.overdue ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
-        {showCheck && (
+      <li key={item.key} className={"gp-mywork-item" + (item.overdue || item.stale ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
+        {item.checkoff && canToggleSub && (
           <div className="gp-mywork-check">
             <Checkbox
-              checked={isChecked}
-              aria-label={`Mark ${a.name} ${isChecked ? "open" : "complete"}`}
-              onChange={() => toggleSubtaskItem(subId!)}
+              checked={checked}
+              aria-label={`Mark ${item.name} ${checked ? "open" : "complete"}`}
+              onChange={() => toggleSubtaskItem(item.checkoff!.subtaskId)}
             />
           </div>
         )}
-        <button type="button" className={"gp-mywork-row" + (showCheck ? " has-check" : "")} onClick={() => setSheet({ kind: "inspect", item: assignmentInspector(a.target) })}>
+        <button type="button" className={"gp-mywork-row" + (item.checkoff && canToggleSub ? " has-check" : "")} onClick={() => setSheet({ kind: "inspect", item: insp })}>
           <div className="gp-mywork-row-top">
-            <span className={"gp-mywork-name" + (isChecked ? " is-done" : "")}>{a.name}</span>
-            {a.amount !== undefined && <span className="gp-ad-itemamt">{money(a.amount)}</span>}
+            <span className={"gp-mywork-name" + (checked ? " is-done" : "")}>{item.name}</span>
+            {item.amount !== undefined && <span className="gp-ad-itemamt">{money(item.amount)}</span>}
           </div>
           <div className="gp-ad-checkmeta">
-            {dueLabel ? (
-              <Tooltip content={a.due ? fmtDay(a.due) : dueLabel} relationship="label">
-                <span className={"gp-req-due" + (a.overdue ? " is-late" : dueSoon ? " gp-mywork-due is-soon" : "")}>
-                  {dueLabel}
-                </span>
-              </Tooltip>
-            ) : a.status ? (
-              <span className={"gp-req-cat" + (a.state === "returned" ? " is-bad" : "")}>
-                {a.status}
+            <span className="gp-req-cat">{item.kindLabel}</span>
+            {item.waitLabel ? (
+              <span className={item.stale ? "gp-req-due is-late" : "gp-muted"}>{item.waitLabel}</span>
+            ) : dueLabel ? (
+              <span className={"gp-req-due" + (item.overdue ? " is-late" : dueLabel === "today" ? " gp-mywork-due is-soon" : "")}>
+                {dueLabel}
               </span>
             ) : null}
-            {a.overBudget && <span className="gp-req-cat is-bad">Over budget</span>}
-            {a.project && <span>{a.project}</span>}
-            {a.partOf && <span>{a.partOf}</span>}
+            {item.overBudget && <span className="gp-req-cat is-bad">Over budget</span>}
+            <span>{item.project}</span>
+            {item.partOf && <span>{item.partOf}</span>}
           </div>
         </button>
-        <ItemLink className="gp-item-link-row" ctx={ctx} target={assignmentInspector(a.target)} label={a.name} />
+        {item.action && (
+          <div className="gp-mywork-qacts gp-mywork-stream-acts">
+            <Button size="small" appearance="primary" onClick={() => openDecide(item)}>
+              {item.action.label}
+            </Button>
+          </div>
+        )}
+        {canCopyLink(insp.type) && <ItemLink className="gp-item-link-row" ctx={ctx} target={insp} label={item.name} />}
       </li>
     );
   };
 
-  const hasPmSections = queue.total > 0;
-  const nothingOpen = !hasPmSections && todoRows.length === 0;
-  const showApprovals = section === "all" || section === "approvals";
-  const showFlagged = section === "all" || section === "flagged";
-  const showAssigned = section === "all" || section === "assigned";
-
-  const portfolioColumn = !me && !hasPmSections ? (
-    <p className="gp-mywork-empty">Sign-in identity unavailable.</p>
-  ) : (
-    <>
-      {showApprovals && queue.triage.length > 0 && (
-        <section aria-label="Needs review">
-          <div className="gp-mywork-sechead">
-            <span>Needs review</span>
-            <span className="gp-tabcount is-due">{queue.triage.length}</span>
-          </div>
-          <ul className="gp-mywork-list">
-            {queue.triage.map((e) => {
-              const pr = projectById.get(e.projectId);
-              const cat = category(e);
-              const isSelected = activeInsp?.type === "request" && activeInsp.id === e.id;
-              return (
-                <li key={e.id} className={"gp-mywork-item" + (isSelected ? " is-selected" : "")}>
-                  <div className="gp-mywork-qcard">
-                    <button type="button" className="gp-mywork-row" onClick={() => setSheet({ kind: "inspect", item: { type: "request", id: e.id } })}>
-                      <div className="gp-mywork-row-top">
-                        <span className="gp-mywork-name">{e.name}</span>
-                        <span className="gp-ad-itemamt">{money(e.amount ?? 0)}</span>
-                      </div>
-                      <div className="gp-ad-checkmeta">
-                        {pr?.name && <span>{pr.name}</span>}
-                        {cat && <span>{cat}</span>}
-                        {e.assignee && <Person name={e.assignee} users={ctx.users} size={16} />}
-                      </div>
-                    </button>
-                    <div className="gp-mywork-qacts">
-                      {FEATURES.emailAutomation ? (
-                        <Button size="small" appearance="secondary" onClick={() => setSheet({ kind: "decide", expense: e, action: "draft" })}>
-                          Send to EO
-                        </Button>
-                      ) : (
-                        <Button size="small" appearance="secondary" onClick={() => setSheet({ kind: "decide", expense: e, action: "approve" })}>
-                          Approve
-                        </Button>
-                      )}
-                      <Button size="small" appearance="subtle" onClick={() => setSheet({ kind: "decide", expense: e, action: "return" })}>
-                        Return
-                      </Button>
-                      <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "request", id: e.id }} label={e.name} />
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {showApprovals && queue.withEo.length > 0 && (
-        <section aria-label="Pending">
-          <div className="gp-mywork-sechead">
-            <span>Pending</span>
-            <span className="gp-tabcount">{queue.withEo.length}</span>
-          </div>
-          <ul className="gp-mywork-list">
-            {queue.withEo.map((e) => {
-              const pr = projectById.get(e.projectId);
-              const days = waitingDays(e, today);
-              const stale = isStale(e, today);
-              const isSelected = activeInsp?.type === "request" && activeInsp.id === e.id;
-              return (
-                <li key={e.id} className={"gp-mywork-item" + (stale ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
-                  <div className="gp-mywork-qcard">
-                    <button type="button" className="gp-mywork-row" onClick={() => setSheet({ kind: "inspect", item: { type: "request", id: e.id } })}>
-                      <div className="gp-mywork-row-top">
-                        <span className="gp-mywork-name">{e.name}</span>
-                        <span className="gp-ad-itemamt">{money(e.amount ?? 0)}</span>
-                      </div>
-                      <div className="gp-ad-checkmeta">
-                        {days !== undefined && (
-                          <span className={stale ? "gp-req-due is-late" : "gp-muted"}>
-                            {days === 0 ? "Sent today" : `${days}d waiting`}
-                          </span>
-                        )}
-                        {pr?.name && <span>{pr.name}</span>}
-                      </div>
-                    </button>
-                    <div className="gp-mywork-qacts">
-                      <Button size="small" appearance="secondary" onClick={() => setSheet({ kind: "decide", expense: e, action: "approve" })}>
-                        Approve
-                      </Button>
-                      <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "request", id: e.id }} label={e.name} />
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {showFlagged && queue.raids.length > 0 && (
-        <section aria-label="Flagged items">
-          <div className="gp-mywork-sechead">
-            <span>Flagged items</span>
-            <span className="gp-tabcount is-bad">{queue.raids.length}</span>
-          </div>
-          <ul className="gp-mywork-list">
-            {queue.raids.map((r) => {
-              const pr = projectById.get(r.projectId);
-              const overdue = isOverdueRaid(r, today);
-              const isSelected = activeInsp?.type === "raid" && activeInsp.id === r.id;
-              return (
-                <li key={r.id} className={"gp-mywork-item" + (overdue ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
-                  <button type="button" className="gp-mywork-row" onClick={() => setSheet({ kind: "inspect", item: { type: "raid", id: r.id } })}>
-                    <div className="gp-mywork-name">{r.name}</div>
-                    <div className="gp-ad-checkmeta">
-                      {r.due && (
-                        <span className={"gp-req-due" + (overdue ? " is-late" : "")}>
-                          {overdue ? `${fmtDay(r.due, true)} · late` : fmtDay(r.due, true)}
-                        </span>
-                      )}
-                      {r.priority === Priority.High && <span className="gp-req-cat is-bad">High</span>}
-                      <span>{RAID_TYPE_LABEL[r.type ?? 100000000]}</span>
-                      {pr?.name && <span>{pr.name}</span>}
-                      {r.assignee && <Person name={r.assignee} users={ctx.users} size={16} />}
-                    </div>
-                  </button>
-                  <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "raid", id: r.id }} label={r.name} />
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {showAssigned && (todoRows.length > 0 ? (
-        <section aria-label="Assigned to me">
-          <div className="gp-mywork-sechead">
-            <span>Assigned to me</span>
-            <span className="gp-tabcount">{todoRows.length}</span>
-          </div>
-          <ul className="gp-mywork-list">{todoRows.map(renderAssignment)}</ul>
-        </section>
-      ) : nothingOpen ? (
-        <div className="gp-mywork-empty">
-          <p>Nothing yet.</p>
-          {assignedProjects.length > 0 && (
-            <div className="gp-mywork-projects">
-              <div className="gp-mywork-projects-label">Your projects</div>
-              <ul>
-                {assignedProjects.map((p) => (
-                  <li key={p.id}>
-                    <button type="button" className="gp-link-btn gp-inline-gate" onClick={() => openProject(p.id)}>
-                      <span>{p.name}</span>
-                      <ArrowRight12Regular aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      ) : null)}
-
-      {showAssigned && FEATURES.spending && waitingRows.length > 0 && (
-        <details className="gp-mywork-fold">
-          <summary>
-            <span>Waiting on approval</span>
-            <span className="gp-count">{waitingRows.length}</span>
-          </summary>
-          <ul className="gp-mywork-list">{waitingRows.map(renderAssignment)}</ul>
-        </details>
-      )}
-      {showAssigned && doneRows.length > 0 && (
-        <details className="gp-mywork-fold">
-          <summary>
-            <span>Completed</span>
-            <span className="gp-count">{doneRows.length}</span>
-          </summary>
-          <ul className="gp-mywork-list">{doneRows.map(renderAssignment)}</ul>
-        </details>
-      )}
-    </>
-  );
-
-  // Build in-modal slide-over DetailsSheet when an item or quick action is active
+  // The in-rail slide-over DetailsSheet for a row or its primary action.
   let sheetNode: React.ReactNode = undefined;
   if (sheet?.kind === "inspect") {
     const sub = sheet.item;
@@ -444,7 +221,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
         crumb={crumb}
         title={exists ? info.title : "Not found"}
         subtitle={exists ? info.subtitle : undefined}
-        actions={exists ? <ItemLink ctx={ctx} target={sub} label={info.title} /> : undefined}
+        actions={exists && canCopyLink(sub.type) ? <ItemLink ctx={ctx} target={sub} label={info.title} /> : undefined}
         onClose={closeSheet}
         recordKey={`myhub:${sub.type}:${sub.id}`}
         ariaLabel={exists ? info.title : "Item details"}
@@ -487,89 +264,92 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
         </DetailsSheet>
       );
     }
-  } else if (FEATURES.spending && sheet?.kind === "new-spend" && assignedProjects.length > 0) {
-    sheetNode = (
-      <DetailsSheet
-        crumb={
-          <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={closeSheet}>
-            <ArrowLeft16Regular aria-hidden="true" /> My work
-          </button>
-        }
-        title="New spending request"
-        onClose={closeSheet}
-        recordKey="myhub:new-spend"
-        ariaLabel="New spending request"
-      >
-        <ExpenseForm
-          projectId={assignedProjects[0].id}
-          projects={assignedProjects}
-          projectMembers={data.projectMembers}
-          today={today}
-          users={ctx.users}
-          me={ctx.user}
-          meId={ctx.me.id}
-          inline
-          remaining={remainingFor(assignedProjects[0].id)}
-          remainingFor={remainingFor}
-          refFor={(fy, pid) => nextReference(projectById.get(pid ?? "") ?? assignedProjects[0], fy, data.expenses)}
-          onCancel={closeSheet}
-          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) closeSheet(); } })}
-        />
-      </DetailsSheet>
-    );
   }
 
-  const foot = <><span>{saveText(ctx.save) || "All changes saved"}</span><UndoLink ctx={ctx} /></>;
+  const head = (
+    <header className="gp-rail-head" ref={headRef}>
+      <div className="gp-rail-hero">
+        <div className="gp-rail-hero-main">
+          <h2 className="gp-rail-title gp-mywork-title" tabIndex={-1}>My work</h2>
+          <p className="gp-inspector-meta">{fmtDay(today)}</p>
+        </div>
+        <div className="gp-modal-tools gp-rail-hero-tools">
+          <Tooltip content="Close (Esc)" relationship="label">
+            <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close My work" onClick={closeRail} />
+          </Tooltip>
+        </div>
+      </div>
+    </header>
+  );
+
+  const stream = me ? (
+    items.length === 0 ? (
+      <div className="gp-mywork-empty">
+        <p>You're all caught up.</p>
+        {assignedProjects.length > 0 && (
+          <div className="gp-mywork-projects">
+            <div className="gp-mywork-projects-label">Your projects</div>
+            <ul>
+              {assignedProjects.map((p) => (
+                <li key={p.id}>
+                  <button type="button" className="gp-link-btn gp-inline-gate" onClick={() => openProject(p.id)}>
+                    <span>{p.name}</span>
+                    <ArrowRight12Regular aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    ) : (
+      <>
+        <ul className="gp-mywork-list" aria-label="Waiting on me">
+          {shown.map(renderItem)}
+        </ul>
+        <ShowAll more={items.length - shown.length} total={items.length} onShow={setShowAll} />
+      </>
+    )
+  ) : (
+    <p className="gp-mywork-empty">Couldn't tell who's signed in. Refresh the app and try again.</p>
+  );
+
+  const stage = (
+    <div className="gp-mywork-stage">
+      <div className="gp-rail-body gp-mywork-body" ref={listRef}>
+        {stream}
+      </div>
+      {sheetNode}
+    </div>
+  );
+
+  const foot = (
+    <footer className="gp-rail-foot" ref={footRef}>
+      <span role="status" aria-live="polite">{saveText(ctx.save) || "All changes saved"}</span>
+      <UndoLink ctx={ctx} />
+    </footer>
+  );
 
   return (
     <>
-      <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !(sheetNode && d.type === "escapeKeyDown")) closeModal(); }}>
-        <DialogSurface className="gp-modal gp-mywork gp-mywork-dialog" aria-label="My work">
-          <header className="gp-modal-head" ref={headRef}>
-            <div className="gp-modal-titles">
-              <DialogTitle as="h2" className="gp-modal-title" tabIndex={-1}>My work</DialogTitle>
-              <div className="gp-modal-sub">{fmtDay(today)}</div>
-            </div>
-            <div className="gp-modal-tools">
-              {headerControls}
-              <Tooltip content="Close (Esc)" relationship="label">
-                <Button appearance="subtle" icon={<Dismiss20Regular />} aria-label="Close My work" onClick={closeModal} />
-              </Tooltip>
-            </div>
-          </header>
-          <div className="gp-myhub-filters" role="group" aria-label="Filter My work sections">
-            <div className="gp-seg">
-              <button type="button" className="gp-seg-btn" aria-pressed={section === "all"} onClick={() => setSection("all")}>
-                All
-              </button>
-              {FEATURES.spending && queue.approvals.length > 0 && (
-                <button type="button" className="gp-seg-btn" aria-pressed={section === "approvals"} onClick={() => setSection("approvals")}>
-                  Approvals <span className="gp-count">{queue.approvals.length}</span>
-                </button>
-              )}
-              {queue.raids.length > 0 && (
-                <button type="button" className="gp-seg-btn" aria-pressed={section === "flagged"} onClick={() => setSection("flagged")}>
-                  Flagged <span className="gp-count">{queue.raids.length}</span>
-                </button>
-              )}
-              {todoRows.length > 0 && (
-                <button type="button" className="gp-seg-btn" aria-pressed={section === "assigned"} onClick={() => setSection("assigned")}>
-                  Assigned <span className="gp-count">{todoRows.length}</span>
-                </button>
-              )}
-            </div>
+      {dock ? (
+        <aside className="gp-rail gp-mywork" aria-label="My work">
+          {head}
+          {stage}
+          <SaveErrorBar ctx={ctx} />
+          {foot}
+        </aside>
+      ) : (
+        <OverlayDrawer open position="end" className="gp-mywork-overlay" aria-label="My work"
+          onOpenChange={(_, d) => { if (!d.open) closeRail(); }}>
+          <div className="gp-mywork-drawer">
+            {head}
+            {stage}
+            <SaveErrorBar ctx={ctx} />
+            {foot}
           </div>
-          <div className="gp-mywork-stage">
-            <DialogBody className="gp-mywork-body" ref={listRef}>
-              <div className="gp-myhub-stream" aria-label="Portfolio work">
-                {portfolioColumn}
-              </div>
-            </DialogBody>
-            {sheetNode}
-          </div>
-          {foot !== undefined && <footer className="gp-modal-foot" ref={footRef}>{foot}</footer>}
-        </DialogSurface>
-      </Dialog>
+        </OverlayDrawer>
+      )}
       {leaving && <DiscardDialog onDiscard={() => { const go = leaving; setLeaving(undefined); go(); }} onKeep={() => setLeaving(undefined)} />}
     </>
   );

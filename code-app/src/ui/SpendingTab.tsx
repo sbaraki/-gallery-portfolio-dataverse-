@@ -1215,17 +1215,16 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onSelect }: {
 
         {hasFoot && (
           <div className="gp-panel-foot">
-            {actions
-              .filter((a) => FEATURES.emailAutomation || a.key !== "draft")
-              .map((a) => {
-                if (a.key === "resubmit")
-                  return <Button key={a.key} appearance="secondary" onClick={() => setReopening(e)}>{a.label}</Button>;
-                const kind: "draft" | "approve" | "return" = a.key;
-                const appearance = st === "submitted"
-                  ? ((FEATURES.emailAutomation ? kind === "draft" : kind === "approve") ? "primary" : kind === "return" ? "secondary" : "subtle")
-                  : (kind === "approve" ? "primary" : "subtle");
-                return <Button key={a.key} appearance={appearance} onClick={() => onDecide(kind)}>{a.label}</Button>;
-              })}
+            {actions.map((a) => {
+              if (a.key === "resubmit")
+                return <Button key={a.key} appearance="secondary" onClick={() => setReopening(e)}>{a.label}</Button>;
+              const kind: "draft" | "approve" | "return" = a.key;
+              // The domain state machine decides which actions exist and which is the route's next step
+              // (Submitted → Send to EO; With EO → Approve) — never a feature flag. Return is the secondary way back.
+              const primary = actions.find((x) => x.key !== "return" && x.key !== "resubmit")?.key;
+              const appearance = a.key === primary ? "primary" : a.key === "return" ? "secondary" : "subtle";
+              return <Button key={a.key} appearance={appearance} onClick={() => onDecide(kind)}>{a.label}</Button>;
+            })}
             {FEATURES.emailAutomation && pm && st === "witheo" && (
               <Button appearance="secondary" onClick={() => onDecide("draft")}>Follow up</Button>
             )}

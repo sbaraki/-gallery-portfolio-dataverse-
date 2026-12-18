@@ -62,7 +62,7 @@ test("reference: a stored one wins; otherwise short and stable, from a GUID or h
 test("stages and actions: Submitted → Draft EO email; With EO → Approve; both can be returned", () => {
   assert.equal(stageOf(req), "submitted");
   assert.equal(stageOf(sent), "witheo");
-  assert.deepEqual(approvalActions(req).map((a) => a.key), ["draft", "approve", "return"]);
+  assert.deepEqual(approvalActions(req).map((a) => a.key), ["draft", "return"], "intake offers Send to EO or Return only — never a direct approve");
   assert.deepEqual(approvalActions(sent).map((a) => a.key), ["approve", "return"]);
   assert.deepEqual(approvalActions({ ...req, status: ExpenseStatus.Approved }).map((a) => a.key), []);
   assert.deepEqual(approvalActions({ ...req, status: ExpenseStatus.Returned }).map((a) => a.key), ["resubmit"]);
@@ -176,7 +176,8 @@ test("approving: the EO approved, at the recorded moment; the PM recorded it; th
     approvedOn: "2026-11-21T18:00:00Z", budgetReference: "VE27-03", recordedBy: "Sana Iqbal", approvalFileName: "EO approval.pdf"
   }, "the decision day is Edmonton's (Nov 21, 11 AM), not UTC's");
   const onTheSpot = recordEoApproval(req, budgetOf(10000, []), { eo: EO, recordedBy: "x", now: "2026-11-21T18:00:00Z", approvalFileName: "EO approval.pdf" });
-  assert.ok(onTheSpot.ok && onTheSpot.patches[0].set.status === ExpenseStatus.Approved, "a request still in intake can be approved on the spot, once the EO has answered");
+  assert.equal(onTheSpot.ok, false, "a request still in intake cannot be approved on the spot — it must go to the EO first");
+  if (!onTheSpot.ok) assert.match(onTheSpot.reason, /Send the request to the EO first/);
   const noDir = recordEoApproval(sent, budgetOf(10000, []), { recordedBy: "x", now: "2026-11-21T18:00:00Z" });
   assert.ok(noDir.ok && noDir.patches[0].set.decisionBy === "EO", "no EO given: the decision still names the EO");
   const byAddress = recordEoApproval(sent, budgetOf(10000, []), { eo: { id: "u2", name: "Michael Thome", email: "michael.thome@gov.ab.ca" }, recordedBy: "x", now: "2026-11-21T18:00:00Z" });
